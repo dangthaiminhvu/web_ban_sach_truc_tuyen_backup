@@ -1,0 +1,50 @@
+import { styled, alpha } from "@mui/material/styles";
+import { InputBase } from "@mui/material";
+import { Search } from "@mui/icons-material";
+
+const SearchBox = styled("div")(({ theme }) => ({
+  position: "relative",
+  borderRadius: theme.shape.borderRadius,
+  backgroundColor: alpha(theme.palette.common.black, 0.05),
+  "&:hover": {
+    backgroundColor: alpha(theme.palette.common.black, 0.1),
+  },
+  width: "100%",
+  transition: "max-width 0.3s ease",
+}));
+
+const SearchIconWrapper = styled("div")(({ theme }) => ({
+  padding: theme.spacing(0, 2),
+  height: "100%",
+  position: "absolute",
+  pointerEvents: "none",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+}));
+
+const StyledInputBase = styled(InputBase)(({ theme }) => ({
+  color: "inherit",
+  "& .MuiInputBase-input": {
+    padding: theme.spacing(1, 1, 1, 0),
+    paddingLeft: `calc(1em + ${theme.spacing(4)})`,
+    transition: theme.transitions.create("width"),
+    width: "100%",
+  },
+}));
+
+const SearchBar = () => {
+  return (
+    <SearchBox>
+      <SearchIconWrapper>
+        <Search />
+      </SearchIconWrapper>
+      <StyledInputBase
+        placeholder="Nhập từ khóa bạn muốn tìm..."
+        sx={{ width: "100%" }}
+      />
+    </SearchBox>
+  );
+};
+
+export default SearchBar;

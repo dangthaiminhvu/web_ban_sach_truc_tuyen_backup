@@ -1,0 +1,145 @@
+import express from "express";
+import Review from "../models/Review.js";
+import verifyToken from "../middlewares/verifyToken.js";
+import requireRole from "../middlewares/requireRole.js";
+
+const router = express.Router();
+
+/**
+ * @route GET /api/reviews
+ * @desc Lấy danh sách tất cả đánh giá
+ * @access Public
+ */
+router.get("/", async (req, res) => {
+  try {
+    const reviews = await Review.find()
+      .populate("bookId", "title")
+      .populate("accountId", "firstName lastName");
+    res
+      .status(200)
+      .json({ success: true, count: reviews.length, data: reviews });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
+ * @route GET /api/reviews/:id
+ * @desc Lấy chi tiết 1 đánh giá
+ * @access Public
+ */
+router.get("/:id", async (req, res) => {
+  try {
+    const review = await Review.findById(req.params.id)
+      .populate("bookId", "title")
+      .populate("accountId", "firstName lastName");
+    if (!review)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy đánh giá" });
+    res.status(200).json({ success: true, data: review });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
+ * @route POST /api/reviews
+ * @desc Tạo mới đánh giá
+ * @access USER, ADMIN
+ */
+router.post("/", verifyToken, async (req, res) => {
+  try {
+    const { bookId, rating, comment } = req.body;
+    if (!bookId || !rating) {
+      return res.status(400).json({
+        success: false,
+        message: "Thiếu dữ liệu bắt buộc: bookId, rating",
+      });
+    }
+
+    const newReview = new Review({
+      bookId,
+      accountId: req.user._id,
+      rating,
+      comment,
+    });
+    await newReview.save();
+    res.status(201).json({
+      success: true,
+      message: "Tạo đánh giá thành công",
+      data: newReview,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
+ * @route PUT /api/reviews/:id
+ * @desc Cập nhật đánh giá
+ * @access USER (chỉ update của chính mình) hoặc ADMIN
+ */
+router.put("/:id", verifyToken, async (req, res) => {
+  try {
+    const review = await Review.findById(req.params.id);
+    if (!review)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy đánh giá" });
+
+    // Nếu không phải admin và không phải owner
+    if (
+      req.user.role !== "ADMIN" &&
+      review.accountId.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Không có quyền chỉnh sửa đánh giá này",
+      });
+    }
+
+    review.rating = req.body.rating ?? review.rating;
+    review.comment = req.body.comment ?? review.comment;
+    await review.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Cập nhật đánh giá thành công",
+      data: review,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
+ * @route DELETE /api/reviews/:id
+ * @desc Xóa đánh giá
+ * @access USER (chỉ xóa của chính mình) hoặc ADMIN
+ */
+router.delete("/:id", verifyToken, async (req, res) => {
+  try {
+    const review = await Review.findById(req.params.id);
+    if (!review)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy đánh giá" });
+
+    if (
+      req.user.role !== "ADMIN" &&
+      review.accountId.toString() !== req.user._id.toString()
+    ) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Không có quyền xóa đánh giá này" });
+    }
+
+    await review.deleteOne();
+    res.status(200).json({ success: true, message: "Xóa đánh giá thành công" });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+export default router;
