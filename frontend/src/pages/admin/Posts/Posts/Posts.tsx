@@ -64,7 +64,9 @@ const Posts: React.FC = () => {
       id: "author",
       label: "Tác giả",
       flex: 1,
-      renderCell: (params: any) => params.row.author?.name || "(Không rõ)",
+      renderCell: (params: any) =>
+        params.row.authorId?.firstName + " " + params.row.authorId?.lastName ||
+        "(Không rõ)",
     },
     {
       id: "createdAt",
