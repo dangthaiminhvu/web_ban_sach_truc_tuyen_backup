@@ -37,8 +37,6 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
   sx,
 }) => {
   const showAdminFeatures = role === "admin" || role === "manager";
-
-  // Chuyển ColumnDef[] thành GridColDef[]
   const gridColumns: GridColDef[] = columns.map((col) => ({
     field: col.id,
     headerName: col.label,

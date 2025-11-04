@@ -100,7 +100,7 @@ import AdminPermissions from "./pages/admin/Settings/Permissions.tsx"; // Phân 
 import AdminReports from "./pages/admin/Reports/Reports.tsx"; // Báo cáo doanh thu, sản phẩm, người dùng
 
 // Nhật ký hệ thống
-import AdminLogs from "./pages/admin/Logs/Logs.tsx"; // Theo dõi hoạt động, đăng nhập
+import AdminLogs from "./pages/admin/Log/Log.tsx"; // Theo dõi hoạt động, đăng nhập
 
 import NotFound from "./pages/NotFound/NotFound.tsx"; // Trang 404 - Không tìm thấy
 import Forbidden from "./pages/Error/Forbidden.tsx"; // Trang 403 - Không có quyền thấy
