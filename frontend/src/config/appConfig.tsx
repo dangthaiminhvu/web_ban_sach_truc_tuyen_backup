@@ -14,6 +14,7 @@ export const AppConfig = {
     bookTypes: "/book-types",
     carts: "/carts",
     orders: "/orders",
+    orderDetails: "/order-details",
     banners: "/banners",
     vouchers: "/vouchers",
     posts: "/posts",

@@ -35,7 +35,7 @@ const storage = new CloudinaryStorage({
       folder: "DoAnTKWebNC",
       resource_type: file.mimetype.startsWith("image/") ? "image" : "raw",
       type: "upload",
-      public_id: `${cleanName}${uniqueId}`, // Ghép UUID vào tên file
+      public_id: `${cleanName}${uniqueId}`,
     };
   },
 });

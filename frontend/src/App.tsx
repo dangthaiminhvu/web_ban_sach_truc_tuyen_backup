@@ -69,7 +69,7 @@ import AdminBooks from "./pages/admin/Books/Books.tsx"; // Danh sách / thêm / 
 import AdminBookTypes from "./pages/admin/Books/BookTypes.tsx"; // Quản lý thể loại
 import AdminAuthors from "./pages/admin/Books/Authors.tsx"; // Quản lý tác giả
 import AdminPublishers from "./pages/admin/Books/Publishers.tsx"; // Quản lý nhà xuất bản
-import AdminReviews from "./pages/admin/Reviews/Reviews/Reviews.tsx"; // Quản lý đánh giá sản phẩm
+import AdminReviews from "./pages/admin/Reviews/Reviews.tsx"; // Quản lý đánh giá sản phẩm
 
 // Quản lý bài viết
 import AdminPosts from "./pages/admin/Posts/Posts/Posts.tsx"; // Danh sách bài viết
@@ -87,7 +87,6 @@ import AdminDistributor from "./pages/admin/Company/Distributor/Distributor.tsx"
 
 // Quản lý đơn hàng
 import AdminOrders from "./pages/admin/Orders/Orders.tsx"; // Danh sách đơn hàng
-import AdminOrderDetail from "./pages/admin/Orders/OrderDetail.tsx"; // Chi tiết đơn hàng
 
 // Quản lý thanh toán & khuyến mãi
 import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
@@ -341,15 +340,6 @@ const App = () => {
             element={
               <ProtectedRoute
                 element={<AdminOrders />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="orders/:id"
-            element={
-              <ProtectedRoute
-                element={<AdminOrderDetail />}
                 allowedRoles={["MANAGER", "ADMIN"]}
               />
             }

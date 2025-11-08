@@ -22,9 +22,10 @@ router.get(
       const skip = (page - 1) * limit;
 
       // Lọc theo role hoặc status nếu có
-      const filter = {};
-      if (req.query.role) filter.role = req.query.role;
-      if (req.query.status) filter.status = req.query.status;
+      const filter = {
+        role: req.query.role || "USER",
+        status: req.query.status || "ACTIVE",
+      };
 
       const total = await Account.countDocuments(filter);
       const accounts = await Account.find(filter)
