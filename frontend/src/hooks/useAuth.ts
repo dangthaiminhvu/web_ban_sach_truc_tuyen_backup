@@ -27,7 +27,7 @@ export function useAuth() {
     }
 
     try {
-      const res = await axios.get(`${AppConfig.base}${AppConfig.authUrl}/me`, {
+      const res = await axios.get(`${AppConfig.base}${AppConfig.routes.auth}/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setUser(res.data);
@@ -48,7 +48,7 @@ export function useAuth() {
   const login = async (username: string, password: string) => {
     try {
       const res = await axios.post(
-        `${AppConfig.base}${AppConfig.authUrl}/login`,
+        `${AppConfig.base}${AppConfig.routes.auth}/login`,
         {
           username,
           password,
