@@ -108,13 +108,11 @@ router.put("/:id", verifyToken, async (req, res) => {
     const updatedPost = await Post.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
     });
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Cập nhật bài viết thành công",
-        data: updatedPost,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Cập nhật bài viết thành công",
+      data: updatedPost,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

@@ -3,7 +3,7 @@ import type { Role } from "./Role";
 export interface Account {
   _id: string;
   username: string;
-  role: Role; // thay vì string
+  role: Role;
   status: "ACTIVE" | "SUSPENDED" | "DELETED";
   firstName?: string;
   lastName?: string;

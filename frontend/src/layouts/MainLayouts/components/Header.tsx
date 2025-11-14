@@ -221,16 +221,8 @@ export default function Header(): JSX.Element {
             </Grid>
 
             {/* Thanh tìm kiếm */}
-            <Grid
-              size={
-                currentUser &&
-                ["ADMIN", "MANAGER"].includes(
-                  currentUser.role?.name?.toUpperCase()
-                )
-                  ? 8
-                  : 8.5
-              }
-            >
+
+            <Grid size={currentUser && can("admin_panel", "read") ? 8 : 8.5}>
               <SearchBar />
             </Grid>
 

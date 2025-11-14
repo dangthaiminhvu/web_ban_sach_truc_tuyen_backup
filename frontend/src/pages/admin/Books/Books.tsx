@@ -1,14 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
-import { Edit } from "@mui/icons-material";
 import type { Book } from "../../../types/Book";
-import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import BookAddModal from "./components/BookAddModal/BookAddModal";
 import { bookService } from "../../../services/bookService";
+import { usePermissions } from "../../../hooks/usePermissions";
+import { Pencil } from "lucide-react";
+import theme from "../../../themes/theme";
 
 const Books: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -82,52 +87,122 @@ const Books: React.FC = () => {
   };
 
   /** 🔹 Cấu hình cột */
-  const columns = [
-    { id: "title", label: "Tiêu đề", flex: 1 },
-    {
-      id: "author",
-      label: "Tác giả",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span>{params.row.author?.name || "-"}</span>
-      ),
-    },
-    {
-      id: "publisher",
-      label: "NXB",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span>{params.row.publisher?.name || "-"}</span>
-      ),
-    },
-    {
-      id: "bookType",
-      label: "Thể loại",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span>{params.row.bookType?.name || "-"}</span>
-      ),
-    },
-    {
-      id: "price",
-      label: "Giá (VNĐ)",
-      align: "right" as const,
-      renderCell: (params: any) => (
-        <span>{params.row.price.toLocaleString()}</span>
-      ),
-    },
-    { id: "quantity", label: "Số lượng" },
-    {
-      id: "actions",
-      label: "Hành động",
-      renderCell: (params: any) => (
-        <Edit
-          style={{ cursor: "pointer", marginRight: 8 }}
-          onClick={() => handleEdit(params.row)}
-        />
-      ),
-    },
-  ];
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      {
+        id: "stt",
+        label: "",
+        filterable: false,
+        renderCell: (params: any) =>
+          params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1,
+      },
+      { id: "title", label: "Tiêu đề", flex: 1 },
+      { id: "language", label: "Ngôn ngữ", flex: 1 },
+      {
+        id: "author",
+        label: "Tác giả",
+        flex: 1,
+        renderCell: (params: any) => params.row.author?.name,
+      },
+      { id: "translator", label: "Dịch giả", flex: 1 },
+      {
+        id: "publisher",
+        label: "NXB",
+        flex: 1,
+        renderCell: (params: any) => params.row.publisher?.name,
+      },
+      {
+        id: "bookType",
+        label: "Thể loại",
+        flex: 1,
+        renderCell: (params: any) => params.row.bookType?.name,
+      },
+      { id: "size", label: "Kích thước", flex: 1 },
+      { id: "pageNumber", label: "Số trang", flex: 1, align: "right" as const },
+      {
+        id: "weight",
+        label: "Trọng lượng (g)",
+        flex: 1,
+        align: "right" as const,
+      },
+      { id: "bookCover", label: "Loại bìa", flex: 1 },
+      {
+        id: "coverImageUrl",
+        label: "Ảnh bìa",
+        renderCell: (params: any) =>
+          params.row.coverImageUrl ? (
+            <img
+              src={params.row.coverImageUrl}
+              alt={params.row.title}
+              style={{ width: 50, height: 70, objectFit: "cover" }}
+            />
+          ) : null,
+        sortable: false,
+        filterable: false,
+      },
+      {
+        id: "reviewImageUrls",
+        label: "Ảnh review",
+        renderCell: (params: any) =>
+          params.row.reviewImageUrls?.length ? (
+            <span>{params.row.reviewImageUrls.length} ảnh</span>
+          ) : (
+            "-"
+          ),
+        sortable: false,
+      },
+      { id: "description", label: "Mô tả", flex: 2 },
+      { id: "tag", label: "Tag", flex: 1 },
+      {
+        id: "averageRating",
+        label: "Đánh giá TB",
+        flex: 1,
+        align: "right" as const,
+      },
+      {
+        id: "price",
+        label: "Giá hiện tại (VNĐ)",
+        flex: 1,
+        align: "right" as const,
+        renderCell: (params: any) => params.row.price.toLocaleString(),
+      },
+      {
+        id: "oldPrice",
+        label: "Giá gốc (VNĐ)",
+        flex: 1,
+        align: "right" as const,
+        renderCell: (params: any) => params.row.oldPrice?.toLocaleString(),
+      },
+      {
+        id: "discount",
+        label: "% Giảm giá",
+        flex: 1,
+        align: "right" as const,
+        renderCell: (params: any) =>
+          params.row.discount ? `${params.row.discount}%` : "-",
+      },
+      { id: "quantity", label: "Số lượng", flex: 1, align: "right" as const },
+    ];
+
+    if (can("books", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Sửa",
+        renderCell: (params: any) => (
+          <Pencil
+            onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main,
+            }}
+          />
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box>
@@ -142,8 +217,9 @@ const Books: React.FC = () => {
           Danh sách sách
         </Typography>
 
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Box display="flex" gap={2}>
+        <Box display="flex" gap={2}>
+          {/* Nút thêm sách */}
+          {can("books", "create") && (
             <Button
               variant="contained"
               color="success"
@@ -152,6 +228,10 @@ const Books: React.FC = () => {
             >
               + Thêm sách
             </Button>
+          )}
+
+          {/* Nút xóa sách */}
+          {can("books", "delete") && (
             <Button
               variant="outlined"
               color="error"
@@ -161,8 +241,8 @@ const Books: React.FC = () => {
             >
               Xóa sách đã chọn
             </Button>
-          </Box>
-        )}
+          )}
+        </Box>
       </Box>
 
       {/* 🔹 Bảng dữ liệu */}
@@ -172,9 +252,6 @@ const Books: React.FC = () => {
         <CustomDataGrid
           rows={books}
           columns={columns}
-          role={
-            ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
-          }
           isLoading={loading}
           getRowId={(row) => row._id}
           onSelectionChange={setSelectedIds}

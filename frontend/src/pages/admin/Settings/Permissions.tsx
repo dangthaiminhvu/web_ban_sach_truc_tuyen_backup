@@ -1,25 +1,16 @@
 // 📁 src/pages/admin/Permissions/Roles.tsx
-import React, { useEffect, useState } from "react";
-import {
-  Box,
-  Button,
-  CircularProgress,
-  IconButton,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  FormGroup,
-  FormControlLabel,
-  Checkbox,
-  Typography,
-} from "@mui/material";
-import { Pencil } from "lucide-react";
-import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
+import React, { useEffect, useMemo, useState } from "react";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { CheckCircleIcon, OctagonX, Pencil } from "lucide-react";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import type { Role } from "../../../types/Role";
 import type { Permission } from "../../../types/Permission";
 import { roleService } from "../../../services/roleService";
+import RoleAddModal from "./components/RoleAddModal/RoleAddModal";
+import { usePermissions } from "../../../hooks/usePermissions";
+import theme from "../../../themes/theme";
 
 const resources = [
   "accounts",
@@ -35,12 +26,16 @@ const resources = [
   "orders",
   "payments",
   "promotions",
+  "vouchers",
+  "reviews",
   "admin_panel",
 ];
 
 const Roles: React.FC = () => {
   const storedUser = localStorage.getItem("user");
   const currentUserRole = storedUser ? JSON.parse(storedUser).role.name : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(false);
@@ -160,34 +155,46 @@ const Roles: React.FC = () => {
     }
   };
 
-  const columns = [
-    { id: "name", label: "Tên Role", flex: 1 },
-    {
-      id: "admin_panel",
-      label: "Admin Panel",
-      flex: 0.5,
-      renderCell: (params: any) =>
-        params.row.permissions.find(
-          (p: Permission) => p.resource === "admin_panel"
-        )?.read
-          ? "✅"
-          : "❌",
-    },
-    {
-      id: "actions",
-      label: "Hành động",
-      flex: 0.5,
-      renderCell: (params: any) => (
-        <IconButton
-          color="primary"
-          size="small"
-          onClick={() => handleOpenModal(params.row)}
-        >
-          <Pencil size={16} />
-        </IconButton>
-      ),
-    },
-  ];
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      { id: "name", label: "Tên Role", flex: 1 },
+      {
+        id: "admin_panel",
+        label: "Admin Panel",
+        flex: 0.5,
+        renderCell: (params: any) => {
+          const hasPermission = params.row.permissions.find(
+            (p: Permission) => p.resource === "admin_panel"
+          )?.read;
+
+          return hasPermission ? (
+            <CheckCircleIcon style={{ color: "green" }} />
+          ) : (
+            <OctagonX style={{ color: "red" }} />
+          );
+        },
+      },
+    ];
+
+    if (can("roles", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Hành động",
+        renderCell: (params) => (
+          <Pencil
+            onClick={() => handleOpenModal(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
+          />
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box p={2}>
@@ -230,87 +237,26 @@ const Roles: React.FC = () => {
         </Box>
       ) : (
         <CustomDataGrid
+          isLoading={loading}
           rows={roles}
           columns={columns}
-          role="admin"
           getRowId={(row) => row._id}
           onSelectionChange={(ids) => setSelectedIds(ids || [])}
         />
       )}
 
       {/* Modal tạo / sửa Role */}
-      <Dialog
+      <RoleAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}
-        fullWidth
-        maxWidth="md"
-      >
-        <DialogTitle>
-          {editingRole ? "Chỉnh sửa Role" : "Tạo Role mới"}
-        </DialogTitle>
-        <DialogContent>
-          <TextField
-            label="Tên Role"
-            fullWidth
-            margin="normal"
-            value={roleName}
-            onChange={(e) => setRoleName(e.target.value)}
-          />
-
-          <Typography variant="subtitle1" mt={2}>
-            Chọn quyền cho từng resource
-          </Typography>
-          {resources.map((r) => (
-            <Box key={r} mb={1} borderBottom="1px solid #eee" pb={1}>
-              <Typography variant="body2">{r}</Typography>
-              <FormGroup row>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={permissions[r]?.create}
-                      onChange={() => handleCheckboxChange(r, "create")}
-                    />
-                  }
-                  label="Create"
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={permissions[r]?.read}
-                      onChange={() => handleCheckboxChange(r, "read")}
-                    />
-                  }
-                  label="Read"
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={permissions[r]?.update}
-                      onChange={() => handleCheckboxChange(r, "update")}
-                    />
-                  }
-                  label="Update"
-                />
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={permissions[r]?.delete}
-                      onChange={() => handleCheckboxChange(r, "delete")}
-                    />
-                  }
-                  label="Delete"
-                />
-              </FormGroup>
-            </Box>
-          ))}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenModal(false)}>Hủy</Button>
-          <Button variant="contained" onClick={handleSaveRole}>
-            Lưu
-          </Button>
-        </DialogActions>
-      </Dialog>
+        roleName={roleName}
+        setRoleName={setRoleName}
+        resources={resources}
+        permissions={permissions}
+        handleCheckboxChange={handleCheckboxChange}
+        handleSaveRole={handleSaveRole}
+        editingRole={!!editingRole}
+      />
     </Box>
   );
 };

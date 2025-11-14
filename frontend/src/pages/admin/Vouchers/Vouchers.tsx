@@ -1,14 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { Pencil } from "lucide-react";
 import { voucherService } from "../../../services/voucherService";
 import type { Voucher } from "../../../types/Voucher";
 import VoucherAddModal from "./components/VoucherAddModal";
-import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../components/common/CustomDataGrid/CustomDataGrid";
+import { usePermissions } from "../../../hooks/usePermissions";
+import theme from "../../../themes/theme";
 
 const Vouchers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,61 +72,66 @@ const Vouchers: React.FC = () => {
   };
 
   /** 🔹 Cấu hình cột */
-  const columns = [
-    { id: "code", label: "Mã voucher", flex: 1 },
-    { id: "description", label: "Mô tả", flex: 2 },
-    { id: "discountType", label: "Loại giảm", flex: 1 },
-    {
-      id: "discountValue",
-      label: "Giá trị giảm",
-      flex: 1,
-      renderCell: (params: any) =>
-        params.row.discountType === "PERCENTAGE"
-          ? `${params.row.discountValue}%`
-          : `${params.row.discountValue.toLocaleString()}₫`,
-    },
-    {
-      id: "minOrderAmount",
-      label: "Đơn tối thiểu",
-      flex: 1,
-      renderCell: (params: any) =>
-        params.row.minOrderAmount
-          ? params.row.minOrderAmount.toLocaleString()
-          : "-",
-    },
-    { id: "quantity", label: "Số lượng", flex: 0.7 },
-    {
-      id: "status",
-      label: "Trạng thái",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span
-          style={{
-            color:
-              params.row.status === "ACTIVE"
-                ? "green"
-                : params.row.status === "EXPIRED"
-                ? "orange"
-                : "gray",
-            fontWeight: 600,
-          }}
-        >
-          {params.row.status}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      label: "Sửa",
-      flex: 0.5,
-      renderCell: (params: any) => (
-        <Pencil
-          style={{ cursor: "pointer", marginRight: 8 }}
-          onClick={() => handleEdit(params.row)}
-        />
-      ),
-    },
-  ];
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      { id: "code", label: "Mã voucher", flex: 1 },
+      { id: "description", label: "Mô tả", flex: 2 },
+      { id: "discountType", label: "Loại giảm", flex: 1 },
+      {
+        id: "discountValue",
+        label: "Giá trị giảm",
+        flex: 1,
+        renderCell: (params: any) =>
+          params.row.discountType === "PERCENTAGE"
+            ? `${params.row.discountValue}%`
+            : `${params.row.discountValue.toLocaleString()}₫`,
+      },
+      {
+        id: "minOrderAmount",
+        label: "Đơn tối thiểu",
+        flex: 1,
+      },
+      { id: "quantity", label: "Số lượng", flex: 0.7 },
+      {
+        id: "status",
+        label: "Trạng thái",
+        flex: 1,
+        renderCell: (params: any) => (
+          <span
+            style={{
+              color:
+                params.row.status === "ACTIVE"
+                  ? "green"
+                  : params.row.status === "EXPIRED"
+                  ? "orange"
+                  : "gray",
+              fontWeight: 600,
+            }}
+          >
+            {params.row.status}
+          </span>
+        ),
+      },
+    ];
+    if (can("vouchers", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Hành động",
+        renderCell: (params) => (
+          <Pencil
+            onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
+          />
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box>
@@ -133,19 +143,21 @@ const Vouchers: React.FC = () => {
         mb={2}
       >
         <Typography variant="h5" fontWeight="bold">
-          Danh sách voucher
+          Danh sách mã giảm giá
         </Typography>
 
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Box display="flex" gap={2}>
+        <Box display="flex" gap={2}>
+          {can("vouchers", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
               sx={{ borderRadius: 2 }}
             >
-              + Thêm voucher
+              + Thêm mã giảm giá
             </Button>
+          )}
+          {can("vouchers", "delete") && (
             <Button
               variant="outlined"
               color="error"
@@ -153,10 +165,10 @@ const Vouchers: React.FC = () => {
               onClick={handleDeleteSelected}
               sx={{ borderRadius: 2 }}
             >
-              Xóa voucher đã chọn
+              Xóa mã giảm giá đã chọn
             </Button>
-          </Box>
-        )}
+          )}
+        </Box>
       </Box>
 
       {/* 🔹 Bảng dữ liệu */}
@@ -164,14 +176,11 @@ const Vouchers: React.FC = () => {
         <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
       ) : (
         <CustomDataGrid
+          isLoading={loading}
           rows={vouchers}
           columns={columns}
-          role={
-            ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
-          }
-          isLoading={loading}
           getRowId={(row) => row._id}
-          onSelectionChange={setSelectedIds}
+          onSelectionChange={(ids) => setSelectedIds(ids || [])}
         />
       )}
 

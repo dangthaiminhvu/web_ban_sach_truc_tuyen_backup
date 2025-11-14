@@ -8,6 +8,9 @@ import {
   Typography,
   CircularProgress,
   IconButton,
+  Select,
+  InputLabel,
+  FormControl,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useParams, useNavigate } from "react-router-dom";
@@ -25,39 +28,50 @@ const PostEditor: React.FC = () => {
   const isEdit = !!id;
   const navigate = useNavigate();
 
-  const [currentUser, setCurrentUser] = useState<Account | null>(null);
+  // 🔹 State lưu user hiện tại
+  const [currentUser, setCurrentUser] = useState<Account | null>(() => {
+    const stored = localStorage.getItem("user");
+    return stored ? JSON.parse(stored) : null;
+  });
+
   const [authors, setAuthors] = useState<Account[]>([]);
   const [formData, setFormData] = useState({
     title: "",
     slug: "",
     content: "",
     thumbnailUrl: "",
-    authorId: "",
+    authorId: currentUser?._id || "",
     status: "DRAFT",
   });
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  /** Lấy người dùng hiện tại */
+  /** Lấy người dùng hiện tại từ localStorage (nếu cần refresh) */
   useEffect(() => {
     const userData = localStorage.getItem("user");
     if (userData) {
-      const parsed = JSON.parse(userData);
+      const parsed: Account = JSON.parse(userData);
       setCurrentUser(parsed);
       setFormData((prev) => ({ ...prev, authorId: parsed._id }));
     }
   }, []);
 
-  /** Lấy danh sách tác giả */
+  /** Lấy danh sách tác giả có quyền update post */
   useEffect(() => {
     const fetchAuthors = async () => {
       try {
         const res = await accountService.getAll(1, 100);
         if (res.success && res.data) {
-          // Chỉ lấy MANAGER hoặc ADMIN
-          const filtered = res.data.filter(
-            (acc: Account) => acc.role === "MANAGER" || acc.role === "ADMIN"
-          );
+          // Tạo hàm kiểm tra quyền cho một account
+          const canAccountUpdatePost = (account: Account) => {
+            if (!account?.role?.permissions) return false;
+            return account.role.permissions.some(
+              (p) => p.resource === "posts" && p.update === true
+            );
+          };
+
+          // Lọc ra những người có quyền update post
+          const filtered = res.data.filter(canAccountUpdatePost);
           setAuthors(filtered);
         }
       } catch (err) {
@@ -204,16 +218,16 @@ const PostEditor: React.FC = () => {
   return (
     <Box sx={{ px: 3, py: 2 }}>
       <Typography variant="h4" fontWeight="bold" mb={3}>
-        {isEdit ? "✏️ Chỉnh sửa bài viết" : "📝 Thêm bài viết mới"}
+        {isEdit ? "Chỉnh sửa bài viết" : "Thêm bài viết mới"}
       </Typography>
 
       <style>{`
-        .quill-wrapper .ql-editor img {
-          max-width: 50%;
-          display: block;
-          margin: 0 auto;
-        }
-      `}</style>
+          .quill-wrapper .ql-editor img {
+            max-width: 50%;
+            display: block;
+            margin: 0 auto;
+          }
+        `}</style>
 
       <form onSubmit={handleSubmit}>
         <Grid container spacing={3}>
@@ -258,22 +272,30 @@ const PostEditor: React.FC = () => {
             </TextField>
           </Grid>
 
-          {/* Tác giả */}
           <Grid size={6}>
-            <TextField
-              select
-              label="Tác giả"
-              name="authorId"
-              fullWidth
-              value={formData.authorId || ""}
-              onChange={handleChange}
-            >
-              {authors.map((author) => (
-                <MenuItem key={author._id} value={author._id}>
-                  {author.firstName} {author.lastName}
-                </MenuItem>
-              ))}
-            </TextField>
+            <FormControl fullWidth variant="outlined">
+              <InputLabel id="author-label">Tác giả</InputLabel>
+              <Select
+                labelId="author-label"
+                name="authorId"
+                value={
+                  authors.some((a) => a._id === formData.authorId)
+                    ? formData.authorId
+                    : ""
+                }
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, authorId: e.target.value }))
+                }
+                label="Tác giả"
+              >
+                <MenuItem value="">Chọn tác giả</MenuItem>
+                {authors.map((author) => (
+                  <MenuItem key={author._id} value={author._id}>
+                    {author.firstName} {author.lastName}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
           </Grid>
 
           {/* Thumbnail */}

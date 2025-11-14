@@ -24,6 +24,7 @@ import {
   ChevronUp,
   Building2,
   LogOut,
+  TicketCheckIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -50,6 +51,11 @@ const menuItems = [
     label: "Bài viết",
     icon: <FileText size={20} />,
     path: "/admin/posts",
+  },
+  {
+    label: "Banner",
+    icon: <TicketCheckIcon size={20} />,
+    path: "/admin/banners",
   },
   {
     label: "Giao dịch",

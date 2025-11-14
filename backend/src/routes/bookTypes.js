@@ -8,12 +8,12 @@ const router = express.Router();
 /**
  * @route   GET /api/book-types
  * @desc    Lấy danh sách tất cả loại sách
- * @access  Phụ thuộc permission "read" của resource "bookTypes"
+ * @access  Phụ thuộc permission "read" của resource "book-types"
  */
 router.get(
   "/",
   verifyToken,
-  checkPermission("bookTypes", "read"),
+  checkPermission("book-types", "read"),
   async (req, res) => {
     try {
       const bookTypes = await BookType.find();
@@ -55,26 +55,22 @@ router.get(
 router.post(
   "/",
   verifyToken,
-  checkPermission("bookTypes", "create"),
+  checkPermission("book-types", "create"),
   async (req, res) => {
     try {
       const newBookType = new BookType(req.body);
       await newBookType.save();
-      res
-        .status(201)
-        .json({
-          success: true,
-          message: "Tạo loại sách thành công",
-          data: newBookType,
-        });
+      res.status(201).json({
+        success: true,
+        message: "Tạo loại sách thành công",
+        data: newBookType,
+      });
     } catch (err) {
-      res
-        .status(400)
-        .json({
-          success: false,
-          message: "Không thể tạo loại sách",
-          error: err.message,
-        });
+      res.status(400).json({
+        success: false,
+        message: "Không thể tạo loại sách",
+        error: err.message,
+      });
     }
   }
 );
@@ -86,7 +82,7 @@ router.post(
 router.put(
   "/:id",
   verifyToken,
-  checkPermission("bookTypes", "update"),
+  checkPermission("book-types", "update"),
   async (req, res) => {
     try {
       const updatedBookType = await BookType.findByIdAndUpdate(
@@ -101,21 +97,17 @@ router.put(
         return res
           .status(404)
           .json({ success: false, message: "Không tìm thấy loại sách" });
-      res
-        .status(200)
-        .json({
-          success: true,
-          message: "Cập nhật thành công",
-          data: updatedBookType,
-        });
+      res.status(200).json({
+        success: true,
+        message: "Cập nhật thành công",
+        data: updatedBookType,
+      });
     } catch (err) {
-      res
-        .status(400)
-        .json({
-          success: false,
-          message: "Cập nhật thất bại",
-          error: err.message,
-        });
+      res.status(400).json({
+        success: false,
+        message: "Cập nhật thất bại",
+        error: err.message,
+      });
     }
   }
 );
@@ -127,7 +119,7 @@ router.put(
 router.delete(
   "/:id",
   verifyToken,
-  checkPermission("bookTypes", "delete"),
+  checkPermission("book-types", "delete"),
   async (req, res) => {
     try {
       const deletedBookType = await BookType.findByIdAndDelete(req.params.id);

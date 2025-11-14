@@ -1,17 +1,24 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
-import { Edit, Delete } from "@mui/icons-material";
+
 import type { Company } from "../../../../types/Company";
-import CustomDataGrid from "../../../../components/common/CustomDataGrid/CustomDataGrid";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../../components/common/CustomDataGrid/CustomDataGrid";
 import CompanyAddModal from "../components/CompanyAddModal/CompanyAddModal";
 import { companyService } from "../../../../services/companyService";
+import { usePermissions } from "../../../../hooks/usePermissions";
+import { Pencil } from "lucide-react";
+import theme from "../../../../themes/theme";
 
 const CompanyPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Company | null>(null);
@@ -50,56 +57,76 @@ const CompanyPage: React.FC = () => {
   };
 
   /** 🔹 Xóa công ty */
-  const handleDelete = async (row: Company) => {
-    if (!window.confirm("Bạn có chắc muốn xóa công ty này?")) return;
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm("Bạn có chắc muốn xóa các đơn hàng đã chọn?")) return;
+
     try {
-      await companyService.delete(row._id);
-      setCompanies((prev) => prev.filter((c) => c._id !== row._id));
+      for (const id of selectedIds) {
+        await companyService.delete(id);
+      }
+      setCompanies((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
+      setSelectedIds([]);
     } catch (err) {
       console.error(err);
-      alert("Xóa thất bại");
+      alert("Xóa thất bại!");
     }
   };
 
   /** 🔹 Cấu hình cột */
-  const columns = [
-    { id: "name", label: "Tên công ty", flex: 1 },
-    { id: "taxCode", label: "Mã số thuế", flex: 1 },
-    { id: "storeAddress", label: "Địa chỉ", flex: 1 },
-    { id: "mainPhone", label: "Số điện thoại", flex: 1 },
-    { id: "mainEmail", label: "Email", flex: 1 },
-    {
-      id: "status",
-      label: "Trạng thái",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span
-          style={{
-            color: params.row.status === "ACTIVE" ? "green" : "gray",
-            fontWeight: 500,
-          }}
-        >
-          {params.row.status === "ACTIVE" ? "Hoạt động" : "Ngừng hoạt động"}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      label: "Hành động",
-      renderCell: (params: any) => (
-        <>
-          <Edit
-            style={{ cursor: "pointer", marginRight: 8 }}
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      {
+        id: "stt",
+        label: "",
+        filterable: false,
+        renderCell: (params: any) => {
+          return (
+            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
+          );
+        },
+      },
+      { id: "name", label: "Tên công ty", flex: 1 },
+      { id: "taxCode", label: "Mã số thuế", flex: 1 },
+      { id: "storeAddress", label: "Địa chỉ", flex: 1 },
+      { id: "mainPhone", label: "Số điện thoại", flex: 1 },
+      { id: "mainEmail", label: "Email", flex: 1 },
+      {
+        id: "status",
+        label: "Trạng thái",
+        flex: 1,
+        renderCell: (params: any) => (
+          <span
+            style={{
+              color: params.row.status === "ACTIVE" ? "green" : "gray",
+              fontWeight: 500,
+            }}
+          >
+            {params.row.status === "ACTIVE" ? "Hoạt động" : "Ngừng hoạt động"}
+          </span>
+        ),
+      },
+    ];
+
+    if (can("companies", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Hành động",
+        renderCell: (params) => (
+          <Pencil
             onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
           />
-          <Delete
-            style={{ cursor: "pointer", color: "red" }}
-            onClick={() => handleDelete(params.row)}
-          />
-        </>
-      ),
-    },
-  ];
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box>
@@ -114,16 +141,29 @@ const CompanyPage: React.FC = () => {
           Danh sách công ty
         </Typography>
 
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Button
-            variant="contained"
-            color="success"
-            onClick={handleAdd}
-            sx={{ borderRadius: 2 }}
-          >
-            + Thêm công ty
-          </Button>
-        )}
+        <Box display="flex" gap={2}>
+          {can("companies", "create") && (
+            <Button
+              variant="contained"
+              color="success"
+              onClick={handleAdd}
+              sx={{ borderRadius: 2 }}
+            >
+              + Thêm công ty
+            </Button>
+          )}
+          {can("companies", "delete") && (
+            <Button
+              variant="outlined"
+              color="error"
+              disabled={selectedIds.length === 0}
+              onClick={handleDeleteSelected}
+              sx={{ borderRadius: 2 }}
+            >
+              Xóa công ty đã chọn
+            </Button>
+          )}
+        </Box>
       </Box>
 
       {/* 🔹 Bảng dữ liệu */}
@@ -131,13 +171,11 @@ const CompanyPage: React.FC = () => {
         <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
       ) : (
         <CustomDataGrid
+          isLoading={loading}
           rows={companies}
           columns={columns}
-          role={
-            ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
-          }
-          isLoading={loading}
           getRowId={(row) => row._id}
+          onSelectionChange={(ids) => setSelectedIds(ids || [])}
         />
       )}
 

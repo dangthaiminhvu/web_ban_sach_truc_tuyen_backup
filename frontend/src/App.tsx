@@ -62,7 +62,6 @@ import AdminDashboard from "./pages/admin/Dashboard/Dashboard.tsx"; // Tổng qu
 
 // Quản lý tài khoản
 import AdminUsers from "./pages/admin/Users/Users.tsx"; // Danh sách người dùng
-import AdminUserDetail from "./pages/admin/Users/UserDetail.tsx"; // Chi tiết tài khoản
 
 // Quản lý sách
 import AdminBooks from "./pages/admin/Books/Books.tsx"; // Danh sách / thêm / sửa / xóa sách
@@ -167,6 +166,7 @@ const App = () => {
           <Route path="/new-books" element={<NewBooks />} />
           <Route path="/contests" element={<Contests />} />
         </Route>
+
         {/* Admin */}
         <Route
           path="/admin"
@@ -182,7 +182,6 @@ const App = () => {
 
           {/* Quản lý tài khoản */}
           <Route path="users" element={<AdminUsers />} />
-          <Route path="users/:id" element={<AdminUserDetail />} />
           <Route
             path="users/add"
             element={
@@ -190,6 +189,7 @@ const App = () => {
                 onClose={function (): void {
                   throw new Error("Function not implemented.");
                 }}
+                open={false}
               />
             }
           />

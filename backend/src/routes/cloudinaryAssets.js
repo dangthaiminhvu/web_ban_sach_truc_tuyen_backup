@@ -13,6 +13,12 @@ const router = express.Router();
 // ✅ Extension được phép
 const allowedExtensions = ["pdf", "jpg", "jpeg", "png"];
 
+// ✅ Hàm kiểm tra phần mở rộng file
+function isValidFile(file) {
+  const ext = path.extname(file.originalname).toLowerCase().replace(".", "");
+  return allowedExtensions.includes(ext);
+}
+
 // ✅ Cấu hình lưu Cloudinary
 const storage = new CloudinaryStorage({
   cloudinary,

@@ -2,6 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import Account from "../models/Account.js";
+import Role from "../models/Role.js"; // Thêm import model Role (giả sử file là ../models/Role.js)
 import verifyToken from "../middlewares/verifyToken.js";
 
 const router = express.Router();
@@ -10,7 +11,14 @@ const SECRET = process.env.JWT_SECRET || "mysecretkey";
 // ✅ [POST] /api/auth/register
 router.post("/register", async (req, res) => {
   try {
-    const { username, password, email, firstName, lastName, role } = req.body;
+    const {
+      username,
+      password,
+      email,
+      firstName,
+      lastName,
+      role: inputRole,
+    } = req.body;
 
     // Kiểm tra trùng username hoặc email
     const existingUser = await Account.findOne({
@@ -25,6 +33,16 @@ router.post("/register", async (req, res) => {
     // Mã hóa mật khẩu
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // Xử lý role: Tìm ObjectId dựa trên name (mặc định "USER")
+    const roleName = inputRole || "USER";
+    const roleDoc = await Role.findOne({ name: roleName });
+    if (!roleDoc) {
+      return res
+        .status(400)
+        .json({ error: `Role "${roleName}" không tồn tại` });
+    }
+    const roleId = roleDoc._id;
+
     // Tạo tài khoản mới
     const newAccount = new Account({
       username,
@@ -32,7 +50,7 @@ router.post("/register", async (req, res) => {
       email,
       firstName,
       lastName,
-      role: role || "USER", // đây nên là ObjectId tham chiếu tới Role nếu có
+      role: roleId, // Gán ObjectId
     });
 
     await newAccount.save();

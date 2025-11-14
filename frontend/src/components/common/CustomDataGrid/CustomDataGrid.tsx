@@ -1,13 +1,18 @@
 import React from "react";
-import { Paper, Box } from "@mui/material";
+import { Box, Paper } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
-import type { GridColDef, GridRenderCellParams } from "@mui/x-data-grid";
+import type {
+  GridColDef,
+  GridRenderCellParams,
+  GridRowSelectionModel,
+} from "@mui/x-data-grid";
 
 export interface ColumnDef {
   id: string;
   label: string;
   width?: number;
   minWidth?: number;
+  maxWidth?: number;
   flex?: number;
   align?: "center" | "left" | "right";
   headerAlign?: "center" | "left" | "right";
@@ -19,7 +24,6 @@ export interface ColumnDef {
 interface CustomDataGridProps {
   rows?: any[];
   columns?: ColumnDef[];
-  role?: "user" | "manager" | "admin";
   onSelectionChange?: (ids: string[]) => void;
   isLoading?: boolean;
   getRowId?: (row: any) => string;
@@ -29,46 +33,71 @@ interface CustomDataGridProps {
 const CustomDataGrid: React.FC<CustomDataGridProps> = ({
   rows = [],
   columns = [],
-  role = "user",
   onSelectionChange,
   isLoading = false,
   getRowId,
   sx,
 }) => {
-  const showAdminFeatures = role === "admin" || role === "manager";
-
   const gridColumns: GridColDef[] = columns.map((col) => ({
     field: col.id,
     headerName: col.label,
     width: col.width,
     minWidth: col.minWidth ?? 120,
-    flex: col.flex ?? undefined,
+    maxWidth: col.maxWidth,
+    flex: col.flex,
     align: col.align ?? "center",
     headerAlign: col.headerAlign ?? "center",
     sortable: col.sortable ?? true,
     filterable: col.filterable ?? true,
-    renderCell: col.renderCell,
+    renderCell: (params: GridRenderCellParams<any>) => {
+      let value = col.renderCell ? col.renderCell(params) : params.value;
+
+      // nếu trống thì hiển thị "-"
+      if (value === undefined || value === null || value === "") return "-";
+
+      // nếu là string quá dài, cắt tối đa 50 ký tự
+      if (typeof value === "string" && value.length > 50) {
+        const shortText = value.slice(0, 50) + "...";
+        return (
+          <span
+            title={value}
+            style={{
+              display: "block",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {shortText}
+          </span>
+        );
+      }
+
+      return value;
+    },
   }));
 
   return (
-    <Box>
-      <Paper
-        sx={{
-          width: "100%",
-          maxWidth: "100%",
-          overflowX: "auto",
-          mt: 2,
-        }}
-      >
+    <Paper
+      sx={{
+        maxWidth: "100%",
+        overflowX: "auto",
+      }}
+    >
+      <Box sx={{ minWidth: "100%" }}>
         <DataGrid
           rows={rows}
           columns={gridColumns}
+          autoHeight
+          getRowHeight={() => "auto"}
+          density="compact"
           getRowId={(row) => (getRowId ? getRowId(row) : row._id ?? row.id)}
           disableRowSelectionOnClick
-          checkboxSelection={showAdminFeatures}
-          onRowSelectionModelChange={(newSelection) =>
-            onSelectionChange?.(newSelection as unknown as string[])
-          }
+          checkboxSelection={true}
+          onRowSelectionModelChange={(newSelection: GridRowSelectionModel) => {
+            const selectedIds = Array.from(newSelection.ids) as string[];
+            onSelectionChange?.(selectedIds);
+          }}
           loading={isLoading}
           pagination
           pageSizeOptions={[10, 20, 50, 100]}
@@ -92,7 +121,34 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
           }}
           sx={[
             {
-              minWidth: 1000,
+              "& .MuiDataGrid-cell": {
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                WebkitLineClamp: 0.5,
+                wordBreak: "break-word",
+                lineHeight: 1.5,
+              },
+            },
+            {
+              minWidth: "100%",
+              "& .MuiDataGrid-main": {
+                overflowX: "auto !important",
+              },
+            },
+            {
+              "& .MuiDataGrid-cell": {
+                display: "flex",
+                alignItems: "center", // căn giữa theo chiều dọc
+              },
+              "& .MuiDataGrid-columnHeader": {
+                display: "flex",
+                alignItems: "center", // căn giữa header theo chiều dọc
+              },
+            },
+            {
+              width: "100%", // Luôn fit 100% container
               "& .MuiDataGrid-columnHeaderTitle": {
                 textAlign: "center",
                 fontWeight: "bold",
@@ -111,25 +167,25 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
             sx,
           ]}
         />
-      </Paper>
 
-      {/* CSS cho chế độ in */}
-      <style>
-        {`
-          @media print {
-            .MuiDataGrid-toolbarContainer,
-            .MuiDataGrid-footerContainer,
-            button {
-              display: none !important;
+        {/* CSS cho chế độ in */}
+        <style>
+          {`
+            @media print {
+              .MuiDataGrid-toolbarContainer,
+              .MuiDataGrid-footerContainer,
+              button {
+                display: none !important;
+              }
+              .MuiDataGrid-root {
+                width: 100% !important;
+                overflow: visible !important;
+              }
             }
-            .MuiDataGrid-root {
-              width: 100% !important;
-              overflow: visible !important;
-            }
-          }
-        `}
-      </style>
-    </Box>
+          `}
+        </style>
+      </Box>
+    </Paper>
   );
 };
 

@@ -52,13 +52,11 @@ router.post(
     try {
       const newVoucher = new Voucher(req.body);
       await newVoucher.save();
-      res
-        .status(201)
-        .json({
-          success: true,
-          message: "Tạo voucher thành công",
-          data: newVoucher,
-        });
+      res.status(201).json({
+        success: true,
+        message: "Tạo voucher thành công",
+        data: newVoucher,
+      });
     } catch (err) {
       res.status(400).json({ success: false, message: err.message });
     }
@@ -95,13 +93,11 @@ router.put("/:id", verifyToken, async (req, res) => {
       { new: true, runValidators: true }
     );
 
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Cập nhật voucher thành công",
-        data: updatedVoucher,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Cập nhật voucher thành công",
+      data: updatedVoucher,
+    });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }

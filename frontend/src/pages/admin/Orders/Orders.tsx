@@ -1,28 +1,34 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
-import { Edit } from "@mui/icons-material";
+
 import type { Order } from "../../../types/Order";
-import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
-// import OrderAddModal from "./components/OrderAddModal";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import { orderService } from "../../../services/orderService";
 import OrderAddModal from "./components/OrderAddModal";
+import { usePermissions } from "../../../hooks/usePermissions";
+import { Pencil } from "lucide-react";
+import theme from "../../../themes/theme";
 
 const Orders: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
+  console.log("Current user:", currentUser);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Order | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   // Lấy danh sách đơn hàng
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const res = await orderService.getAll(); // { success, data }
+      const res = await orderService.getAll();
       if (res.success) {
         const mapped = res.data.map((o: any) => ({
           ...o,
@@ -35,6 +41,7 @@ const Orders: React.FC = () => {
         }));
         setOrders(mapped);
       }
+      console.log(res.data);
     } catch (err) {
       console.error("❌ Lỗi khi tải đơn hàng:", err);
     } finally {
@@ -74,49 +81,68 @@ const Orders: React.FC = () => {
     }
   };
 
-  const columns = [
-    {
-      id: "customer",
-      label: "Khách hàng",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span>{params.row.customer?.name || "-"}</span>
-      ),
-    },
-    {
-      id: "orderDate",
-      label: "Ngày đặt",
-      flex: 1,
-      renderCell: (params: any) =>
-        new Date(params.row.orderDate).toLocaleString("vi-VN"),
-    },
-    {
-      id: "totalAmount",
-      label: "Tổng tiền",
-      flex: 1,
-      renderCell: (params: any) => `${params.row.totalAmount} ₫`,
-    },
-    {
-      id: "status",
-      label: "Trạng thái",
-      flex: 1,
-    },
-    {
-      id: "paymentMethod",
-      label: "Thanh toán",
-      flex: 1,
-    },
-    {
-      id: "actions",
-      label: "Hành động",
-      renderCell: (params: any) => (
-        <Edit
-          style={{ cursor: "pointer", marginRight: 8 }}
-          onClick={() => handleEdit(params.row)}
-        />
-      ),
-    },
-  ];
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      {
+        id: "stt",
+        label: "",
+        filterable: false,
+        renderCell: (params: any) => {
+          return (
+            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
+          );
+        },
+      },
+      {
+        id: "customer",
+        label: "Khách hàng",
+        flex: 1,
+        renderCell: (params: any) => <span>{params.row.customer?.name}</span>,
+      },
+      {
+        id: "orderDate",
+        label: "Ngày đặt",
+        flex: 1,
+        renderCell: (params: any) =>
+          new Date(params.row.orderDate).toLocaleString("vi-VN"),
+      },
+      {
+        id: "totalAmount",
+        label: "Tổng tiền",
+        flex: 1,
+        renderCell: (params: any) => `${params.row.totalAmount} ₫`,
+      },
+      {
+        id: "status",
+        label: "Trạng thái",
+        flex: 1,
+      },
+      {
+        id: "paymentMethod",
+        label: "Thanh toán",
+        flex: 1,
+      },
+    ];
+
+    if (can("orders", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Hành động",
+        renderCell: (params) => (
+          <Pencil
+            onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
+          />
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box>
@@ -129,8 +155,9 @@ const Orders: React.FC = () => {
         <Typography variant="h5" fontWeight="bold">
           Danh sách đơn hàng
         </Typography>
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Box display="flex" gap={2}>
+
+        <Box display="flex" gap={2}>
+          {can("orders", "create") && (
             <Button
               variant="contained"
               color="success"
@@ -139,6 +166,8 @@ const Orders: React.FC = () => {
             >
               + Thêm đơn hàng
             </Button>
+          )}
+          {can("orders", "delete") && (
             <Button
               variant="outlined"
               color="error"
@@ -146,29 +175,21 @@ const Orders: React.FC = () => {
               onClick={handleDeleteSelected}
               sx={{ borderRadius: 2 }}
             >
-              Xóa đã chọn
+              Xóa đơn hàng đã chọn
             </Button>
-          </Box>
-        )}
+          )}
+        </Box>
       </Box>
 
       {loading ? (
         <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
       ) : (
         <CustomDataGrid
+          isLoading={loading}
           rows={orders}
           columns={columns}
-          role={
-            ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
-          }
-          isLoading={loading}
           getRowId={(row) => row._id}
-          onSelectionChange={(selection: any) => {
-            console.log("📦 onSelectionChange nhận:", selection);
-            const ids: string[] = Array.from(selection?.ids ?? []);
-            console.log("✅ Đã chuyển thành mảng:", ids);
-            setSelectedIds(ids);
-          }}
+          onSelectionChange={(ids) => setSelectedIds(ids || [])}
         />
       )}
 
