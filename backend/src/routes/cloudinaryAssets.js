@@ -13,12 +13,6 @@ const router = express.Router();
 // ✅ Extension được phép
 const allowedExtensions = ["pdf", "jpg", "jpeg", "png"];
 
-// ✅ Hàm kiểm tra file hợp lệ
-function isValidFile(file) {
-  const ext = path.extname(file.originalname).toLowerCase().replace(".", "");
-  return allowedExtensions.includes(ext);
-}
-
 // ✅ Cấu hình lưu Cloudinary
 const storage = new CloudinaryStorage({
   cloudinary,
@@ -40,7 +34,13 @@ const storage = new CloudinaryStorage({
   },
 });
 
-const uploadCloud = multer({ storage });
+const uploadCloud = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    if (isValidFile(file)) cb(null, true);
+    else cb(new Error("File không hợp lệ!"), false);
+  },
+});
 
 // ✅ Route POST upload file
 router.post("/", verifyToken, uploadCloud.single("file"), async (req, res) => {

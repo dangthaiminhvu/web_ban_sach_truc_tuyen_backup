@@ -4,7 +4,7 @@ const AccountSchema = new mongoose.Schema(
   {
     username: { type: String, required: true, unique: true },
     password: { type: String, required: true },
-    role: { type: String, enum: ["USER", "MANAGER", "ADMIN"], default: "USER" },
+    role: { type: mongoose.Schema.Types.ObjectId, ref: "Role", required: true },
     status: {
       type: String,
       enum: ["ACTIVE", "SUSPENDED", "DELETED"],

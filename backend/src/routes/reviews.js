@@ -1,7 +1,7 @@
 import express from "express";
 import Review from "../models/Review.js";
 import verifyToken from "../middlewares/verifyToken.js";
-import requireRole from "../middlewares/requireRole.js";
+import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
 
@@ -46,39 +46,46 @@ router.get("/:id", async (req, res) => {
 /**
  * @route POST /api/reviews
  * @desc Tạo mới đánh giá
- * @access USER, ADMIN
+ * @access Phụ thuộc permission "create" của resource "reviews"
  */
-router.post("/", verifyToken, async (req, res) => {
-  try {
-    const { bookId, rating, comment } = req.body;
-    if (!bookId || !rating) {
-      return res.status(400).json({
-        success: false,
-        message: "Thiếu dữ liệu bắt buộc: bookId, rating",
-      });
-    }
+router.post(
+  "/",
+  verifyToken,
+  checkPermission("reviews", "create"),
+  async (req, res) => {
+    try {
+      const { bookId, rating, comment } = req.body;
+      if (!bookId || !rating) {
+        return res.status(400).json({
+          success: false,
+          message: "Thiếu dữ liệu bắt buộc: bookId, rating",
+        });
+      }
 
-    const newReview = new Review({
-      bookId,
-      accountId: req.user._id,
-      rating,
-      comment,
-    });
-    await newReview.save();
-    res.status(201).json({
-      success: true,
-      message: "Tạo đánh giá thành công",
-      data: newReview,
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+      const newReview = new Review({
+        bookId,
+        accountId: req.user._id,
+        rating,
+        comment,
+      });
+      await newReview.save();
+      res
+        .status(201)
+        .json({
+          success: true,
+          message: "Tạo đánh giá thành công",
+          data: newReview,
+        });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
   }
-});
+);
 
 /**
  * @route PUT /api/reviews/:id
  * @desc Cập nhật đánh giá
- * @access USER (chỉ update của chính mình) hoặc ADMIN
+ * @access Owner hoặc dựa trên permission "update"
  */
 router.put("/:id", verifyToken, async (req, res) => {
   try {
@@ -88,26 +95,34 @@ router.put("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy đánh giá" });
 
-    // Nếu không phải admin và không phải owner
+    // Nếu không phải owner hoặc admin, kiểm tra permission
     if (
       req.user.role !== "ADMIN" &&
       review.accountId.toString() !== req.user._id.toString()
     ) {
-      return res.status(403).json({
-        success: false,
-        message: "Không có quyền chỉnh sửa đánh giá này",
-      });
+      const canUpdate = req.user.role.permissions.find(
+        (p) => p.resource === "reviews"
+      )?.update;
+      if (!canUpdate)
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message: "Không có quyền cập nhật đánh giá này",
+          });
     }
 
     review.rating = req.body.rating ?? review.rating;
     review.comment = req.body.comment ?? review.comment;
     await review.save();
 
-    res.status(200).json({
-      success: true,
-      message: "Cập nhật đánh giá thành công",
-      data: review,
-    });
+    res
+      .status(200)
+      .json({
+        success: true,
+        message: "Cập nhật đánh giá thành công",
+        data: review,
+      });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -116,7 +131,7 @@ router.put("/:id", verifyToken, async (req, res) => {
 /**
  * @route DELETE /api/reviews/:id
  * @desc Xóa đánh giá
- * @access USER (chỉ xóa của chính mình) hoặc ADMIN
+ * @access Owner hoặc dựa trên permission "delete"
  */
 router.delete("/:id", verifyToken, async (req, res) => {
   try {
@@ -130,9 +145,13 @@ router.delete("/:id", verifyToken, async (req, res) => {
       req.user.role !== "ADMIN" &&
       review.accountId.toString() !== req.user._id.toString()
     ) {
-      return res
-        .status(403)
-        .json({ success: false, message: "Không có quyền xóa đánh giá này" });
+      const canDelete = req.user.role.permissions.find(
+        (p) => p.resource === "reviews"
+      )?.delete;
+      if (!canDelete)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không có quyền xóa đánh giá này" });
     }
 
     await review.deleteOne();

@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { Edit, Delete } from "@mui/icons-material";
-import type { Post } from "../../../../types/Post";
-import CustomDataGrid from "../../../../components/common/CustomDataGrid/CustomDataGrid";
-import { postService } from "../../../../services/postService";
+import type { Post } from "../../../types/Post";
+import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
+import { postService } from "../../../services/postService";
 import { useNavigate } from "react-router-dom";
 
 const Posts: React.FC = () => {

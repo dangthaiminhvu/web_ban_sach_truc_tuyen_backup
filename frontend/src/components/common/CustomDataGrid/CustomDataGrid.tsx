@@ -1,7 +1,6 @@
-// 📁 src/components/common/CustomDataGrid/CustomDataGrid.tsx
 import React from "react";
-import { Paper } from "@mui/material";
-import { DataGrid, GridToolbar } from "@mui/x-data-grid";
+import { Paper, Box } from "@mui/material";
+import { DataGrid } from "@mui/x-data-grid";
 import type { GridColDef, GridRenderCellParams } from "@mui/x-data-grid";
 
 export interface ColumnDef {
@@ -37,12 +36,13 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
   sx,
 }) => {
   const showAdminFeatures = role === "admin" || role === "manager";
+
   const gridColumns: GridColDef[] = columns.map((col) => ({
     field: col.id,
     headerName: col.label,
     width: col.width,
     minWidth: col.minWidth ?? 120,
-    flex: col.flex ?? (col.width ? undefined : 1),
+    flex: col.flex ?? undefined,
     align: col.align ?? "center",
     headerAlign: col.headerAlign ?? "center",
     sortable: col.sortable ?? true,
@@ -51,47 +51,85 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
   }));
 
   return (
-    <Paper sx={{ width: "100%", overflowX: "auto", mt: 3 }}>
-      <DataGrid
-        rows={rows}
-        columns={gridColumns}
-        getRowId={(row) => (getRowId ? getRowId(row) : row._id ?? row.id)}
-        pageSizeOptions={[10, 20, 50]}
-        autoHeight
-        disableRowSelectionOnClick
-        checkboxSelection={showAdminFeatures}
-        onRowSelectionModelChange={(newSelection) =>
-          onSelectionChange?.(newSelection as unknown as string[])
-        }
-        initialState={{
-          pagination: { paginationModel: { pageSize: 10, page: 0 } },
-          density: "compact",
+    <Box>
+      <Paper
+        sx={{
+          width: "100%",
+          maxWidth: "100%",
+          overflowX: "auto",
+          mt: 2,
         }}
-        loading={isLoading}
-        slots={{ toolbar: GridToolbar }}
-        localeText={{
-          toolbarColumns: "Cột",
-          toolbarFilters: "Bộ lọc",
-          toolbarDensity: "Mật độ",
-        }}
-        sx={[
-          {
-            "& .MuiDataGrid-columnHeaderTitle": {
-              textAlign: "center",
-              fontWeight: "bold",
-              fontSize: 18,
+      >
+        <DataGrid
+          rows={rows}
+          columns={gridColumns}
+          getRowId={(row) => (getRowId ? getRowId(row) : row._id ?? row.id)}
+          disableRowSelectionOnClick
+          checkboxSelection={showAdminFeatures}
+          onRowSelectionModelChange={(newSelection) =>
+            onSelectionChange?.(newSelection as unknown as string[])
+          }
+          loading={isLoading}
+          pagination
+          pageSizeOptions={[10, 20, 50, 100]}
+          initialState={{
+            pagination: { paginationModel: { pageSize: 10, page: 0 } },
+          }}
+          showToolbar
+          slotProps={{
+            toolbar: {
+              showQuickFilter: true,
+              quickFilterProps: { debounceMs: 500 },
             },
-            "& .MuiDataGrid-row:nth-of-type(odd)": {
-              backgroundColor: "#e3f2fd",
+          }}
+          localeText={{
+            toolbarColumns: "Cột",
+            toolbarFilters: "Bộ lọc",
+            toolbarDensity: "Mật độ",
+            toolbarExport: "Xuất dữ liệu",
+            toolbarExportCSV: "Xuất CSV",
+            toolbarExportPrint: "In",
+          }}
+          sx={[
+            {
+              minWidth: 1000,
+              "& .MuiDataGrid-columnHeaderTitle": {
+                textAlign: "center",
+                fontWeight: "bold",
+                fontSize: 16,
+              },
+              "& .MuiDataGrid-row:nth-of-type(odd)": {
+                backgroundColor: "#f5f9ff",
+              },
+              "& .MuiDataGrid-row:nth-of-type(even)": {
+                backgroundColor: "#ffffff",
+              },
+              "& .MuiDataGrid-row:hover": {
+                backgroundColor: "#e3f2fd",
+              },
             },
-            "& .MuiDataGrid-row:nth-of-type(even)": {
-              backgroundColor: "white",
-            },
-          },
-          sx,
-        ]}
-      />
-    </Paper>
+            sx,
+          ]}
+        />
+      </Paper>
+
+      {/* CSS cho chế độ in */}
+      <style>
+        {`
+          @media print {
+            .MuiDataGrid-toolbarContainer,
+            .MuiDataGrid-footerContainer,
+            button {
+              display: none !important;
+            }
+            .MuiDataGrid-root {
+              width: 100% !important;
+              overflow: visible !important;
+            }
+          }
+        `}
+      </style>
+    </Box>
   );
 };
 

@@ -29,6 +29,7 @@ import bannerRoutes from "./routes/banners.js";
 import voucherRoutes from "./routes/vouchers.js";
 import authRoutes from "./routes/auth.js";
 import reviewRoutes from "./routes/reviews.js";
+import roleRoutes from "./routes/roles.js";
 import cloudinaryAssetsRoutes from "./routes/cloudinaryAssets.js";
 
 // Routes
@@ -50,10 +51,20 @@ app.use("/api/banners", bannerRoutes);
 app.use("/api/vouchers", voucherRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/roles", roleRoutes);
 app.use("/api/cloudinary", cloudinaryAssetsRoutes);
 
 app.get("/", (req, res) => {
   res.send("Backend Node.js đang chạy!");
+});
+
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ success: false, message: "Internal Server Error" });
+});
+
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: "Route không tồn tại" });
 });
 
 // Connect MongoDB

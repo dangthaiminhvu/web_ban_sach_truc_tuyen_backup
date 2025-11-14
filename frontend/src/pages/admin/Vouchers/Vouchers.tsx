@@ -1,0 +1,192 @@
+import React, { useEffect, useState } from "react";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Pencil } from "lucide-react";
+import { voucherService } from "../../../services/voucherService";
+import type { Voucher } from "../../../types/Voucher";
+import VoucherAddModal from "./components/VoucherAddModal";
+import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
+
+const Vouchers: React.FC = () => {
+  const storedUser = localStorage.getItem("user");
+  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+
+  const [vouchers, setVouchers] = useState<Voucher[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [openModal, setOpenModal] = useState(false);
+  const [editData, setEditData] = useState<Voucher | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  /** 🔹 Lấy danh sách voucher */
+  const fetchVouchers = async () => {
+    setLoading(true);
+    try {
+      const res = await voucherService.getAll(); // { success, data, message? }
+      if (res.success) {
+        setVouchers(res.data);
+      } else {
+        console.warn("Không tải được voucher:", res.message);
+      }
+    } catch (err) {
+      console.error("Lỗi khi tải voucher:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchVouchers();
+  }, []);
+
+  /** 🔹 Mở modal thêm mới */
+  const handleAdd = () => {
+    setEditData(null);
+    setOpenModal(true);
+  };
+
+  /** 🔹 Mở modal chỉnh sửa */
+  const handleEdit = (row: Voucher) => {
+    setEditData(row);
+    setOpenModal(true);
+  };
+
+  /** 🔹 Xóa voucher */
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm("Bạn có chắc muốn xóa các voucher đã chọn?")) return;
+
+    try {
+      for (const id of selectedIds) {
+        await voucherService.delete(id);
+      }
+      setVouchers((prev) => prev.filter((v) => !selectedIds.includes(v._id)));
+      setSelectedIds([]);
+    } catch (err) {
+      console.error(err);
+      alert("Xóa thất bại!");
+    }
+  };
+
+  /** 🔹 Cấu hình cột */
+  const columns = [
+    { id: "code", label: "Mã voucher", flex: 1 },
+    { id: "description", label: "Mô tả", flex: 2 },
+    { id: "discountType", label: "Loại giảm", flex: 1 },
+    {
+      id: "discountValue",
+      label: "Giá trị giảm",
+      flex: 1,
+      renderCell: (params: any) =>
+        params.row.discountType === "PERCENTAGE"
+          ? `${params.row.discountValue}%`
+          : `${params.row.discountValue.toLocaleString()}₫`,
+    },
+    {
+      id: "minOrderAmount",
+      label: "Đơn tối thiểu",
+      flex: 1,
+      renderCell: (params: any) =>
+        params.row.minOrderAmount
+          ? params.row.minOrderAmount.toLocaleString()
+          : "-",
+    },
+    { id: "quantity", label: "Số lượng", flex: 0.7 },
+    {
+      id: "status",
+      label: "Trạng thái",
+      flex: 1,
+      renderCell: (params: any) => (
+        <span
+          style={{
+            color:
+              params.row.status === "ACTIVE"
+                ? "green"
+                : params.row.status === "EXPIRED"
+                ? "orange"
+                : "gray",
+            fontWeight: 600,
+          }}
+        >
+          {params.row.status}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      label: "Sửa",
+      flex: 0.5,
+      renderCell: (params: any) => (
+        <Pencil
+          style={{ cursor: "pointer", marginRight: 8 }}
+          onClick={() => handleEdit(params.row)}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <Box>
+      {/* 🔹 Tiêu đề + nút thêm */}
+      <Box
+        display="flex"
+        justifyContent="space-between"
+        alignItems="center"
+        mb={2}
+      >
+        <Typography variant="h5" fontWeight="bold">
+          Danh sách voucher
+        </Typography>
+
+        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
+          <Box display="flex" gap={2}>
+            <Button
+              variant="contained"
+              color="success"
+              onClick={handleAdd}
+              sx={{ borderRadius: 2 }}
+            >
+              + Thêm voucher
+            </Button>
+            <Button
+              variant="outlined"
+              color="error"
+              disabled={selectedIds.length === 0}
+              onClick={handleDeleteSelected}
+              sx={{ borderRadius: 2 }}
+            >
+              Xóa voucher đã chọn
+            </Button>
+          </Box>
+        )}
+      </Box>
+
+      {/* 🔹 Bảng dữ liệu */}
+      {loading ? (
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
+      ) : (
+        <CustomDataGrid
+          rows={vouchers}
+          columns={columns}
+          role={
+            ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
+          }
+          isLoading={loading}
+          getRowId={(row) => row._id}
+          onSelectionChange={setSelectedIds}
+        />
+      )}
+
+      {/* 🔹 Modal thêm/sửa */}
+      <VoucherAddModal
+        open={openModal}
+        onClose={() => setOpenModal(false)}
+        editData={editData}
+        onSuccess={() => {
+          fetchVouchers();
+          setOpenModal(false);
+        }}
+      />
+    </Box>
+  );
+};
+
+export default Vouchers;

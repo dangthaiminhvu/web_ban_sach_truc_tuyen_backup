@@ -1,22 +1,33 @@
 import type { JSX } from "react";
 import { Navigate } from "react-router-dom";
+import type { Account } from "../types/Account"; // type Account đã có role.permissions
 
 interface ProtectedRouteProps {
   element: JSX.Element;
-  allowedRoles?: string[]; // ví dụ: ["ADMIN", "MANAGER"]
+  requirePermission?: {
+    resource: string;
+    action: "create" | "read" | "update" | "delete";
+  };
 }
 
 const ProtectedRoute = ({
   element,
-  allowedRoles = [],
+  requirePermission,
 }: ProtectedRouteProps) => {
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user: Account | null = JSON.parse(
+    localStorage.getItem("user") || "null"
+  );
 
   if (!user) return <Navigate to="/login" replace />;
 
-  // Nếu có danh sách quyền thì kiểm tra
-  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/403" replace />;
+  if (requirePermission) {
+    const perm = user.role?.permissions?.find(
+      (p) => p.resource === requirePermission.resource
+    );
+
+    if (!perm || !perm[requirePermission.action]) {
+      return <Navigate to="/403" replace />;
+    }
   }
 
   return element;

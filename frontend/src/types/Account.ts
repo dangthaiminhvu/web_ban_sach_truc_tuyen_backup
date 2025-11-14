@@ -1,11 +1,13 @@
+import type { Role } from "./Role";
+
 export interface Account {
   _id: string;
   username: string;
-  role: "USER" | "MANAGER" | "ADMIN";
+  role: Role; // thay vì string
   status: "ACTIVE" | "SUSPENDED" | "DELETED";
   firstName?: string;
   lastName?: string;
-  dateOfBirth?: string; // hoặc Date, nhưng thường từ API trả về là string ('''0w0)
+  dateOfBirth?: string;
   email?: string;
   phone?: string;
   address?: string;

@@ -18,7 +18,7 @@ import { Eye } from "lucide-react";
 
 const AdminUsers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUserRole = storedUser ? JSON.parse(storedUser).role.name : "";
 
   const [users, setUsers] = useState<Account[]>([]);
   const [loading, setLoading] = useState(false);
@@ -31,7 +31,9 @@ const AdminUsers: React.FC = () => {
     setLoading(true);
     try {
       const res = await accountService.getAll(1, 100, roleFilter, statusFilter);
-      if (res.success) setUsers(res.data);
+      if (res.success) {
+        setUsers(res.data);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -45,9 +47,19 @@ const AdminUsers: React.FC = () => {
 
   const handleDeleteSelected = async () => {
     if (!window.confirm("Bạn có chắc muốn xóa các tài khoản đã chọn?")) return;
-    for (const id of selectedIds) {
+
+    // bảo vệ selectedIds
+    const ids = Array.isArray(selectedIds) ? selectedIds : [];
+
+    if (ids.length === 0) {
+      alert("Chưa có tài khoản nào được chọn.");
+      return;
+    }
+
+    for (const id of ids) {
       await accountService.delete(id);
     }
+
     fetchUsers();
     setSelectedIds([]);
   };
@@ -62,7 +74,11 @@ const AdminUsers: React.FC = () => {
         `${params.row.firstName || ""} ${params.row.lastName || ""}`,
     },
     { id: "email", label: "Email", flex: 1 },
-    { id: "role", label: "Role" },
+    {
+      id: "role",
+      label: "Role",
+      renderCell: (params: any) => params.row.role?.name || "", // lấy tên role
+    },
     { id: "status", label: "Trạng thái" },
     {
       id: "createdAt",
@@ -128,7 +144,7 @@ const AdminUsers: React.FC = () => {
             ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
           }
           isLoading={loading}
-          onSelectionChange={setSelectedIds}
+          onSelectionChange={(ids) => setSelectedIds(ids || [])}
           getRowId={(row) => row._id}
         />
       )}

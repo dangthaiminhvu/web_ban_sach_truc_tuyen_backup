@@ -23,6 +23,8 @@ export const AppConfig = {
     branches: "/branches",
     distributors: "/distributors",
     review: "/reviews",
+    voucher: "/vouchers",
+    roles: "/roles",
   },
 
   // 🛠️ Tạo instance axios dùng chung

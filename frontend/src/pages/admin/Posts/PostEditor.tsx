@@ -14,11 +14,11 @@ import { useParams, useNavigate } from "react-router-dom";
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 
-import { postService } from "../../../../services/postService";
-import { uploadFile } from "../../../../services/uploadService";
-import { accountService } from "../../../../services/accountService"; // Import hàm getAccounts từ accountService
-import type { Post } from "../../../../types/Post";
-import type { Account } from "../../../../types/Account";
+import { postService } from "../../../services/postService";
+import { uploadFile } from "../../../services/uploadService";
+import { accountService } from "../../../services/accountService"; // Import hàm getAccounts từ accountService
+import type { Post } from "../../../types/Post";
+import type { Account } from "../../../types/Account";
 
 const PostEditor: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -90,7 +90,7 @@ const PostEditor: React.FC = () => {
         if (res.success && res.data) {
           setFormData({
             title: res.data.title,
-            slug: res.data.slug,
+            slug: res.data.slug || "",
             content: res.data.content || "",
             thumbnailUrl: res.data.thumbnailUrl || "",
             authorId:
