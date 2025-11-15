@@ -12,9 +12,12 @@ import {
   Grid,
   TextField,
   MenuItem,
+  Stack,
 } from "@mui/material";
 import type { Voucher } from "../../../../types/Voucher";
 import { voucherService } from "../../../../services/voucherService";
+import dayjs from "dayjs";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 
 interface VoucherAddModalProps {
   open: boolean;
@@ -236,34 +239,58 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   <MenuItem value="DELETED">Đã xóa</MenuItem>
                 </TextField>
               </Grid>
-              <Grid size={6}>
-                <DatePicker
-                  label="Ngày bắt đầu"
-                  value={formData.startDate}
-                  onChange={(newValue) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      startDate: newValue ?? undefined,
-                    }));
-                  }}
-                  format="dd/MM/yyyy"
-                  slotProps={{ textField: { fullWidth: true } }}
-                />
-              </Grid>
-              <Grid size={6}>
-                <DatePicker
-                  label="Ngày kết thúc"
-                  value={formData.endDate}
-                  onChange={(newValue) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      endDate: newValue ?? undefined,
-                    }));
-                  }}
-                  format="dd/MM/yyyy"
-                  slotProps={{ textField: { fullWidth: true } }}
-                />
-              </Grid>
+              <Stack direction="row" spacing={2}>
+                <Grid size={6}>
+                  <LocalizationProvider
+                    dateAdapter={AdapterDayjs}
+                    adapterLocale="vi"
+                  >
+                    <DatePicker
+                      label="Ngày bắt đầu"
+                      value={
+                        formData.startDate ? dayjs(formData.startDate) : null
+                      }
+                      onChange={(newValue) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          startDate: newValue
+                            ? typeof newValue === "object" &&
+                              "toDate" in newValue
+                              ? newValue.toDate()
+                              : newValue
+                            : undefined,
+                        }));
+                      }}
+                      format="DD/MM/YYYY"
+                      slotProps={{ textField: { fullWidth: true } }}
+                    />
+                  </LocalizationProvider>
+                </Grid>
+                <Grid size={6}>
+                  <LocalizationProvider
+                    dateAdapter={AdapterDayjs}
+                    adapterLocale="vi"
+                  >
+                    <DatePicker
+                      label="Ngày kết thúc"
+                      value={formData.endDate ? dayjs(formData.endDate) : null}
+                      onChange={(newValue) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          endDate: newValue
+                            ? typeof newValue === "object" &&
+                              "toDate" in newValue
+                              ? newValue.toDate()
+                              : newValue
+                            : undefined,
+                        }));
+                      }}
+                      format="DD/MM/YYYY"
+                      slotProps={{ textField: { fullWidth: true } }}
+                    />
+                  </LocalizationProvider>
+                </Grid>
+              </Stack>
               <Grid size={12}>
                 <TextField
                   label="Mô tả"

@@ -22,15 +22,15 @@ export interface Book {
   discount?: number; // Phần trăm giảm giá (nếu có)
 
   // Quan hệ mở rộng (nếu cần)
-  bookType?: {
+  bookType: {
     id: string;
     name: string;
   };
-  publisher?: {
+  publisher: {
     id: string;
     name: string;
   };
-  author?: {
+  author: {
     id: string;
     name: string;
   };

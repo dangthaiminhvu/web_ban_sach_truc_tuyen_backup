@@ -1,12 +1,19 @@
-import React, { useEffect, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import React, { useEffect, useMemo, useState } from "react";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
 import type { Banner } from "../../../types/Banner";
-import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import BannerAddModal from "./components/BannerAddModal/BannerAddModal";
 import { bannerService } from "../../../services/bannerService";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 const BannerPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -71,51 +78,96 @@ const BannerPage: React.FC = () => {
   };
 
   /** 🔹 Cấu hình cột */
-  const columns = [
-    { id: "title", label: "Tiêu đề", flex: 1 },
-    {
-      id: "imageUrl",
-      label: "Ảnh",
-      flex: 1,
-      renderCell: (params: any) =>
-        params.row.imageUrl ? (
-          <img src={params.row.imageUrl} alt="banner" style={{ width: 80 }} />
-        ) : (
-          "—"
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      { id: "title", label: "Tiêu đề", flex: 1 },
+      {
+        id: "imageUrl",
+        label: "Ảnh",
+        flex: 1,
+        renderCell: (params: any) =>
+          params.row.imageUrl ? (
+            <img src={params.row.imageUrl} alt="banner" style={{ width: 80 }} />
+          ) : (
+            "—"
+          ),
+      },
+      { id: "linkUrl", label: "Liên kết", flex: 1 },
+      { id: "position", label: "Vị trí", flex: 1 },
+      {
+        id: "startDate",
+        label: "Ngày bắt đầu",
+        renderCell: (params: any) =>
+          params.row.startDate
+            ? dayjs
+                .utc(params.row.startDate)
+                .tz("Asia/Ho_Chi_Minh")
+                .format("DD/MM/YYYY")
+            : "",
+      },
+      {
+        id: "endDate",
+        label: "Ngày kết thúc",
+        renderCell: (params: any) =>
+          params.row.endDate
+            ? dayjs
+                .utc(params.row.endDate)
+                .tz("Asia/Ho_Chi_Minh")
+                .format("DD/MM/YYYY")
+            : "",
+      },
+      {
+        id: "createdAt",
+        label: "Tạo lúc",
+        flex: 1,
+        renderCell: (params: any) =>
+          new Date(params.row.createdAt).toLocaleString("vi-VN"),
+      },
+      {
+        id: "updatedAt",
+        label: "Cập nhật lần cuối",
+        flex: 1,
+        renderCell: (params: any) =>
+          new Date(params.row.updatedAt).toLocaleString("vi-VN"),
+      },
+      {
+        id: "isActive",
+        label: "Trạng thái",
+        flex: 1,
+        renderCell: (params: any) => (
+          <Chip
+            label={params.row.isActive ? "ĐANG HIỂN THỊ" : "ĐANG ẨN"}
+            color={params.row.isActive ? "success" : "default"}
+            size="small"
+            variant="filled"
+            sx={{
+              fontWeight: 500,
+              minWidth: 100,
+            }}
+          />
         ),
-    },
-    { id: "linkUrl", label: "Liên kết", flex: 1 },
-    { id: "position", label: "Vị trí", flex: 1 },
-    {
-      id: "isActive",
-      label: "Trạng thái",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span
-          style={{
-            color: params.row.isActive ? "green" : "gray",
-            fontWeight: 500,
-          }}
-        >
-          {params.row.isActive ? "Đang hiển thị" : "Ẩn"}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      label: "Hành động",
-      renderCell: (params: any) => (
-        <Pencil
-          onClick={() => handleEdit(params.row)}
-          style={{
-            cursor: "pointer",
-            marginRight: 8,
-            color: theme.palette.primary.main, // Lấy màu từ theme
-          }}
-        />
-      ),
-    },
-  ];
+      },
+    ];
+
+    if (can("books", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Sửa",
+        renderCell: (params: any) => (
+          <Pencil
+            onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main,
+            }}
+          />
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box>

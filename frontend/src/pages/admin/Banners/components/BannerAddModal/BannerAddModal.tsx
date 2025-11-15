@@ -13,10 +13,15 @@ import {
   Snackbar,
   Alert,
   Grid,
+  Stack,
 } from "@mui/material";
 import type { Banner } from "../../../../../types/Banner";
 import { bannerService } from "../../../../../services/bannerService";
-import { uploadFile } from "../../../../../services/uploadService"; // 🔧 bạn kiểm tra đúng đường dẫn file upload
+import { uploadFile } from "../../../../../services/uploadService";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
 
 interface Props {
   open: boolean;
@@ -41,15 +46,7 @@ const BannerAddModal: React.FC<Props> = ({
     linkUrl: "",
   });
 
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: "success" | "error";
-  }>({ open: false, message: "", severity: "success" });
-
-  // Khi mở modal hoặc editData thay đổi → reset form
+  // Khi mở modal hoặc editData thay đổi thì reset form
   useEffect(() => {
     if (editData) setFormData({ ...editData });
     else
@@ -62,6 +59,26 @@ const BannerAddModal: React.FC<Props> = ({
       });
   }, [editData, open]);
 
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [snackbar, setSnackbar] = useState<{
+    open: boolean;
+    message: string;
+    severity: "success" | "error";
+  }>({ open: false, message: "", severity: "success" });
+  const [errors, setErrors] = useState<any>({});
+
+  const validate = () => {
+    const newErrors: any = {};
+
+    if (!formData.title) newErrors.title = "Vui lòng nhập tiêu đề banner";
+    if (!formData.position) newErrors.position = "Vui lòng chọn vị trí";
+    if (formData.isActive === undefined || formData.isActive === null)
+      newErrors.isActive = "Vui lòng chọn trạng thái";
+
+    return newErrors;
+  };
+
   const handleChange = (field: keyof Banner, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -72,7 +89,7 @@ const BannerAddModal: React.FC<Props> = ({
 
     setUploading(true);
     try {
-      const res = await uploadFile(file); // 🔧 phải trả về { file: "https://..." }
+      const res = await uploadFile(file); // trả về { file: "https://..." }
       setFormData((prev) => ({ ...prev, imageUrl: res.file }));
       setSnackbar({
         open: true,
@@ -91,6 +108,13 @@ const BannerAddModal: React.FC<Props> = ({
   };
 
   const handleSubmit = async () => {
+    const v = validate();
+    if (Object.keys(v).length > 0) {
+      setErrors(v);
+      return;
+    }
+    setErrors({});
+
     if (!formData.title) {
       setSnackbar({
         open: true,
@@ -102,7 +126,16 @@ const BannerAddModal: React.FC<Props> = ({
 
     setLoading(true);
     try {
-      const payload: Partial<Banner> = { ...formData };
+      // ⭐ Chuyển các trường ngày sang ISO string nếu có
+      const normalizeDate = (d: any) =>
+        d ? dayjs(d).utc().toISOString() : undefined;
+
+      const payload: Partial<Banner> = {
+        ...formData,
+        startDate: normalizeDate(formData.startDate),
+        endDate: normalizeDate(formData.endDate),
+      };
+
       const res = editData
         ? await bannerService.update(editData._id!, payload)
         : await bannerService.create(payload);
@@ -142,60 +175,13 @@ const BannerAddModal: React.FC<Props> = ({
         <DialogContent>
           <Box display="flex" flexDirection="column" gap={2} mt={1}>
             <TextField
-              label="Tiêu đề"
+              label="Tiêu đề *"
               value={formData.title || ""}
               onChange={(e) => handleChange("title", e.target.value)}
               fullWidth
+              error={!!errors.title}
+              helperText={errors.title}
             />
-
-            {/* Upload ảnh */}
-            <Grid size={12}>
-              <Button variant="outlined" component="label" disabled={uploading}>
-                {uploading ? <CircularProgress size={20} /> : "Tải ảnh lên"}
-                <input
-                  hidden
-                  accept="image/*"
-                  type="file"
-                  onChange={handleFileUpload}
-                />
-              </Button>
-
-              {formData.imageUrl && (
-                <Box
-                  sx={{ position: "relative", display: "inline-block", mt: 1 }}
-                >
-                  <img
-                    src={formData.imageUrl}
-                    alt="banner"
-                    style={{
-                      height: 120,
-                      borderRadius: 6,
-                      objectFit: "cover",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-                    }}
-                  />
-                  <Button
-                    size="small"
-                    onClick={() =>
-                      setFormData((prev) => ({ ...prev, imageUrl: "" }))
-                    }
-                    sx={{
-                      position: "absolute",
-                      top: -10,
-                      right: -10,
-                      minWidth: 24,
-                      height: 24,
-                      borderRadius: "50%",
-                      color: "white",
-                      backgroundColor: "error.main",
-                      "&:hover": { backgroundColor: "error.dark" },
-                    }}
-                  >
-                    ✕
-                  </Button>
-                </Box>
-              )}
-            </Grid>
 
             <TextField
               label="Liên kết"
@@ -209,6 +195,8 @@ const BannerAddModal: React.FC<Props> = ({
               value={formData.position || "HOME_TOP"}
               onChange={(e) => handleChange("position", e.target.value)}
               fullWidth
+              error={!!errors.title}
+              helperText={errors.title}
             >
               {positions.map((pos) => (
                 <MenuItem key={pos} value={pos}>
@@ -216,6 +204,7 @@ const BannerAddModal: React.FC<Props> = ({
                 </MenuItem>
               ))}
             </TextField>
+
             <FormControlLabel
               control={
                 <Switch
@@ -226,6 +215,99 @@ const BannerAddModal: React.FC<Props> = ({
               label="Đang hiển thị"
             />
           </Box>
+
+          <Stack direction={"row"} spacing={2}>
+            <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
+              <DatePicker
+                label="Ngày bắt đầu"
+                value={formData.startDate ? dayjs(formData.startDate) : null}
+                onChange={(newValue) => {
+                  handleChange("startDate", newValue ?? null);
+                }}
+                format="DD/MM/YYYY"
+                slotProps={{
+                  textField: {
+                    fullWidth: true,
+                  },
+                }}
+              />
+            </LocalizationProvider>
+            <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
+              <DatePicker
+                label="Ngày kết thúc"
+                value={formData.endDate ? dayjs(formData.endDate) : null}
+                onChange={(newValue) => {
+                  handleChange("endDate", newValue ?? null);
+                }}
+                format="DD/MM/YYYY"
+                slotProps={{
+                  textField: {
+                    fullWidth: true,
+                  },
+                }}
+              />
+            </LocalizationProvider>
+          </Stack>
+
+          {/* Upload ảnh */}
+          <Grid size={12}>
+            <Button
+              variant="outlined"
+              component="label"
+              disabled={uploading}
+              fullWidth
+              sx={{ mt: 2 }}
+            >
+              {uploading ? <CircularProgress size={20} /> : "Chọn ảnh"}
+              <input
+                hidden
+                accept="image/*"
+                type="file"
+                onChange={handleFileUpload}
+              />
+            </Button>
+
+            {formData.imageUrl && (
+              <Box sx={{ mt: 2, position: "relative", width: "100%" }}>
+                <img
+                  src={formData.imageUrl}
+                  alt="banner preview"
+                  style={{
+                    width: "100%",
+                    maxHeight: 180,
+                    objectFit: "cover",
+                    borderRadius: 8,
+                    boxShadow: "0 2px 10px rgba(0,0,0,0.15)",
+                  }}
+                />
+
+                {/* Floating X button*/}
+                <Button
+                  onClick={() =>
+                    setFormData((prev) => ({ ...prev, imageUrl: "" }))
+                  }
+                  sx={{
+                    position: "absolute",
+                    top: 8,
+                    right: 8,
+                    minWidth: 28,
+                    width: 28,
+                    height: 28,
+                    borderRadius: "50%",
+                    padding: 0,
+                    fontSize: 14,
+                    backgroundColor: "rgba(0,0,0,0.6)",
+                    color: "white",
+                    "&:hover": {
+                      backgroundColor: "rgba(0,0,0,0.8)",
+                    },
+                  }}
+                >
+                  ✕
+                </Button>
+              </Box>
+            )}
+          </Grid>
 
           <Box display="flex" justifyContent="flex-end" gap={2} mt={3}>
             <Button onClick={onClose} variant="outlined">

@@ -434,6 +434,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
               />
             </LocalizationProvider>
           </Stack>
+
           <FormControlLabel
             control={
               <Checkbox

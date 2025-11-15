@@ -91,13 +91,11 @@ const Authors: React.FC = () => {
         id: "email",
         label: "Email",
         flex: 1,
-        renderCell: (params) => <span>{params.row.email}</span>,
       },
       {
         id: "address",
         label: "Địa chỉ",
         flex: 1,
-        renderCell: (params) => <span>{params.row.address}</span>,
       },
       {
         id: "birthYear",
