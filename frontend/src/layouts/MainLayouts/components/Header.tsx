@@ -379,7 +379,7 @@ export default function Header(): JSX.Element {
           <Grow in={buttonsVisible[5]} timeout={500}>
             <Button
               component={Link}
-              to="/coupon"
+              to="/coupons"
               color="inherit"
               sx={navButtonSx}
             >
