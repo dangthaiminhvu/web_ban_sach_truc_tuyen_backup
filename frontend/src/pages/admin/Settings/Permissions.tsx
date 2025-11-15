@@ -1,133 +1,235 @@
-import React, { useEffect, useState } from "react";
-import {
-  Box,
-  Stack,
-  Button,
-  CircularProgress,
-  IconButton,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-} from "@mui/material";
-import { accountService } from "../../../services/accountService";
-import type { Account } from "../../../types/Account";
-import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
-import { Pencil } from "lucide-react";
+// 📁 src/pages/admin/Permissions/Roles.tsx
+import React, { useEffect, useMemo, useState } from "react";
+import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { CheckCircleIcon, OctagonX, Pencil } from "lucide-react";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../components/common/CustomDataGrid/CustomDataGrid";
+import type { Role } from "../../../types/Role";
+import type { Permission } from "../../../types/Permission";
+import { roleService } from "../../../services/roleService";
+import RoleAddModal from "./components/RoleAddModal/RoleAddModal";
+import { usePermissions } from "../../../hooks/usePermissions";
+import theme from "../../../themes/theme";
 
-const Permissions: React.FC = () => {
+const resources = [
+  "accounts",
+  "books",
+  "book-types",
+  "authors",
+  "publishers",
+  "posts",
+  "banners",
+  "companies",
+  "branches",
+  "distributors",
+  "orders",
+  "payments",
+  "promotions",
+  "vouchers",
+  "reviews",
+  "admin_panel",
+];
+
+const Roles: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUserRole = storedUser ? JSON.parse(storedUser).role.name : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
-  const [users, setUsers] = useState<Account[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(false);
+  const [openModal, setOpenModal] = useState(false);
+  const [editingRole, setEditingRole] = useState<Role | null>(null);
+  const [roleName, setRoleName] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [openRoleModal, setOpenRoleModal] = useState(false);
-  const [newRole, setNewRole] = useState<"USER" | "MANAGER" | "ADMIN">("USER");
+  const [permissions, setPermissions] = useState<Record<string, Permission>>(
+    {}
+  );
 
-  const fetchUsers = async () => {
+  // fetch all roles
+  const fetchRoles = async () => {
     setLoading(true);
     try {
-      const res = await accountService.getAll(1, 100);
-      if (res.success) setUsers(res.data);
+      const res = await roleService.getAll();
+      if (res.success) setRoles(res.data);
     } catch (err) {
-      console.error(err);
+      console.error("Lỗi tải role:", err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    fetchRoles();
   }, []);
 
-  const handleOpenModal = (ids?: string[]) => {
-    if (ids && ids.length > 0) {
-      setSelectedIds(ids);
-    } else if (selectedIds.length === 0) {
-      alert("Vui lòng chọn ít nhất một người dùng để cập nhật quyền.");
-      return;
+  const handleDeleteSelectedRoles = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm("Bạn có chắc muốn xóa các Role đã chọn?")) return;
+    try {
+      for (const id of selectedIds) {
+        await roleService.delete(id); // cần có roleService tương tự bookTypeService
+      }
+      fetchRoles(); // refresh lại danh sách
+      setSelectedIds([]);
+    } catch (err) {
+      console.error(err);
+      alert("Xóa thất bại!");
     }
-    setOpenRoleModal(true);
   };
 
-  const handleUpdateRole = async () => {
+  // mở modal tạo hoặc sửa
+  const handleOpenModal = (role?: Role) => {
+    if (role) {
+      setEditingRole(role);
+      setRoleName(role.name);
+      const perms: Record<string, Permission> = {};
+      role.permissions.forEach((p) => {
+        perms[p.resource] = { ...p };
+      });
+      // đảm bảo tất cả resources có ít nhất object
+      resources.forEach((r) => {
+        if (!perms[r])
+          perms[r] = {
+            resource: r,
+            create: false,
+            read: false,
+            update: false,
+            delete: false,
+          };
+      });
+      setPermissions(perms);
+    } else {
+      setEditingRole(null);
+      setRoleName("");
+      const perms: Record<string, Permission> = {};
+      resources.forEach((r) => {
+        perms[r] = {
+          resource: r,
+          create: false,
+          read: false,
+          update: false,
+          delete: false,
+        };
+      });
+      setPermissions(perms);
+    }
+    setOpenModal(true);
+  };
+
+  const handleCheckboxChange = (
+    resource: string,
+    action: keyof Omit<Permission, "resource">
+  ) => {
+    setPermissions((prev) => ({
+      ...prev,
+      [resource]: {
+        ...prev[resource],
+        [action]: !prev[resource][action],
+      },
+    }));
+  };
+
+  const handleSaveRole = async () => {
     try {
       setLoading(true);
-      await Promise.all(
-        selectedIds.map((id) => accountService.update(id, { role: newRole }))
-      );
-      setOpenRoleModal(false);
-      setSelectedIds([]);
-      fetchUsers();
+      const permsArray = Object.values(permissions);
+      if (editingRole) {
+        await roleService.update(editingRole._id!, {
+          name: roleName.toUpperCase(),
+          permissions: permsArray,
+        });
+      } else {
+        await roleService.create({
+          name: roleName.toUpperCase(),
+          permissions: permsArray,
+        });
+      }
+      setOpenModal(false);
+      fetchRoles();
     } catch (err) {
-      console.error("Lỗi cập nhật quyền:", err);
+      console.error("Lỗi lưu role:", err);
     } finally {
       setLoading(false);
     }
   };
 
-  const columns = [
-    { id: "username", label: "Tên đăng nhập", flex: 1 },
-    {
-      id: "fullName",
-      label: "Họ tên",
-      flex: 1,
-      renderCell: (params: any) =>
-        `${params.row.firstName || ""} ${params.row.lastName || ""}`.trim() ||
-        "-",
-    },
-    { id: "email", label: "Email", flex: 1 },
-    { id: "role", label: "Quyền", flex: 0.8 },
-    { id: "status", label: "Trạng thái", flex: 0.8 },
-    {
-      id: "createdAt",
-      label: "Ngày tạo",
-      flex: 0.8,
-      renderCell: (params: any) =>
-        new Date(params.row.createdAt).toLocaleDateString(),
-    },
-    {
-      id: "actions",
-      label: "Đổi quyền",
-      flex: 0.5,
-      renderCell: (params: any) => (
-        <IconButton
-          color="primary"
-          size="small"
-          onClick={() => handleOpenModal([params.row._id])}
-        >
-          <Pencil size={18} />
-        </IconButton>
-      ),
-    },
-  ];
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      { id: "name", label: "Tên Role", flex: 1 },
+      {
+        id: "admin_panel",
+        label: "Admin Panel",
+        flex: 0.5,
+        renderCell: (params: any) => {
+          const hasPermission = params.row.permissions.find(
+            (p: Permission) => p.resource === "admin_panel"
+          )?.read;
+
+          return hasPermission ? (
+            <CheckCircleIcon style={{ color: "green" }} />
+          ) : (
+            <OctagonX style={{ color: "red" }} />
+          );
+        },
+      },
+    ];
+
+    if (can("roles", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Hành động",
+        renderCell: (params) => (
+          <Pencil
+            onClick={() => handleOpenModal(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
+          />
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box p={2}>
-      <Stack
-        direction="row"
+      <Box
+        display="flex"
         justifyContent="space-between"
         alignItems="center"
         mb={2}
       >
-        <h2>Quản lý quyền thành viên</h2>
+        <Typography variant="h5" fontWeight="bold">
+          Quản lý Role & Quyền
+        </Typography>
 
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={() => handleOpenModal()}
-            disabled={selectedIds.length === 0}
-          >
-            Cập nhật quyền
-          </Button>
+        {currentUserRole === "ADMIN" && (
+          <Box display="flex" gap={2}>
+            <Button
+              variant="contained"
+              color="success"
+              onClick={() => handleOpenModal()}
+              sx={{ borderRadius: 2 }}
+            >
+              + Thêm Role
+            </Button>
+            <Button
+              variant="outlined"
+              color="error"
+              disabled={selectedIds.length === 0}
+              onClick={handleDeleteSelectedRoles}
+              sx={{ borderRadius: 2 }}
+            >
+              Xóa Role đã chọn
+            </Button>
+          </Box>
         )}
-      </Stack>
+      </Box>
 
       {loading ? (
         <Box display="flex" justifyContent="center" mt={4}>
@@ -135,45 +237,28 @@ const Permissions: React.FC = () => {
         </Box>
       ) : (
         <CustomDataGrid
-          rows={users}
-          columns={columns}
-          role={
-            ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
-          }
           isLoading={loading}
-          onSelectionChange={setSelectedIds}
+          rows={roles}
+          columns={columns}
           getRowId={(row) => row._id}
+          onSelectionChange={(ids) => setSelectedIds(ids || [])}
         />
       )}
 
-      {/* 🔹 Modal cập nhật quyền */}
-      <Dialog open={openRoleModal} onClose={() => setOpenRoleModal(false)}>
-        <DialogTitle>Cập nhật quyền người dùng</DialogTitle>
-        <DialogContent>
-          <FormControl fullWidth sx={{ mt: 2 }}>
-            <InputLabel>Chọn quyền mới</InputLabel>
-            <Select
-              value={newRole}
-              label="Chọn quyền mới"
-              onChange={(e) =>
-                setNewRole(e.target.value as "USER" | "MANAGER" | "ADMIN")
-              }
-            >
-              <MenuItem value="USER">Người dùng</MenuItem>
-              <MenuItem value="MANAGER">Quản lý</MenuItem>
-              <MenuItem value="ADMIN">Quản trị viên</MenuItem>
-            </Select>
-          </FormControl>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenRoleModal(false)}>Hủy</Button>
-          <Button variant="contained" onClick={handleUpdateRole}>
-            Lưu thay đổi
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* Modal tạo / sửa Role */}
+      <RoleAddModal
+        open={openModal}
+        onClose={() => setOpenModal(false)}
+        roleName={roleName}
+        setRoleName={setRoleName}
+        resources={resources}
+        permissions={permissions}
+        handleCheckboxChange={handleCheckboxChange}
+        handleSaveRole={handleSaveRole}
+        editingRole={!!editingRole}
+      />
     </Box>
   );
 };
 
-export default Permissions;
+export default Roles;

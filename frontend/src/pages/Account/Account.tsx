@@ -58,7 +58,7 @@ export default function Account() {
           {user?.username} ({user?.email})
         </Typography>
         <Typography color="text.secondary" sx={{ mb: 3 }}>
-          Vai trò: {user?.role}
+          Vai trò: {user?.role?.name || "Không xác định"}
         </Typography>
 
         <Button

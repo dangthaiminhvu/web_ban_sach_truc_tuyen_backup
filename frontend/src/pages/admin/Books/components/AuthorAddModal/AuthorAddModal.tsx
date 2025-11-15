@@ -42,6 +42,29 @@ const AuthorAddModal: React.FC<Props> = ({
     message: string;
     severity: "success" | "error";
   }>({ open: false, message: "", severity: "success" });
+  const [errors, setErrors] = useState<Partial<Record<keyof Author, string>>>(
+    {}
+  );
+
+  const validate = () => {
+    const newErrors: Partial<Record<keyof Author, string>> = {};
+
+    if (!formData.firstName || formData.firstName.trim().length < 2) {
+      newErrors.firstName = "Họ phải có ít nhất 2 ký tự";
+    }
+
+    if (!formData.lastName || formData.lastName.trim().length < 2) {
+      newErrors.lastName = "Tên phải có ít nhất 2 ký tự";
+    }
+
+    if (formData.email && !/^\S+@\S+\.\S+$/.test(formData.email)) {
+      newErrors.email = "Email không hợp lệ";
+    }
+
+    // Bạn có thể thêm validate cho dateOfBirth, gender, address...
+
+    return newErrors;
+  };
 
   // Khi modal mở hoặc editData thay đổi, cập nhật formData
   useEffect(() => {
@@ -71,20 +94,23 @@ const AuthorAddModal: React.FC<Props> = ({
   };
 
   const handleSubmit = async () => {
-    if (!formData.firstName || !formData.lastName) {
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
       setSnackbar({
         open: true,
-        message: "Họ và tên tác giả là bắt buộc",
+        message: "Vui lòng sửa các lỗi trong form",
         severity: "error",
       });
       return;
     }
 
+    setErrors({}); // reset lỗi
     setLoading(true);
     try {
       const payload: Partial<Author> = {
         ...formData,
-        dateOfBirth: formData.dateOfBirth || undefined, // fix type
+        dateOfBirth: formData.dateOfBirth || undefined,
       };
 
       let res;
@@ -129,20 +155,24 @@ const AuthorAddModal: React.FC<Props> = ({
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid size={6}>
               <TextField
-                label="Họ"
+                label="Họ *"
                 name="firstName"
                 fullWidth
                 value={formData.firstName}
                 onChange={handleChange}
+                error={!!errors.firstName}
+                helperText={errors.firstName}
               />
             </Grid>
             <Grid size={6}>
               <TextField
-                label="Tên"
+                label="Tên *"
                 name="lastName"
                 fullWidth
                 value={formData.lastName}
                 onChange={handleChange}
+                error={!!errors.lastName}
+                helperText={errors.lastName}
               />
             </Grid>
             <Grid size={12}>
@@ -163,6 +193,8 @@ const AuthorAddModal: React.FC<Props> = ({
                 fullWidth
                 value={formData.email}
                 onChange={handleChange}
+                error={!!errors.email}
+                helperText={errors.email}
               />
             </Grid>
             <Grid size={12}>
@@ -185,7 +217,7 @@ const AuthorAddModal: React.FC<Props> = ({
               >
                 {["MALE", "FEMALE", "OTHER"].map((g) => (
                   <MenuItem key={g} value={g}>
-                    {g === "MALE" ? "Nam" : g === "FEMALE" ? "Nữ" : "Khác"}
+                    {g === "MALE" ? "NAM" : g === "FEMALE" ? "NỮ" : "KHÁC"}
                   </MenuItem>
                 ))}
               </TextField>

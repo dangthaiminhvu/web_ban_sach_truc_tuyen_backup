@@ -1,83 +1,172 @@
 import express from "express";
 import Order from "../models/Order.js";
+import OrderDetail from "../models/OrderDetail.js";
 import verifyToken from "../middlewares/verifyToken.js";
-import requireRole from "../middlewares/requireRole.js";
+import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
 
 /**
  * @route   GET /api/orders
- * @desc    Lấy danh sách tất cả đơn hàng
- * @access  ADMIN và USER (người dùng chỉ xem được đơn hàng của họ)
+ * @desc    Lấy danh sách đơn hàng
+ * @access  Phụ thuộc permission "read" của resource "orders"
+ *          Nếu có "admin_panel" read=true, lấy tất cả; ngược lại chỉ xem đơn của họ
  */
-router.get("/", verifyToken, async (req, res) => {
-  try {
-    let orders;
-    if (req.user.role === "ADMIN") {
-      orders = await Order.find().populate(
-        "accountId",
-        "username email firstName lastName"
-      );
-    } else {
-      orders = await Order.find({ accountId: req.user._id }).populate(
-        "accountId",
-        "username email firstName lastName"
-      );
+router.get(
+  "/",
+  verifyToken,
+  checkPermission("orders", "read"),
+  async (req, res) => {
+    try {
+      // Kiểm tra nếu user có quyền truy cập admin_panel (read) để lấy tất cả orders
+      const hasAdminAccess =
+        req.user.role.permissions.find((p) => p.resource === "admin_panel")
+          ?.read || false;
+
+      const query = hasAdminAccess ? {} : { accountId: req.user._id };
+
+      const orders = await Order.find(query)
+        .populate("accountId", "username email firstName lastName")
+        .lean();
+
+      for (const order of orders) {
+        const details = await OrderDetail.find({ orderId: order._id })
+          .populate("bookId", "title price")
+          .lean();
+
+        order.orderDetails = details.map((d) => ({
+          _id: d._id,
+          orderId: d.orderId.toString(),
+          bookId: d.bookId._id.toString(),
+          quantity: d.quantity,
+          price: d.price,
+          book: d.bookId,
+        }));
+      }
+
+      res.status(200).json({
+        success: true,
+        count: orders.length,
+        data: orders,
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
     }
-    res.status(200).json({ success: true, count: orders.length, data: orders });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
   }
-});
+);
 
 /**
  * @route   GET /api/orders/:id
- * @desc    Lấy chi tiết một đơn hàng
- * @access  ADMIN và USER (người dùng chỉ xem được chi tiết đơn hàng của họ)
+ * @desc    Xem chi tiết đơn hàng
+ * @access  Phụ thuộc permission "read" của resource "orders"
  */
-router.get("/:id", verifyToken, async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id).populate(
-      "accountId",
-      "username email firstName lastName"
-    );
-    if (!order)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy đơn hàng" });
+router.get(
+  "/:id",
+  verifyToken,
+  checkPermission("orders", "read"),
+  async (req, res) => {
+    try {
+      const order = await Order.findById(req.params.id)
+        .populate("accountId", "username email firstName lastName")
+        .lean();
 
-    if (
-      req.user.role !== "ADMIN" &&
-      !order.accountId._id.equals(req.user._id)
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "Không đủ quyền truy cập đơn hàng này",
-      });
+      if (!order)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy đơn hàng" });
+
+      const details = await OrderDetail.find({ orderId: order._id })
+        .populate("bookId", "title price")
+        .lean();
+
+      order.orderDetails = details.map((d) => ({
+        _id: d._id,
+        orderId: d.orderId.toString(),
+        bookId: d.bookId._id.toString(),
+        quantity: d.quantity,
+        price: d.price,
+        book: d.bookId,
+      }));
+
+      // Nếu không có quyền admin_panel read, chỉ xem đơn của họ
+      const hasAdminAccess =
+        req.user.role.permissions.find((p) => p.resource === "admin_panel")
+          ?.read || false;
+
+      if (
+        !hasAdminAccess &&
+        order.accountId._id.toString() !== req.user._id.toString()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Không đủ quyền truy cập đơn hàng này",
+        });
+      }
+
+      res.status(200).json({ success: true, data: order });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
     }
-
-    res.status(200).json({ success: true, data: order });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
   }
-});
+);
 
 /**
  * @route   POST /api/orders
- * @desc    Tạo mới đơn hàng
- * @access  USER và ADMIN
+ * @desc    Tạo đơn hàng
+ * @access  Phụ thuộc permission "create" của resource "orders"
  */
 router.post(
   "/",
   verifyToken,
-  requireRole(["USER", "ADMIN"]),
+  checkPermission("orders", "create"),
   async (req, res) => {
     try {
-      const newOrder = new Order({
-        ...req.body,
-        accountId: req.user._id,
+      const {
+        accountId,
+        totalAmount,
+        status,
+        paymentMethod,
+        shippingAddress,
+        orderDetails,
+      } = req.body;
+
+      // Nếu có quyền admin_panel read, cho phép chỉ định accountId; ngược lại dùng _id của user
+      const hasAdminAccess =
+        req.user.role.permissions.find((p) => p.resource === "admin_panel")
+          ?.read || false;
+
+      const userId = hasAdminAccess ? accountId : req.user._id;
+
+      // Kiểm tra nếu userId được yêu cầu nhưng không có quyền admin
+      if (
+        !hasAdminAccess &&
+        accountId &&
+        accountId !== req.user._id.toString()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Không đủ quyền tạo đơn hàng cho tài khoản khác",
+        });
+      }
+
+      const newOrder = await Order.create({
+        accountId: userId,
+        totalAmount,
+        status: status || "PENDING",
+        paymentMethod: paymentMethod || "CASH",
+        shippingAddress,
       });
-      await newOrder.save();
+
+      if (orderDetails?.length > 0) {
+        const detailsToInsert = orderDetails.map((item) => ({
+          orderId: newOrder._id,
+          bookId: item.bookId,
+          quantity: item.quantity,
+          price: item.price,
+        }));
+        await OrderDetail.insertMany(detailsToInsert);
+      }
+
       res.status(201).json({
         success: true,
         message: "Tạo đơn hàng thành công",
@@ -96,51 +185,99 @@ router.post(
 /**
  * @route   PUT /api/orders/:id
  * @desc    Cập nhật đơn hàng
- * @access  ADMIN
+ * @access  Phụ thuộc permission "update" của resource "orders"
  */
-router.put("/:id", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
-  try {
-    const updatedOrder = await Order.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
-    if (!updatedOrder)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy đơn hàng" });
-    res.status(200).json({
-      success: true,
-      message: "Cập nhật thành công",
-      data: updatedOrder,
-    });
-  } catch (err) {
-    res.status(400).json({
-      success: false,
-      message: "Cập nhật thất bại",
-      error: err.message,
-    });
+router.put(
+  "/:id",
+  verifyToken,
+  checkPermission("orders", "update"),
+  async (req, res) => {
+    try {
+      const order = await Order.findById(req.params.id);
+      if (!order)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy đơn hàng" });
+
+      // Nếu không có quyền admin_panel read, chỉ cập nhật đơn của họ
+      const hasAdminAccess =
+        req.user.role.permissions.find((p) => p.resource === "admin_panel")
+          ?.read || false;
+
+      if (
+        !hasAdminAccess &&
+        order.accountId.toString() !== req.user._id.toString()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Không đủ quyền cập nhật đơn hàng này",
+        });
+      }
+
+      const updatedOrder = await Order.findByIdAndUpdate(
+        req.params.id,
+        req.body,
+        { new: true }
+      );
+      res.status(200).json({
+        success: true,
+        message: "Cập nhật thành công",
+        data: updatedOrder,
+      });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        message: "Cập nhật thất bại",
+        error: err.message,
+      });
+    }
   }
-});
+);
 
 /**
  * @route   DELETE /api/orders/:id
  * @desc    Xóa đơn hàng
- * @access  ADMIN
+ * @access  Phụ thuộc permission "delete" của resource "orders"
  */
-router.delete("/:id", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
-  try {
-    const deletedOrder = await Order.findByIdAndDelete(req.params.id);
-    if (!deletedOrder)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy đơn hàng" });
-    res.status(200).json({ success: true, message: "Xóa đơn hàng thành công" });
-  } catch (err) {
-    res
-      .status(500)
-      .json({ success: false, message: "Lỗi server", error: err.message });
+router.delete(
+  "/:id",
+  verifyToken,
+  checkPermission("orders", "delete"),
+  async (req, res) => {
+    try {
+      const order = await Order.findById(req.params.id);
+      if (!order)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy đơn hàng" });
+
+      // Nếu không có quyền admin_panel read, chỉ xóa đơn của họ
+      const hasAdminAccess =
+        req.user.role.permissions.find((p) => p.resource === "admin_panel")
+          ?.read || false;
+
+      if (
+        !hasAdminAccess &&
+        order.accountId.toString() !== req.user._id.toString()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Không đủ quyền xóa đơn hàng này",
+        });
+      }
+
+      await Order.findByIdAndDelete(req.params.id);
+      await OrderDetail.deleteMany({ orderId: req.params.id });
+
+      res
+        .status(200)
+        .json({ success: true, message: "Xóa đơn hàng thành công" });
+    } catch (err) {
+      res
+        .status(500)
+        .json({ success: false, message: "Lỗi server", error: err.message });
+    }
   }
-});
+);
 
 export default router;

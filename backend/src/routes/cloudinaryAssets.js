@@ -13,7 +13,7 @@ const router = express.Router();
 // ✅ Extension được phép
 const allowedExtensions = ["pdf", "jpg", "jpeg", "png"];
 
-// ✅ Hàm kiểm tra file hợp lệ
+// ✅ Hàm kiểm tra phần mở rộng file
 function isValidFile(file) {
   const ext = path.extname(file.originalname).toLowerCase().replace(".", "");
   return allowedExtensions.includes(ext);
@@ -35,12 +35,18 @@ const storage = new CloudinaryStorage({
       folder: "DoAnTKWebNC",
       resource_type: file.mimetype.startsWith("image/") ? "image" : "raw",
       type: "upload",
-      public_id: `${cleanName}${uniqueId}`, // Ghép UUID vào tên file
+      public_id: `${cleanName}${uniqueId}`,
     };
   },
 });
 
-const uploadCloud = multer({ storage });
+const uploadCloud = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    if (isValidFile(file)) cb(null, true);
+    else cb(new Error("File không hợp lệ!"), false);
+  },
+});
 
 // ✅ Route POST upload file
 router.post("/", verifyToken, uploadCloud.single("file"), async (req, res) => {

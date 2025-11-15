@@ -1,27 +1,25 @@
 import express from "express";
 import Account from "../models/Account.js";
 import verifyToken from "../middlewares/verifyToken.js";
-import requireRole from "../middlewares/requireRole.js";
+import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
 
 /**
  * @route   GET /api/accounts
  * @desc    Lấy danh sách tất cả tài khoản
- * @access  ADMIN và MANAGER
+ * @access  Người dùng có quyền read accounts
  */
 router.get(
   "/",
   verifyToken,
-  requireRole(["ADMIN", "MANAGER"]),
+  checkPermission("accounts", "read"),
   async (req, res) => {
     try {
-      // Phân trang
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 20;
       const skip = (page - 1) * limit;
 
-      // Lọc theo role hoặc status nếu có
       const filter = {};
       if (req.query.role) filter.role = req.query.role;
       if (req.query.status) filter.status = req.query.status;
@@ -29,9 +27,10 @@ router.get(
       const total = await Account.countDocuments(filter);
       const accounts = await Account.find(filter)
         .select("-password")
-        .sort({ createdAt: -1 }) // mới nhất lên đầu
+        .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(limit);
+        .limit(limit)
+        .populate("role");
 
       res.status(200).json({
         success: true,
@@ -50,7 +49,7 @@ router.get(
 /**
  * @route   GET /api/accounts/:id
  * @desc    Lấy chi tiết 1 tài khoản
- * @access  ADMIN, MANAGER or self
+ * @access  Người dùng có quyền read accounts hoặc self
  */
 router.get("/:id", verifyToken, async (req, res) => {
   try {
@@ -60,15 +59,16 @@ router.get("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy tài khoản" });
 
-    // Kiểm tra quyền: admin hoặc chính user
-    if (
-      req.user.role !== "ADMIN" &&
-      req.user.role !== "MANAGER" &&
-      req.user._id.toString() !== account._id.toString()
-    ) {
-      return res
-        .status(403)
-        .json({ success: false, message: "Không đủ quyền truy cập" });
+    // Nếu không phải self, kiểm tra quyền read
+    if (req.user._id.toString() !== account._id.toString()) {
+      const hasPermission = req.user.role.permissions.find(
+        (p) => p.resource === "accounts"
+      )?.read;
+      if (!hasPermission) {
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền truy cập" });
+      }
     }
 
     res.status(200).json({ success: true, data: account });
@@ -80,12 +80,12 @@ router.get("/:id", verifyToken, async (req, res) => {
 /**
  * @route   POST /api/accounts
  * @desc    Tạo tài khoản mới
- * @access  ADMIN, MANAGER
+ * @access  Người dùng có quyền create accounts
  */
 router.post(
   "/",
   verifyToken,
-  requireRole(["ADMIN", "MANAGER"]),
+  checkPermission("accounts", "create"),
   async (req, res) => {
     try {
       const { username, password, email, role } = req.body;
@@ -115,7 +115,7 @@ router.post(
 /**
  * @route   PUT /api/accounts/:id
  * @desc    Cập nhật thông tin tài khoản
- * @access  ADMIN, MANAGER or self
+ * @access  Người dùng có quyền update accounts hoặc self
  */
 router.put("/:id", verifyToken, async (req, res) => {
   try {
@@ -125,15 +125,16 @@ router.put("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy tài khoản" });
 
-    // Kiểm tra quyền: admin hoặc chính user
-    if (
-      req.user.role !== "ADMIN" &&
-      req.user.role !== "MANAGER" &&
-      req.user._id.toString() !== account._id.toString()
-    ) {
-      return res
-        .status(403)
-        .json({ success: false, message: "Không đủ quyền truy cập" });
+    // Nếu không phải self, kiểm tra quyền update
+    if (req.user._id.toString() !== account._id.toString()) {
+      const hasPermission = req.user.role.permissions.find(
+        (p) => p.resource === "accounts"
+      )?.update;
+      if (!hasPermission) {
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền truy cập" });
+      }
     }
 
     const updatedAccount = await Account.findByIdAndUpdate(
@@ -141,6 +142,7 @@ router.put("/:id", verifyToken, async (req, res) => {
       req.body,
       { new: true, runValidators: true }
     ).select("-password");
+
     res.status(200).json({
       success: true,
       message: "Cập nhật thành công",
@@ -158,24 +160,29 @@ router.put("/:id", verifyToken, async (req, res) => {
 /**
  * @route   DELETE /api/accounts/:id
  * @desc    Xóa tài khoản
- * @access  ADMIN
+ * @access  Người dùng có quyền delete accounts
  */
-router.delete("/:id", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
-  try {
-    const deletedAccount = await Account.findByIdAndDelete(req.params.id);
-    if (!deletedAccount)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy tài khoản" });
+router.delete(
+  "/:id",
+  verifyToken,
+  checkPermission("accounts", "delete"),
+  async (req, res) => {
+    try {
+      const deletedAccount = await Account.findByIdAndDelete(req.params.id);
+      if (!deletedAccount)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy tài khoản" });
 
-    res
-      .status(200)
-      .json({ success: true, message: "Xóa tài khoản thành công" });
-  } catch (err) {
-    res
-      .status(500)
-      .json({ success: false, message: "Lỗi server", error: err.message });
+      res
+        .status(200)
+        .json({ success: true, message: "Xóa tài khoản thành công" });
+    } catch (err) {
+      res
+        .status(500)
+        .json({ success: false, message: "Lỗi server", error: err.message });
+    }
   }
-});
+);
 
 export default router;

@@ -40,6 +40,35 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<keyof Book, string>>>({});
+
+  const validate = () => {
+    const newErrors: Partial<Record<keyof Book, string>> = {};
+
+    if (!formData.title || formData.title.trim().length < 3) {
+      newErrors.title = "Tên sách phải có ít nhất 3 ký tự";
+    }
+    if (!formData.language) newErrors.language = "Vui lòng nhập ngôn ngữ";
+    if (!formData.bookTypeId) newErrors.bookTypeId = "Vui lòng chọn thể loại";
+    if (!formData.authorId) newErrors.authorId = "Vui lòng chọn tác giả";
+    if (!formData.publisherId)
+      newErrors.publisherId = "Vui lòng chọn nhà xuất bản";
+    if (!formData.description) newErrors.description = "Vui lòng nhập mô tả";
+    if (!formData.size) newErrors.size = "Vui lòng nhập kích thước";
+    if (!formData.pageNumber || formData.pageNumber <= 0)
+      newErrors.pageNumber = "Số trang phải lớn hơn 0";
+    if (!formData.weight || formData.weight <= 0)
+      newErrors.weight = "Trọng lượng phải lớn hơn 0";
+    if (!formData.bookCover) newErrors.bookCover = "Vui lòng chọn loại bìa";
+    if (!formData.coverImageUrl)
+      newErrors.coverImageUrl = "Vui lòng tải ảnh bìa";
+    if (formData.averageRating == null || formData.averageRating < 0)
+      newErrors.averageRating = "Average rating không hợp lệ";
+    if (!formData.price || formData.price <= 0)
+      newErrors.price = "Vui lòng nhập giá hợp lệ";
+
+    return newErrors;
+  };
 
   const [formData, setFormData] = useState<Partial<Book>>({
     title: "",
@@ -189,6 +218,14 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
   // ✅ Gửi form lên server
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
     setLoading(true);
 
     try {
@@ -219,7 +256,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       <DialogContent dividers>
         <form onSubmit={handleSubmit}>
           <Grid container spacing={2} sx={{ mt: 1 }}>
-            {/* 🏷️ Tên sách */}
+            {/* Tên sách */}
             <Grid size={6}>
               <TextField
                 label="Tên sách"
@@ -228,10 +265,12 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 required
                 value={formData.title}
                 onChange={handleChange}
+                error={!!errors.title}
+                helperText={errors.title}
               />
             </Grid>
 
-            {/* 🌐 Ngôn ngữ */}
+            {/* Ngôn ngữ */}
             <Grid size={6}>
               <TextField
                 label="Ngôn ngữ"
@@ -240,10 +279,12 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 required
                 value={formData.language}
                 onChange={handleChange}
+                error={!!errors.language}
+                helperText={errors.language}
               />
             </Grid>
 
-            {/* 📚 Thể loại */}
+            {/* Thể loại */}
             <Grid size={4}>
               <TextField
                 select
@@ -253,6 +294,8 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 required
                 value={formData.bookTypeId}
                 onChange={handleChange}
+                error={!!errors.bookTypeId}
+                helperText={errors.bookTypeId}
               >
                 {bookTypes.map((t) => (
                   <MenuItem key={t._id} value={t._id}>
@@ -262,7 +305,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               </TextField>
             </Grid>
 
-            {/* ✍️ Tác giả */}
+            {/* Tác giả */}
             <Grid size={4}>
               <TextField
                 select
@@ -272,6 +315,8 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 required
                 value={formData.authorId}
                 onChange={handleChange}
+                error={!!errors.authorId}
+                helperText={errors.authorId}
               >
                 {authors.map((a) => (
                   <MenuItem key={a._id} value={a._id}>
@@ -281,7 +326,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               </TextField>
             </Grid>
 
-            {/* 🏢 Nhà xuất bản */}
+            {/* Nhà xuất bản */}
             <Grid size={4}>
               <TextField
                 select
@@ -291,6 +336,8 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 required
                 value={formData.publisherId}
                 onChange={handleChange}
+                error={!!errors.publisherId}
+                helperText={errors.publisherId}
               >
                 {publishers.map((p) => (
                   <MenuItem key={p._id} value={p._id}>
@@ -300,7 +347,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               </TextField>
             </Grid>
 
-            {/* 👤 Người dịch */}
+            {/* Người dịch */}
             <Grid size={6}>
               <TextField
                 label="Người dịch"
@@ -311,7 +358,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               />
             </Grid>
 
-            {/* 📏 Kích thước */}
+            {/* Kích thước */}
             <Grid size={6}>
               <TextField
                 label="Kích thước"
@@ -319,10 +366,12 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 fullWidth
                 value={formData.size}
                 onChange={handleChange}
+                error={!!errors.size}
+                helperText={errors.size}
               />
             </Grid>
 
-            {/* 📖 Số trang */}
+            {/* Số trang */}
             <Grid size={4}>
               <TextField
                 label="Số trang"
@@ -331,10 +380,12 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 fullWidth
                 value={formData.pageNumber}
                 onChange={handleChange}
+                error={!!errors.pageNumber}
+                helperText={errors.pageNumber}
               />
             </Grid>
 
-            {/* ⚖️ Trọng lượng */}
+            {/* Trọng lượng */}
             <Grid size={4}>
               <TextField
                 label="Trọng lượng (gram)"
@@ -343,10 +394,12 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 fullWidth
                 value={formData.weight}
                 onChange={handleChange}
+                error={!!errors.weight}
+                helperText={errors.weight}
               />
             </Grid>
 
-            {/* 📗 Loại bìa */}
+            {/* Loại bìa */}
             <Grid size={4}>
               <TextField
                 select
@@ -355,13 +408,15 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 fullWidth
                 value={formData.bookCover}
                 onChange={handleChange}
+                error={!!errors.bookCover}
+                helperText={errors.bookCover}
               >
-                <MenuItem value="Hardcover">Bìa cứng</MenuItem>
-                <MenuItem value="Paperback">Bìa mềm</MenuItem>
+                <MenuItem value="Hardcover">BÌA CỨNG</MenuItem>
+                <MenuItem value="Paperback">BÌA MỀM</MenuItem>
               </TextField>
             </Grid>
 
-            {/* 💰 Giá */}
+            {/* Giá */}
             <Grid size={4}>
               <TextField
                 label="Giá (VNĐ)"
@@ -371,10 +426,12 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 required
                 value={formData.price}
                 onChange={handleChange}
+                error={!!errors.price}
+                helperText={errors.price}
               />
             </Grid>
 
-            {/* 💸 Giá gốc */}
+            {/* Giá gốc */}
             <Grid size={4}>
               <TextField
                 label="Giá gốc (VNĐ)"
@@ -386,7 +443,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               />
             </Grid>
 
-            {/* 📉 Giảm giá */}
+            {/* Giảm giá */}
             <Grid size={4}>
               <TextField
                 label="Giảm giá (%)"
@@ -398,7 +455,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               />
             </Grid>
 
-            {/* 📦 Số lượng */}
+            {/* Số lượng */}
             <Grid size={4}>
               <TextField
                 label="Số lượng"
@@ -410,7 +467,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               />
             </Grid>
 
-            {/* 🏷️ Tag */}
+            {/* Tag */}
             <Grid size={4}>
               <TextField
                 label="Tag"
@@ -421,20 +478,36 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               />
             </Grid>
 
-            {/* 🖼️ Ảnh bìa */}
+            {/* Ảnh bìa */}
             <Grid size={12}>
               <Typography variant="subtitle2" sx={{ mt: 1 }}>
                 Ảnh bìa
               </Typography>
-              <Button variant="outlined" component="label" disabled={uploading}>
-                {uploading ? <CircularProgress size={20} /> : "Tải ảnh lên"}
-                <input
-                  hidden
-                  accept="image/*"
-                  type="file"
-                  onChange={(e) => handleFileUpload(e, "coverImageUrl")}
-                />
-              </Button>
+              <Box sx={{ mt: 1 }}>
+                <Button
+                  variant="outlined"
+                  component="label"
+                  disabled={uploading}
+                >
+                  {uploading ? <CircularProgress size={20} /> : "Tải ảnh lên"}
+                  <input
+                    hidden
+                    accept="image/*"
+                    type="file"
+                    onChange={(e) => handleFileUpload(e, "coverImageUrl")}
+                  />
+                </Button>
+
+                {errors.coverImageUrl && (
+                  <Typography
+                    variant="caption"
+                    color="error"
+                    sx={{ display: "block", mt: 0.5 }}
+                  >
+                    {errors.coverImageUrl}
+                  </Typography>
+                )}
+              </Box>
 
               {formData.coverImageUrl && (
                 <Box
@@ -545,7 +618,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               </Grid>
             </Grid>
 
-            {/* 📝 Mô tả */}
+            {/* Mô tả */}
             <Grid size={12}>
               <TextField
                 label="Mô tả"
@@ -555,6 +628,8 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 rows={4}
                 value={formData.description}
                 onChange={handleChange}
+                error={!!errors.description}
+                helperText={errors.description}
               />
             </Grid>
           </Grid>

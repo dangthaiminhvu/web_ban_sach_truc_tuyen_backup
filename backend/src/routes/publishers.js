@@ -1,7 +1,7 @@
 import express from "express";
 import Publisher from "../models/Publisher.js";
 import verifyToken from "../middlewares/verifyToken.js";
-import requireRole from "../middlewares/requireRole.js";
+import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
 
@@ -42,55 +42,76 @@ router.get("/:id", async (req, res) => {
 /**
  * @route POST /api/publishers
  * @desc Tạo mới nhà xuất bản
- * @access ADMIN
+ * @access Phụ thuộc permission "create" của resource "publishers"
  */
-router.post("/", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
-  try {
-    const { name, address, phone, email, taxCode } = req.body;
-    if (!name)
-      return res
-        .status(400)
-        .json({ success: false, message: "Thiếu dữ liệu bắt buộc: name" });
+router.post(
+  "/",
+  verifyToken,
+  checkPermission("publishers", "create"),
+  async (req, res) => {
+    try {
+      const { name, address, phone, email, taxCode } = req.body;
+      if (!name)
+        return res
+          .status(400)
+          .json({ success: false, message: "Thiếu dữ liệu bắt buộc: name" });
 
-    const newPublisher = new Publisher({
-      name,
-      address,
-      phone,
-      email,
-      taxCode,
-    });
-    await newPublisher.save();
-    res.status(201).json({
-      success: true,
-      message: "Tạo nhà xuất bản thành công",
-      data: newPublisher,
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+      const newPublisher = new Publisher({
+        name,
+        address,
+        phone,
+        email,
+        taxCode,
+      });
+      await newPublisher.save();
+      res
+        .status(201)
+        .json({
+          success: true,
+          message: "Tạo nhà xuất bản thành công",
+          data: newPublisher,
+        });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
   }
-});
+);
 
 /**
  * @route PUT /api/publishers/:id
  * @desc Cập nhật nhà xuất bản
- * @access ADMIN
+ * @access Phụ thuộc permission "update" của resource "publishers"
  */
-router.put("/:id", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
+router.put("/:id", verifyToken, async (req, res) => {
   try {
+    const publisher = await Publisher.findById(req.params.id);
+    if (!publisher)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy nhà xuất bản" });
+
+    if (req.user.role !== "ADMIN") {
+      const canUpdate = req.user.role.permissions.find(
+        (p) => p.resource === "publishers"
+      )?.update;
+      if (!canUpdate)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền cập nhật" });
+    }
+
     const updatedPublisher = await Publisher.findByIdAndUpdate(
       req.params.id,
       req.body,
       { new: true }
     );
-    if (!updatedPublisher)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy nhà xuất bản" });
-    res.status(200).json({
-      success: true,
-      message: "Cập nhật nhà xuất bản thành công",
-      data: updatedPublisher,
-    });
+    res
+      .status(200)
+      .json({
+        success: true,
+        message: "Cập nhật nhà xuất bản thành công",
+        data: updatedPublisher,
+      });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -99,15 +120,27 @@ router.put("/:id", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
 /**
  * @route DELETE /api/publishers/:id
  * @desc Xóa nhà xuất bản
- * @access ADMIN
+ * @access Phụ thuộc permission "delete" của resource "publishers"
  */
-router.delete("/:id", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
+router.delete("/:id", verifyToken, async (req, res) => {
   try {
-    const deletedPublisher = await Publisher.findByIdAndDelete(req.params.id);
-    if (!deletedPublisher)
+    const publisher = await Publisher.findById(req.params.id);
+    if (!publisher)
       return res
         .status(404)
         .json({ success: false, message: "Không tìm thấy nhà xuất bản" });
+
+    if (req.user.role !== "ADMIN") {
+      const canDelete = req.user.role.permissions.find(
+        (p) => p.resource === "publishers"
+      )?.delete;
+      if (!canDelete)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền xóa" });
+    }
+
+    await Publisher.findByIdAndDelete(req.params.id);
     res
       .status(200)
       .json({ success: true, message: "Xóa nhà xuất bản thành công" });

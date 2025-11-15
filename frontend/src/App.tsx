@@ -62,18 +62,17 @@ import AdminDashboard from "./pages/admin/Dashboard/Dashboard.tsx"; // Tổng qu
 
 // Quản lý tài khoản
 import AdminUsers from "./pages/admin/Users/Users.tsx"; // Danh sách người dùng
-import AdminUserDetail from "./pages/admin/Users/UserDetail.tsx"; // Chi tiết tài khoản
 
 // Quản lý sách
 import AdminBooks from "./pages/admin/Books/Books.tsx"; // Danh sách / thêm / sửa / xóa sách
 import AdminBookTypes from "./pages/admin/Books/BookTypes.tsx"; // Quản lý thể loại
 import AdminAuthors from "./pages/admin/Books/Authors.tsx"; // Quản lý tác giả
 import AdminPublishers from "./pages/admin/Books/Publishers.tsx"; // Quản lý nhà xuất bản
-import AdminReviews from "./pages/admin/Reviews/Reviews/Reviews.tsx"; // Quản lý đánh giá sản phẩm
+import AdminReviews from "./pages/admin/Reviews/Reviews.tsx"; // Quản lý đánh giá sản phẩm
 
 // Quản lý bài viết
-import AdminPosts from "./pages/admin/Posts/Posts/Posts.tsx"; // Danh sách bài viết
-import AdminPostEditor from "./pages/admin/Posts/PostEditor/PostEditor.tsx"; // Tạo / sửa bài viết
+import AdminPosts from "./pages/admin/Posts/Posts.tsx"; // Danh sách bài viết
+import AdminPostEditor from "./pages/admin/Posts/PostEditor.tsx"; // Tạo / sửa bài viết
 
 // Quản lý banner
 import AdminBanners from "./pages/admin/Banners/Banners.tsx"; // Quản lý banner
@@ -87,11 +86,10 @@ import AdminDistributor from "./pages/admin/Company/Distributor/Distributor.tsx"
 
 // Quản lý đơn hàng
 import AdminOrders from "./pages/admin/Orders/Orders.tsx"; // Danh sách đơn hàng
-import AdminOrderDetail from "./pages/admin/Orders/OrderDetail.tsx"; // Chi tiết đơn hàng
 
 // Quản lý thanh toán & khuyến mãi
 import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
-import AdminPromotions from "./pages/admin/Promotions/Promotions.tsx"; // Mã giảm giá, khuyến mãi, voucher
+import AdminPromotions from "./pages/admin/Vouchers/Vouchers.tsx"; // Mã giảm giá, khuyến mãi, voucher
 
 // Cài đặt hệ thống
 import AdminPermissions from "./pages/admin/Settings/Permissions.tsx"; // Phân quyền quản trị
@@ -175,7 +173,7 @@ const App = () => {
           element={
             <ProtectedRoute
               element={<AdminLayout />}
-              allowedRoles={["MANAGER", "ADMIN"]}
+              requirePermission={{ resource: "admin_panel", action: "read" }}
             />
           }
         >
@@ -183,197 +181,47 @@ const App = () => {
           <Route index element={<AdminDashboard />} />
 
           {/* Quản lý tài khoản */}
-          <Route
-            path="users"
-            element={
-              <ProtectedRoute
-                element={<AdminUsers />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="users/:id"
-            element={
-              <ProtectedRoute
-                element={<AdminUserDetail />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="users" element={<AdminUsers />} />
           <Route
             path="users/add"
             element={
-              <ProtectedRoute
-                element={
-                  <AddUser
-                    onClose={function (): void {
-                      throw new Error("Function not implemented.");
-                    }}
-                  />
-                }
-                allowedRoles={["MANAGER", "ADMIN"]}
+              <AddUser
+                onClose={function (): void {
+                  throw new Error("Function not implemented.");
+                }}
+                open={false}
               />
             }
           />
 
           {/* Quản lý sách */}
-          <Route
-            path="books"
-            element={
-              <ProtectedRoute
-                element={<AdminBooks />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="books/review"
-            element={
-              <ProtectedRoute
-                element={<AdminReviews />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="book-types"
-            element={
-              <ProtectedRoute
-                element={<AdminBookTypes />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="authors"
-            element={
-              <ProtectedRoute
-                element={<AdminAuthors />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="publishers"
-            element={
-              <ProtectedRoute
-                element={<AdminPublishers />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="books" element={<AdminBooks />} />
+          <Route path="books/review" element={<AdminReviews />} />
+          <Route path="book-types" element={<AdminBookTypes />} />
+          <Route path="authors" element={<AdminAuthors />} />
+          <Route path="publishers" element={<AdminPublishers />} />
 
           {/* Quản lý bài viết */}
-          <Route
-            path="posts"
-            element={
-              <ProtectedRoute
-                element={<AdminPosts />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="posts/new"
-            element={
-              <ProtectedRoute
-                element={<AdminPostEditor />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="posts/:id"
-            element={
-              <ProtectedRoute
-                element={<AdminPostEditor />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="posts" element={<AdminPosts />} />
+          <Route path="posts/new" element={<AdminPostEditor />} />
+          <Route path="posts/:id" element={<AdminPostEditor />} />
 
           {/* Quản lý banner */}
-          <Route
-            path="banners"
-            element={
-              <ProtectedRoute
-                element={<AdminBanners />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="banners" element={<AdminBanners />} />
 
           {/* Quản lý công ty */}
-          <Route
-            path="company"
-            element={
-              <ProtectedRoute
-                element={<AdminCompany />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="branches"
-            element={
-              <ProtectedRoute
-                element={<AdminBranches />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="company" element={<AdminCompany />} />
+          <Route path="branches" element={<AdminBranches />} />
 
           {/* Quản lý phân phối */}
-          <Route
-            path="distributor"
-            element={
-              <ProtectedRoute
-                element={<AdminDistributor />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="distributor" element={<AdminDistributor />} />
 
           {/* Quản lý đơn hàng */}
-          <Route
-            path="orders"
-            element={
-              <ProtectedRoute
-                element={<AdminOrders />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="orders/:id"
-            element={
-              <ProtectedRoute
-                element={<AdminOrderDetail />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="orders" element={<AdminOrders />} />
 
           {/* Quản lý thanh toán & khuyến mãi */}
-          <Route
-            path="payments"
-            element={
-              <ProtectedRoute
-                element={<AdminPayments />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
-          <Route
-            path="promotions"
-            element={
-              <ProtectedRoute
-                element={<AdminPromotions />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="payments" element={<AdminPayments />} />
+          <Route path="promotions" element={<AdminPromotions />} />
 
           {/* ⚙️ Cài đặt hệ thống — chỉ ADMIN được phép */}
           <Route
@@ -381,32 +229,16 @@ const App = () => {
             element={
               <ProtectedRoute
                 element={<AdminPermissions />}
-                allowedRoles={["ADMIN"]}
+                requirePermission={{ resource: "admin_panel", action: "read" }}
               />
             }
           />
 
           {/* Thống kê */}
-          <Route
-            path="reports"
-            element={
-              <ProtectedRoute
-                element={<AdminReports />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="reports" element={<AdminReports />} />
 
           {/* Nhật ký hệ thống */}
-          <Route
-            path="logs"
-            element={
-              <ProtectedRoute
-                element={<AdminLogs />}
-                allowedRoles={["MANAGER", "ADMIN"]}
-              />
-            }
-          />
+          <Route path="logs" element={<AdminLogs />} />
         </Route>
 
         {/* 404 */}
