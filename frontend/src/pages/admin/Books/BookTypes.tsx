@@ -83,7 +83,7 @@ const BookTypes: React.FC = () => {
     if (can("book-types", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
 
 import type { Branch } from "../../../../types/Branch";
 import CustomDataGrid, {
@@ -103,23 +103,26 @@ const BranchPage: React.FC = () => {
         id: "status",
         label: "Trạng thái",
         flex: 1,
-        renderCell: (params: any) => (
-          <span
-            style={{
-              color: params.row.status === "ACTIVE" ? "green" : "gray",
-              fontWeight: 500,
-            }}
-          >
-            {params.row.status === "ACTIVE" ? "Hoạt động" : "Ngừng hoạt động"}
-          </span>
-        ),
+        renderCell: (params: any) => {
+          const isActive = params.row.status === "ACTIVE";
+
+          return (
+            <Chip
+              label={isActive ? "HOẠT ĐỘNG" : "NGỪNG HOẠT ĐỘNG"}
+              color={isActive ? "success" : "default"}
+              size="small"
+              variant={isActive ? "filled" : "outlined"}
+              sx={{ minWidth: 100 }}
+            />
+          );
+        },
       },
     ];
 
     if (can("branches", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}

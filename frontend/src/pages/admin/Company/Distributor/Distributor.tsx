@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
 
 import type { Distributor } from "../../../../types/Distributor";
 import CustomDataGrid, {
@@ -104,14 +104,14 @@ const DistributorPage: React.FC = () => {
         label: "Trạng thái",
         flex: 1,
         renderCell: (params: any) => (
-          <span
-            style={{
-              color: params.row.status === "ACTIVE" ? "green" : "gray",
-              fontWeight: 500,
-            }}
-          >
-            {params.row.status === "ACTIVE" ? "Hoạt động" : "Ngừng hoạt động"}
-          </span>
+          <Chip
+            label={
+              params.row.status === "ACTIVE" ? "HOẠT ĐỘNG" : "NGỪNG HOẠT ĐỘNG"
+            }
+            color={params.row.status === "ACTIVE" ? "success" : "default"}
+            size="small"
+            sx={{ minWidth: 100 }}
+          />
         ),
       },
     ];
@@ -119,7 +119,7 @@ const DistributorPage: React.FC = () => {
     if (can("distributors", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}

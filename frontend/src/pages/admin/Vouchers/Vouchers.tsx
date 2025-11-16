@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
 import { Pencil } from "lucide-react";
 import { voucherService } from "../../../services/voucherService";
 import type { Voucher } from "../../../types/Voucher";
@@ -96,34 +96,72 @@ const Vouchers: React.FC = () => {
         id: "status",
         label: "Trạng thái",
         flex: 1,
+        renderCell: (params: any) => {
+          const map: any = {
+            ACTIVE: { label: "HOẠT ĐỘNG", color: "success" },
+            EXPIRED: { label: "HẾT HẠN", color: "warning" },
+            DELETED: { label: "ĐÃ XÓA", color: "default" },
+          };
+
+          const info = map[params.row.status] || map["DELETED"];
+
+          return (
+            <Chip
+              label={info.label}
+              color={info.color}
+              size="small"
+              sx={{ minWidth: 100 }}
+            />
+          );
+        },
+      },
+      { id: "maxDiscount", label: "Giảm tối đa", flex: 1 },
+      { id: "usageLimit", label: "Giới hạn sử dụng", flex: 1 },
+      { id: "usedCount", label: "Số lượt đã sử dụng", flex: 1 },
+      {
+        id: "isActive",
+        label: "Kích hoạt",
+        flex: 1,
         renderCell: (params: any) => (
-          <span
-            style={{
-              color:
-                params.row.status === "ACTIVE"
-                  ? "green"
-                  : params.row.status === "EXPIRED"
-                  ? "orange"
-                  : "gray",
-              fontWeight: 600,
-            }}
-          >
-            {params.row.status}
-          </span>
+          <Chip
+            label={params.row.isActive ? "ĐÃ KÍCH HOẠT" : "CHƯA KÍCH HOẠT"}
+            color={params.row.isActive ? "success" : "default"}
+            size="small"
+            sx={{ minWidth: 100 }}
+          />
         ),
       },
+      {
+        id: "startDate",
+        label: "Ngày bắt đầu",
+        flex: 1,
+        renderCell: (params: any) =>
+          params.row.startDate
+            ? new Date(params.row.startDate).toLocaleDateString("vi-VN")
+            : "-",
+      },
+      {
+        id: "endDate",
+        label: "Ngày kết thúc",
+        flex: 1,
+        renderCell: (params: any) =>
+          params.row.endDate
+            ? new Date(params.row.endDate).toLocaleDateString("vi-VN")
+            : "-",
+      },
     ];
+
     if (can("vouchers", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}
             style={{
               cursor: "pointer",
               marginRight: 8,
-              color: theme.palette.primary.main, // Lấy màu từ theme
+              color: theme.palette.primary.main,
             }}
           />
         ),

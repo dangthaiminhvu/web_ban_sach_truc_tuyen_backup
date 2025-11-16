@@ -122,7 +122,7 @@ const AdminUsers: React.FC = () => {
       },
       {
         id: "role",
-        label: "Role",
+        label: "Vai trò",
         renderCell: (params: any) => params.row.role?.name || "",
       },
       {
@@ -201,11 +201,11 @@ const AdminUsers: React.FC = () => {
     if (can("accounts", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params: any) => (
           <Pencil
             onClick={() => {
-              setEditData(params.row); // truyền user vào modal để chỉnh sửa
+              setEditData(params.row);
               setOpenModal(true);
             }}
             style={{

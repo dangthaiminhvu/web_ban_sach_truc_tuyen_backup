@@ -12,7 +12,6 @@ import {
   Grid,
   TextField,
   MenuItem,
-  Stack,
 } from "@mui/material";
 import type { Voucher } from "../../../../types/Voucher";
 import { voucherService } from "../../../../services/voucherService";
@@ -49,6 +48,27 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
     status: "ACTIVE",
     isActive: true,
   });
+  const [errors, setErrors] = useState<any>({});
+
+  const validate = () => {
+    const newErrors: any = {};
+
+    if (!formData.code) newErrors.code = "Vui lòng nhập mã voucher";
+    if (!formData.discountType)
+      newErrors.discountType = "Vui lòng chọn loại giảm";
+    if (formData.discountValue === undefined || formData.discountValue === null)
+      newErrors.discountValue = "Vui lòng nhập giá trị giảm";
+    if (!formData.startDate) newErrors.startDate = "Vui lòng chọn ngày bắt đầu";
+    if (!formData.endDate) newErrors.endDate = "Vui lòng chọn ngày kết thúc";
+    if (
+      formData.endDate &&
+      formData.startDate &&
+      formData.endDate < formData.startDate
+    )
+      newErrors.endDate = "Ngày kết thúc phải sau ngày bắt đầu";
+
+    return newErrors;
+  };
 
   useEffect(() => {
     if (editData) {
@@ -80,6 +100,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
         endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         quantity: 0,
         usageLimit: 0,
+
         status: "ACTIVE",
         isActive: true,
       });
@@ -108,22 +129,11 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      formData.endDate &&
-      formData.startDate &&
-      formData.endDate < formData.startDate
-    ) {
-      console.error("❌ Ngày kết thúc phải sau ngày bắt đầu");
-      return;
-    }
-    if (
-      !formData.code ||
-      !formData.discountType ||
-      formData.discountValue === undefined
-    ) {
-      console.error(
-        "❌ Các trường bắt buộc chưa được điền: code, discountType, discountValue"
-      );
+
+    const errors = validate();
+    if (Object.keys(errors).length > 0) {
+      console.error("❌ Có lỗi validate:", errors);
+      setErrors(errors);
       return;
     }
     setLoading(true);
@@ -159,6 +169,8 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   fullWidth
                   value={formData.code}
                   onChange={handleChange}
+                  error={!!errors.code}
+                  helperText={errors.code}
                 />
               </Grid>
               <Grid size={6}>
@@ -169,9 +181,12 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   fullWidth
                   value={formData.discountType}
                   onChange={handleChange}
+                  error={!!errors.discountType}
+                  helperText={errors.discountType}
                 >
-                  <MenuItem value="PERCENTAGE">Phần trăm (%)</MenuItem>
-                  <MenuItem value="FIXED_AMOUNT">Số tiền cố định</MenuItem>
+                  <MenuItem value="">== Chọn loại giảm ==</MenuItem>
+                  <MenuItem value="PERCENTAGE">PHẦN TRĂM (%)</MenuItem>
+                  <MenuItem value="FIXED_AMOUNT">SỐ TIỀN CỐ ĐỊNH</MenuItem>
                 </TextField>
               </Grid>
               <Grid size={6}>
@@ -183,6 +198,8 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   required
                   value={formData.discountValue}
                   onChange={handleChange}
+                  error={!!errors.discountValue}
+                  helperText={errors.discountValue}
                 />
               </Grid>
               <Grid size={6}>
@@ -234,12 +251,14 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   value={formData.status}
                   onChange={handleChange}
                 >
-                  <MenuItem value="ACTIVE">Đang hoạt động</MenuItem>
-                  <MenuItem value="EXPIRED">Hết hạn</MenuItem>
-                  <MenuItem value="DELETED">Đã xóa</MenuItem>
+                  <MenuItem value="">== Chọn trạng thái ==</MenuItem>
+                  <MenuItem value="ACTIVE">ĐANG HOẠT ĐỘNG</MenuItem>
+                  <MenuItem value="EXPIRED">HẾT HẠN</MenuItem>
+                  <MenuItem value="DELETED">ĐÃ XÓA</MenuItem>
                 </TextField>
               </Grid>
-              <Stack direction="row" spacing={2}>
+
+              <Grid container spacing={2}>
                 <Grid size={6}>
                   <LocalizationProvider
                     dateAdapter={AdapterDayjs}
@@ -250,7 +269,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                       value={
                         formData.startDate ? dayjs(formData.startDate) : null
                       }
-                      onChange={(newValue) => {
+                      onChange={(newValue) =>
                         setFormData((prev) => ({
                           ...prev,
                           startDate: newValue
@@ -259,13 +278,20 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                               ? newValue.toDate()
                               : newValue
                             : undefined,
-                        }));
-                      }}
+                        }))
+                      }
                       format="DD/MM/YYYY"
-                      slotProps={{ textField: { fullWidth: true } }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          error: !!errors.startDate,
+                          helperText: errors.startDate,
+                        },
+                      }}
                     />
                   </LocalizationProvider>
                 </Grid>
+
                 <Grid size={6}>
                   <LocalizationProvider
                     dateAdapter={AdapterDayjs}
@@ -274,7 +300,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                     <DatePicker
                       label="Ngày kết thúc"
                       value={formData.endDate ? dayjs(formData.endDate) : null}
-                      onChange={(newValue) => {
+                      onChange={(newValue) =>
                         setFormData((prev) => ({
                           ...prev,
                           endDate: newValue
@@ -283,14 +309,21 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                               ? newValue.toDate()
                               : newValue
                             : undefined,
-                        }));
-                      }}
+                        }))
+                      }
                       format="DD/MM/YYYY"
-                      slotProps={{ textField: { fullWidth: true } }}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          error: !!errors.endDate,
+                          helperText: errors.endDate,
+                        },
+                      }}
                     />
                   </LocalizationProvider>
                 </Grid>
-              </Stack>
+              </Grid>
+
               <Grid size={12}>
                 <TextField
                   label="Mô tả"

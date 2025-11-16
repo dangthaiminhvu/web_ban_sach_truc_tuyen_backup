@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
 
 import type { Post } from "../../../types/Post";
 import CustomDataGrid, {
@@ -74,23 +74,67 @@ const Posts: React.FC = () => {
         id: "stt",
         label: "",
         filterable: false,
-        renderCell: (params: any) => {
-          return (
-            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
-          );
-        },
+        renderCell: (params: any) =>
+          params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1,
       },
       { id: "title", label: "Tiêu đề", flex: 1 },
+      { id: "slug", label: "Slug", flex: 1 },
+      { id: "content", label: "Nội dung", flex: 2 },
+      {
+        id: "thumbnailUrl",
+        label: "Thumbnail",
+        flex: 1,
+        renderCell: (params: any) =>
+          params.row.thumbnailUrl ? (
+            <img
+              src={params.row.thumbnailUrl}
+              alt="thumbnail"
+              style={{ maxHeight: 60 }}
+            />
+          ) : null,
+      },
       {
         id: "author",
         label: "Tác giả",
         flex: 1,
         renderCell: (params: any) => {
-          console.log("authorId của row:", params.row.authorId);
           const author = params.row.authorId;
           return author?.firstName && author?.lastName
-            ? author.firstName + " " + author.lastName
-            : "(Không rõ)";
+            ? `${author.firstName} ${author.lastName}`
+            : "-";
+        },
+      },
+      {
+        id: "status",
+        label: "Trạng thái",
+        flex: 1,
+        renderCell: (params: any) => {
+          let color: "success" | "warning" | "default" = "default";
+          let label = "Khác";
+
+          switch (params.row.status) {
+            case "PUBLISHED":
+              color = "success";
+              label = "Đã xuất bản";
+              break;
+            case "DRAFT":
+              color = "warning";
+              label = "Bản nháp";
+              break;
+            case "ARCHIVED":
+              color = "default";
+              label = "Lưu trữ";
+              break;
+          }
+
+          return (
+            <Chip
+              label={label}
+              color={color}
+              size="small"
+              sx={{ minWidth: 100 }}
+            />
+          );
         },
       },
       {
@@ -101,35 +145,18 @@ const Posts: React.FC = () => {
           new Date(params.row.createdAt).toLocaleDateString("vi-VN"),
       },
       {
-        id: "status",
-        label: "Trạng thái",
+        id: "updatedAt",
+        label: "Ngày cập nhật",
         flex: 1,
-        renderCell: (params: any) => (
-          <span
-            style={{
-              color:
-                params.row.status === "PUBLISHED"
-                  ? "green"
-                  : params.row.status === "DRAFT"
-                  ? "orange"
-                  : "gray",
-              fontWeight: 500,
-            }}
-          >
-            {params.row.status === "PUBLISHED"
-              ? "Đã xuất bản"
-              : params.row.status === "DRAFT"
-              ? "Bản nháp"
-              : "Khác"}
-          </span>
-        ),
+        renderCell: (params: any) =>
+          new Date(params.row.updatedAt).toLocaleDateString("vi-VN"),
       },
     ];
 
     if (can("posts", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}

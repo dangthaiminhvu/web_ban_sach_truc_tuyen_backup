@@ -24,6 +24,7 @@ const resources = [
   "branches",
   "distributors",
   "orders",
+  // "order-details", cái này đã gộp chung với cái orders rồi... để đây để nhắc lại điều đó thôi
   "payments",
   "promotions",
   "vouchers",
@@ -179,7 +180,7 @@ const Roles: React.FC = () => {
     if (can("roles", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleOpenModal(params.row)}

@@ -34,6 +34,23 @@ const BookTypeAddModal: React.FC<Props> = ({
     message: string;
     severity: "success" | "error";
   }>({ open: false, message: "", severity: "success" });
+  const [errors, setErrors] = useState<any>({});
+
+  const validate = () => {
+    const newErrors: any = {};
+
+    if (!formData.name || formData.name.trim() === "") {
+      newErrors.name = "Tên thể loại là bắt buộc";
+    }
+
+    // parent: optional, nhưng nếu nhập phải ≥ 2 ký tự
+    if (formData.parent && formData.parent.trim().length < 2) {
+      newErrors.parent = "Tên thể loại cha phải có ít nhất 2 ký tự";
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   useEffect(() => {
     if (editData) setFormData({ ...editData });
@@ -44,14 +61,7 @@ const BookTypeAddModal: React.FC<Props> = ({
     setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleSubmit = async () => {
-    if (!formData.name) {
-      setSnackbar({
-        open: true,
-        message: "Tên thể loại là bắt buộc",
-        severity: "error",
-      });
-      return;
-    }
+    if (!validate()) return;
 
     setLoading(true);
     try {
@@ -102,6 +112,8 @@ const BookTypeAddModal: React.FC<Props> = ({
                 required
                 value={formData.name}
                 onChange={handleChange}
+                error={!!errors.name}
+                helperText={errors.name}
               />
             </Grid>
 
@@ -110,9 +122,10 @@ const BookTypeAddModal: React.FC<Props> = ({
                 label="Tên thể loại cha"
                 name="parent"
                 fullWidth
-                required
                 value={formData.parent}
                 onChange={handleChange}
+                error={!!errors.parent}
+                helperText={errors.parent}
               />
             </Grid>
           </Grid>

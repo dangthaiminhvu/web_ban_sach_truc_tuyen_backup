@@ -70,12 +70,8 @@ const BannerAddModal: React.FC<Props> = ({
 
   const validate = () => {
     const newErrors: any = {};
-
     if (!formData.title) newErrors.title = "Vui lòng nhập tiêu đề banner";
     if (!formData.position) newErrors.position = "Vui lòng chọn vị trí";
-    if (formData.isActive === undefined || formData.isActive === null)
-      newErrors.isActive = "Vui lòng chọn trạng thái";
-
     return newErrors;
   };
 
@@ -195,9 +191,10 @@ const BannerAddModal: React.FC<Props> = ({
               value={formData.position || "HOME_TOP"}
               onChange={(e) => handleChange("position", e.target.value)}
               fullWidth
-              error={!!errors.title}
-              helperText={errors.title}
+              error={!!errors.position}
+              helperText={errors.position}
             >
+              <MenuItem value="">== Chọn vị trí hiển thị banner ==</MenuItem>
               {positions.map((pos) => (
                 <MenuItem key={pos} value={pos}>
                   {pos}

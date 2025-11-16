@@ -14,13 +14,19 @@ import {
   Box,
 } from "@mui/material";
 import { Delete } from "@mui/icons-material";
-import type { Order } from "../../../../types/Order";
-import type { Book } from "../../../../types/Book";
-import type { OrderDetail } from "../../../../types/OrderDetail";
-import { orderService } from "../../../../services/orderService";
-import { bookService } from "../../../../services/bookService";
-import type { Account } from "../../../../types/Account";
-import { accountService } from "../../../../services/accountService";
+import type { Order } from "../../../../../types/Order";
+import type { Book } from "../../../../../types/Book";
+import type { OrderDetail } from "../../../../../types/OrderDetail";
+import { orderService } from "../../../../../services/orderService";
+import { bookService } from "../../../../../services/bookService";
+import type { Account } from "../../../../../types/Account";
+import { accountService } from "../../../../../services/accountService";
+import { useAuth } from "../../../../../hooks/useAuth";
+import { usePermissions } from "../../../../../hooks/usePermissions";
+import { orderDetailService } from "../../../../../services/orderDetailService";
+import { DateTimePicker, LocalizationProvider } from "@mui/x-date-pickers";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
 
 interface OrderAddModalProps {
   open: boolean;
@@ -56,6 +62,49 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
   });
 
   const [users, setUsers] = useState<Account[]>([]);
+  const { user: currentUser } = useAuth(); // lấy user hiện tại
+  const { can } = usePermissions(currentUser ?? undefined);
+  const [removedDetailIds, setRemovedDetailIds] = useState<string[]>([]);
+  const [errors, setErrors] = useState<any>({});
+
+  const validate = () => {
+    const errs: any = {};
+
+    // ----- Bắt buộc -----
+    if (!formData.accountId?.trim())
+      errs.accountId = "Vui lòng chọn khách hàng";
+    if (!formData.orderDate) errs.orderDate = "Vui lòng chọn ngày đặt";
+    if (!formData.status?.trim()) errs.status = "Vui lòng chọn trạng thái";
+    if (!formData.paymentMethod?.trim())
+      errs.paymentMethod = "Vui lòng chọn phương thức thanh toán";
+    if (!formData.shippingAddress?.trim())
+      errs.shippingAddress = "Vui lòng nhập địa chỉ giao hàng";
+
+    // ----- Giới hạn ký tự -----
+    if (formData.shippingAddress?.length > 400)
+      errs.shippingAddress = "Không được vượt quá 400 ký tự";
+
+    // ----- ORDER DETAILS -----
+    formData.orderDetails?.forEach((d, index) => {
+      // bookId bắt buộc
+      if (!d.bookId)
+        errs[`orderDetails.${index}.bookId`] = "Vui lòng chọn sản phẩm";
+
+      // quantity: bắt buộc, số nguyên, >=1
+      if (d.quantity == null || d.quantity <= 0)
+        errs[`orderDetails.${index}.quantity`] = "Số lượng phải lớn hơn 0";
+      else if (!Number.isInteger(d.quantity))
+        errs[`orderDetails.${index}.quantity`] = "Số lượng phải là số nguyên";
+
+      // price: không âm
+      if (d.price == null || d.price < 0)
+        errs[`orderDetails.${index}.price`] = "Giá không được âm";
+
+      // Optional: text book title, mô tả ... nếu có thể
+    });
+
+    return errs;
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -63,7 +112,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     const fetchData = async () => {
       try {
         const [userRes, bookRes] = await Promise.all([
-          accountService.getAll(1, 100, "USER", "ACTIVE"),
+          accountService.getAll(1, 100, undefined, "ACTIVE"), // không truyền role, backend tự filter theo quyền
           bookService.getAll(),
         ]);
 
@@ -80,7 +129,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     fetchData();
   }, [open]);
 
-  // ✅ Sau khi users đã load, mới nạp dữ liệu editData
+  // Sau khi users đã load, mới nạp dữ liệu editData
   useEffect(() => {
     if (!editData) {
       setFormData({
@@ -95,7 +144,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       return;
     }
 
-    if (users.length === 0) return; // ⏳ Chờ users load xong
+    if (users.length === 0) return; // Chờ users load xong
 
     setFormData({
       accountId:
@@ -118,6 +167,17 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
         })) || [],
     });
   }, [editData, users]);
+
+  const handleRemoveDetail = (detail: OrderDetail) => {
+    if (detail._id && !detail._id.startsWith("new-")) {
+      setRemovedDetailIds((prev) => [...prev, detail._id!]);
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      orderDetails: prev.orderDetails.filter((d) => d._id !== detail._id),
+    }));
+  };
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -152,17 +212,14 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       ...prev,
       orderDetails: [
         ...(prev.orderDetails || []),
-        { _id: "", orderId: "", bookId: "", quantity: 1, price: 0 },
+        {
+          _id: `new-${Date.now()}`,
+          bookId: "",
+          quantity: 1,
+          price: 0,
+        },
       ],
     }));
-  };
-
-  const handleRemoveDetail = (index: number) => {
-    setFormData((prev) => {
-      const details = prev.orderDetails ? [...prev.orderDetails] : [];
-      details.splice(index, 1);
-      return { ...prev, orderDetails: details };
-    });
   };
 
   const totalAmount =
@@ -171,20 +228,61 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       0
     ) || 0;
 
-  // ---- SUBMIT ----
   const handleSubmit = async () => {
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setLoading(true);
     try {
-      const payload = { ...formData, totalAmount };
-      if (editData?._id) {
-        await orderService.update(editData._id, payload);
+      let orderId = editData?._id;
+
+      // Tạo / cập nhật ORDER trước
+      const orderPayload = {
+        accountId: formData.accountId,
+        orderDate: formData.orderDate,
+        totalAmount,
+        status: formData.status,
+        shippingAddress: formData.shippingAddress,
+        paymentMethod: formData.paymentMethod,
+      };
+
+      if (orderId) {
+        await orderService.update(orderId, orderPayload);
       } else {
-        await orderService.create(payload);
+        const created = await orderService.create(orderPayload);
+        orderId = created.data._id;
       }
+
+      // Xử lý ORDER DETAIL (tạo mới + update)
+      for (const d of formData.orderDetails) {
+        if (!d._id || d._id.startsWith("new-")) {
+          // tạo mới
+          await orderDetailService.create({
+            orderId,
+            bookId: d.bookId,
+            quantity: d.quantity,
+            price: d.price,
+          });
+        } else {
+          // update
+          await orderDetailService.update(d._id, {
+            bookId: d.bookId,
+            quantity: d.quantity,
+            price: d.price,
+          });
+        }
+      }
+
+      // Xóa những cái đã bị remove
+      for (const id of removedDetailIds) {
+        await orderDetailService.delete(id);
+      }
+
       onSuccess?.();
       onClose();
     } catch (err) {
-      console.error(err);
+      console.error("Submit error:", err);
     } finally {
       setLoading(false);
     }
@@ -204,10 +302,13 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               name="accountId"
               fullWidth
               value={formData.accountId}
+              error={!!errors.accountId}
+              helperText={errors.accountId}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, accountId: e.target.value }))
               }
             >
+              <MenuItem value="">== Chọn khách hàng ==</MenuItem>
               {users.map((user) => (
                 <MenuItem key={user._id} value={user._id}>
                   {user.username} ({user.firstName} {user.lastName})
@@ -216,14 +317,24 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
             </TextField>
           </Grid>
           <Grid size={6}>
-            <TextField
-              label="Ngày đặt"
-              name="orderDate"
-              type="datetime-local"
-              fullWidth
-              value={formData.orderDate?.slice(0, 16)}
-              onChange={handleChange}
-            />
+            <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
+              <DateTimePicker
+                label="Thời gian đặt"
+                value={formData.orderDate ? dayjs(formData.orderDate) : null}
+                onChange={(newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    orderDate: newValue ? dayjs(newValue).toISOString() : "",
+                  }))
+                }
+                format="DD/MM/YYYY HH:mm"
+                slotProps={{
+                  textField: {
+                    fullWidth: true,
+                  },
+                }}
+              />
+            </LocalizationProvider>
           </Grid>
           <Grid size={6}>
             <TextField
@@ -233,28 +344,42 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               fullWidth
               value={formData.status}
               onChange={handleChange}
+              error={!!errors.status}
+              helperText={errors.status}
             >
-              {["PENDING", "PAID", "SHIPPED", "COMPLETED", "CANCELED"].map(
-                (s) => (
-                  <MenuItem key={s} value={s}>
-                    {s}
-                  </MenuItem>
-                )
-              )}
+              <MenuItem value="">== Chọn trạng thái ==</MenuItem>
+              {[
+                { value: "PENDING", label: "CHỜ XỬ LÝ" },
+                { value: "PAID", label: "ĐÃ THANH TOÁN" },
+                { value: "SHIPPED", label: "ĐÃ GIAO HÀNG" },
+                { value: "COMPLETED", label: "HOÀN THÀNH" },
+                { value: "CANCELED", label: "ĐÃ HỦY" },
+              ].map((s) => (
+                <MenuItem key={s.value} value={s.value}>
+                  {s.label}
+                </MenuItem>
+              ))}
             </TextField>
           </Grid>
           <Grid size={6}>
             <TextField
               select
-              label="Thanh toán"
+              label="Phương thức thanh toán"
               name="paymentMethod"
               fullWidth
               value={formData.paymentMethod}
               onChange={handleChange}
+              error={!!errors.paymentMethod}
+              helperText={errors.paymentMethod}
             >
-              {["CASH", "CREDIT_CARD", "BANK_TRANSFER"].map((s) => (
-                <MenuItem key={s} value={s}>
-                  {s}
+              <MenuItem value="">== Chọn phương thức thanh toán ==</MenuItem>
+              {[
+                { value: "CASH", label: "Tiền mặt" },
+                { value: "CREDIT_CARD", label: "Thẻ tín dụng" },
+                { value: "BANK_TRANSFER", label: "Chuyển khoản ngân hàng" },
+              ].map((s) => (
+                <MenuItem key={s.value} value={s.value}>
+                  {s.label}
                 </MenuItem>
               ))}
             </TextField>
@@ -266,6 +391,8 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               fullWidth
               value={formData.shippingAddress}
               onChange={handleChange}
+              error={!!errors.shippingAddress}
+              helperText={errors.shippingAddress}
             />
           </Grid>
 
@@ -277,7 +404,11 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               alignItems="center"
             >
               <Typography variant="subtitle1">Chi tiết đơn hàng</Typography>
-              <Button variant="outlined" size="small" onClick={handleAddDetail}>
+              <Button
+                size="small"
+                onClick={handleAddDetail}
+                disabled={!can("orders", "create")}
+              >
                 + Thêm sản phẩm
               </Button>
             </Box>
@@ -286,7 +417,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               <Grid
                 container
                 spacing={1}
-                key={detail._id ?? `${index}-${detail.bookId ?? "new"}`}
+                key={detail._id || detail.bookId || index}
                 sx={{
                   mt: 1,
                   mb: 1,
@@ -304,7 +435,10 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                     onChange={(e) =>
                       handleDetailChange(index, "bookId", e.target.value)
                     }
+                    error={!!errors[`orderDetails.${index}.bookId`]}
+                    helperText={errors[`orderDetails.${index}.bookId`]}
                   >
+                    <MenuItem value="">== Chọn sản phẩm ==</MenuItem>
                     {books.map((b) => (
                       <MenuItem key={b._id} value={b._id}>
                         {b.title}
@@ -318,6 +452,8 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                     type="number"
                     fullWidth
                     value={detail.quantity}
+                    error={!!errors[`orderDetails.${index}.quantity`]}
+                    helperText={errors[`orderDetails.${index}.quantity`]}
                     onChange={(e) =>
                       handleDetailChange(
                         index,
@@ -329,7 +465,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                 </Grid>
                 <Grid size={3}>
                   <TextField
-                    label="Giá"
+                    label="Giá (VNĐ)"
                     type="number"
                     fullWidth
                     value={detail.price}
@@ -340,13 +476,13 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                 </Grid>
                 <Grid size={1} display="flex" alignItems="center">
                   <Typography>
-                    {(detail.quantity || 0) * (detail.price || 0)} ₫
+                    {(detail.quantity || 0) * (detail.price || 0)} VNĐ
                   </Typography>
                 </Grid>
                 <Grid size={1} display="flex" alignItems="center">
                   <IconButton
                     color="error"
-                    onClick={() => handleRemoveDetail(index)}
+                    onClick={() => handleRemoveDetail(detail)}
                   >
                     <Delete />
                   </IconButton>
@@ -355,7 +491,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
             ))}
 
             <Typography variant="subtitle2" sx={{ mt: 1 }}>
-              Tổng tiền: {totalAmount} ₫
+              Tổng tiền: {totalAmount} VNĐ
             </Typography>
           </Grid>
         </Grid>

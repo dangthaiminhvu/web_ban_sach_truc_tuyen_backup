@@ -88,7 +88,7 @@ const Publishers: React.FC = () => {
     if (can("publishers", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}
@@ -132,7 +132,7 @@ const Publishers: React.FC = () => {
               onClick={handleAdd}
               sx={{ borderRadius: 2 }}
             >
-              + Thêm nhà phân phối
+              + Thêm nhà xuất bản
             </Button>
           )}
           {can("publishers", "delete") && (
@@ -143,7 +143,7 @@ const Publishers: React.FC = () => {
               onClick={handleDeleteSelected}
               sx={{ borderRadius: 2 }}
             >
-              Xóa nhà phân phối đã chọn
+              Xóa nhà xuất bản đã chọn
             </Button>
           )}
         </Box>

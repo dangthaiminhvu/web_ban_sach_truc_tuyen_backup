@@ -179,7 +179,7 @@ const BannerPage: React.FC = () => {
         mb={2}
       >
         <Typography variant="h5" fontWeight="bold">
-          Danh sách Banner
+          Danh sách banner
         </Typography>
 
         <Box display="flex" gap={2}>
@@ -190,7 +190,7 @@ const BannerPage: React.FC = () => {
               onClick={handleAdd}
               sx={{ borderRadius: 2 }}
             >
-              + Thêm Banner
+              + Thêm banner
             </Button>
           )}
 
@@ -202,7 +202,7 @@ const BannerPage: React.FC = () => {
               onClick={handleDeleteSelected}
               sx={{ borderRadius: 2 }}
             >
-              Xóa Banner đã chọn
+              Xóa banner đã chọn
             </Button>
           )}
         </Box>

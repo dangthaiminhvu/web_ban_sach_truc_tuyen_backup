@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
 
 import type { Order } from "../../../types/Order";
 import CustomDataGrid, {
   type ColumnDef,
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import { orderService } from "../../../services/orderService";
-import OrderAddModal from "./components/OrderAddModal";
+import OrderAddModal from "./components/OrderAddModal/OrderAddModal";
 import { usePermissions } from "../../../hooks/usePermissions";
-import { Pencil } from "lucide-react";
+import { Eye, Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
+import OrderDetailViewModal from "./components/OrderDetailViewModal/OrderDetailViewModal";
 
 const Orders: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -23,6 +24,8 @@ const Orders: React.FC = () => {
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Order | null>(null);
+  const [openDetailModal, setOpenDetailModal] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   // Lấy danh sách đơn hàng
   const fetchOrders = async () => {
@@ -59,8 +62,6 @@ const Orders: React.FC = () => {
   };
 
   const handleEdit = (row: Order) => {
-    console.log("🧩 Dữ liệu khi edit:", row);
-
     setEditData(row);
     setOpenModal(true);
   };
@@ -108,26 +109,106 @@ const Orders: React.FC = () => {
       },
       {
         id: "totalAmount",
-        label: "Tổng tiền",
+        label: "Tổng tiền (VNĐ)",
         flex: 1,
-        renderCell: (params: any) => `${params.row.totalAmount} ₫`,
+        renderCell: (params: any) => `${params.row.totalAmount}`,
       },
       {
         id: "status",
         label: "Trạng thái",
         flex: 1,
+        renderCell: (params: any) => {
+          let color:
+            | "default"
+            | "primary"
+            | "secondary"
+            | "error"
+            | "info"
+            | "success"
+            | "warning" = "default";
+          let statusLabel = params.row.status; // Giữ nguyên để fallback nếu không match
+          switch (params.row.status) {
+            case "PENDING":
+              color = "warning";
+              statusLabel = "CHỜ XỬ LÝ";
+              break;
+            case "PAID":
+              color = "info";
+              statusLabel = "ĐÃ THANH TOÁN";
+              break;
+            case "SHIPPED":
+              color = "primary";
+              statusLabel = "ĐÃ GIAO HÀNG";
+              break;
+            case "COMPLETED":
+              color = "success";
+              statusLabel = "HOÀN THÀNH";
+              break;
+            case "CANCELED":
+              color = "error";
+              statusLabel = "ĐÃ HỦY";
+              break;
+          }
+          return (
+            <Chip
+              label={statusLabel}
+              color={color}
+              variant="filled"
+              size="small"
+              sx={{ minWidth: 100 }}
+            />
+          );
+        },
       },
       {
         id: "paymentMethod",
-        label: "Thanh toán",
-        flex: 1,
+        label: "Phương thức thanh toán",
+        flex: 2,
+        renderCell: (params: any) => {
+          let methodLabel = params.row.paymentMethod;
+          switch (params.row.paymentMethod) {
+            case "CASH":
+              methodLabel = "Tiền mặt";
+              break;
+            case "CREDIT_CARD":
+              methodLabel = "Thẻ tín dụng";
+              break;
+            case "BANK_TRANSFER":
+              methodLabel = "Chuyển khoản ngân hàng";
+              break;
+          }
+          return methodLabel;
+        },
+      },
+      {
+        id: "shippingAddress",
+        label: "Địa chỉ giao hàng",
+        flex: 1.5,
+      },
+      {
+        id: "createdAt",
+        label: "Tạo lúc",
+        flex: 2,
+        renderCell: (params: any) =>
+          params.row.createdAt
+            ? new Date(params.row.createdAt).toLocaleString("vi-VN")
+            : "-",
+      },
+      {
+        id: "updatedAt",
+        label: "Cập nhật lúc",
+        flex: 2,
+        renderCell: (params: any) =>
+          params.row.updatedAt
+            ? new Date(params.row.updatedAt).toLocaleString("vi-VN")
+            : "-",
       },
     ];
 
     if (can("orders", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}
@@ -137,6 +218,24 @@ const Orders: React.FC = () => {
               color: theme.palette.primary.main, // Lấy màu từ theme
             }}
           />
+        ),
+      });
+    }
+    if (can("orders", "read")) {
+      baseColumns.push({
+        id: "viewDetails",
+        label: "Xem chi tiết",
+        renderCell: (params) => (
+          <div
+            onClick={(event) => {
+              event.stopPropagation();
+              setSelectedOrder(params.row);
+              setOpenDetailModal(true);
+            }}
+            style={{ cursor: "pointer", display: "flex", alignItems: "center" }}
+          >
+            <Eye color={theme.palette.primary.main} />
+          </div>
         ),
       });
     }
@@ -192,6 +291,16 @@ const Orders: React.FC = () => {
           onSelectionChange={(ids) => setSelectedIds(ids || [])}
         />
       )}
+
+      <OrderDetailViewModal
+        open={openDetailModal}
+        onClose={() => {
+          setOpenDetailModal(false);
+          setSelectedOrder(null);
+        }}
+        order={selectedOrder}
+        onSuccess={() => fetchOrders()}
+      />
 
       <OrderAddModal
         open={openModal}

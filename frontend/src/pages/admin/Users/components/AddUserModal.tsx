@@ -367,6 +367,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
               fullWidth
               disabled={disabledBecauseAdmin}
             >
+              <MenuItem value="">== Chọn giới tính ==</MenuItem>
               <MenuItem value="MALE">NAM</MenuItem>
               <MenuItem value="FEMALE">NỮ</MenuItem>
               <MenuItem value="OTHER">KHÁC</MenuItem>
@@ -375,7 +376,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
 
           <Stack direction="row" spacing={2}>
             <TextField
-              label="Role"
+              label="Vai trò"
               select
               value={form.role}
               onChange={(e) =>
@@ -386,7 +387,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
               error={!!errors.role}
               helperText={errors.role}
             >
-              <MenuItem value="">==== Chọn role ====</MenuItem>
+              <MenuItem value="">== Chọn vai trò ==</MenuItem>
               {roles.map((r: any) => (
                 <MenuItem
                   key={r._id ?? r.id ?? r.name}

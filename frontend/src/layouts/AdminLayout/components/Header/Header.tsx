@@ -114,7 +114,7 @@ const menuItems = [
     children: [
       { label: "Thông tin", path: "/admin/company" },
       { label: "Chi nhánh", path: "/admin/branches" },
-      { label: "Phân phối", path: "/admin/distributor" },
+      { label: "Nhà phân phối", path: "/admin/distributor" },
     ],
   },
 

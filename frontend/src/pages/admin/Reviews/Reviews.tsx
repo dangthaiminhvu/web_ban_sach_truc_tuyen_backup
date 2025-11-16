@@ -8,7 +8,7 @@ import CustomDataGrid, {
 import ReviewAddModal from "./components/ReviewAddModal";
 import { reviewService } from "../../../services/reviewService";
 import { usePermissions } from "../../../hooks/usePermissions";
-import { Pencil } from "lucide-react";
+import { Pencil, Star } from "lucide-react";
 import theme from "../../../themes/theme";
 
 const Reviews: React.FC = () => {
@@ -113,11 +113,16 @@ const Reviews: React.FC = () => {
         id: "rating",
         label: "Đánh giá",
         align: "center" as const,
-        renderCell: (params: any) => (
-          <span style={{ color: "#ff9800" }}>
-            {"★".repeat(params.row.rating)}
-          </span>
-        ),
+        renderCell: (params: any) => {
+          const rating = params.row.rating || 0;
+          return (
+            <span style={{ display: "flex", justifyContent: "center", gap: 2 }}>
+              {Array.from({ length: rating }).map((_, idx) => (
+                <Star key={idx} size={18} color="#ff9800" />
+              ))}
+            </span>
+          );
+        },
       },
       {
         id: "comment",
@@ -134,10 +139,11 @@ const Reviews: React.FC = () => {
         },
       },
     ];
+
     if (can("reviews", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Hành động",
+        label: "Sửa",
         renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}

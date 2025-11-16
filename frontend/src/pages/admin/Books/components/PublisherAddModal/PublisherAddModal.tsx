@@ -32,23 +32,38 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
     taxCode: "",
   });
 
-  const [loading, setLoading] = useState(false);
-
   useEffect(() => {
     if (editData) setFormData(editData);
     else
       setFormData({ name: "", address: "", phone: "", email: "", taxCode: "" });
   }, [editData]);
 
+  const validate = () => {
+    const newErrors: any = {};
+
+    if (!formData.name || formData.name.trim() === "") {
+      newErrors.name = "Tên nhà xuất bản là bắt buộc";
+    }
+
+    if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = "Email không hợp lệ";
+    }
+
+    setErrors(newErrors);
+
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<any>({});
+
   const handleChange = (field: keyof Publisher, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = async () => {
-    if (!formData.name) {
-      alert("Tên nhà xuất bản là bắt buộc!");
-      return;
-    }
+    if (!validate()) return;
+
     setLoading(true);
     try {
       if (editData?._id) {
@@ -76,10 +91,11 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
           <Grid size={12}>
             <TextField
               fullWidth
-              label="Tên nhà xuất bản"
+              label="Tên nhà xuất bản *"
               value={formData.name || ""}
               onChange={(e) => handleChange("name", e.target.value)}
-              required
+              error={!!errors.name}
+              helperText={errors.name}
             />
           </Grid>
           <Grid size={12}>
@@ -104,6 +120,8 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
               label="Email"
               value={formData.email || ""}
               onChange={(e) => handleChange("email", e.target.value)}
+              error={!!errors.email}
+              helperText={errors.email}
             />
           </Grid>
           <Grid size={12}>

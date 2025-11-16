@@ -92,7 +92,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     discount: 0,
   });
 
-  // ✅ Khi mở dialog thì load dữ liệu
+  // Khi mở dialog thì load dữ liệu
   useEffect(() => {
     if (!open) return;
 
@@ -160,7 +160,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     fetchData();
   }, [open, editData]);
 
-  // ✅ Cập nhật input form
+  // Cập nhật input form
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -180,7 +180,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     }));
   };
 
-  // ✅ Upload ảnh (bìa hoặc review)
+  // Upload ảnh (bìa hoặc review)
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     field: "coverImageUrl" | "reviewImageUrls"
@@ -215,7 +215,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     }
   };
 
-  // ✅ Gửi form lên server
+  // Gửi form lên server
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -297,6 +297,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 error={!!errors.bookTypeId}
                 helperText={errors.bookTypeId}
               >
+                <MenuItem value="">== Chọn thể loại ==</MenuItem>
                 {bookTypes.map((t) => (
                   <MenuItem key={t._id} value={t._id}>
                     {t.name}
@@ -318,6 +319,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 error={!!errors.authorId}
                 helperText={errors.authorId}
               >
+                <MenuItem value="">== Chọn tác giả ==</MenuItem>
                 {authors.map((a) => (
                   <MenuItem key={a._id} value={a._id}>
                     {a.firstName + " " + a.lastName}
@@ -339,6 +341,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 error={!!errors.publisherId}
                 helperText={errors.publisherId}
               >
+                <MenuItem value="">== Chọn nhà xuất bản ==</MenuItem>
                 {publishers.map((p) => (
                   <MenuItem key={p._id} value={p._id}>
                     {p.name}
@@ -364,6 +367,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 label="Kích thước"
                 name="size"
                 fullWidth
+                required
                 value={formData.size}
                 onChange={handleChange}
                 error={!!errors.size}
@@ -378,6 +382,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 name="pageNumber"
                 type="number"
                 fullWidth
+                required
                 value={formData.pageNumber}
                 onChange={handleChange}
                 error={!!errors.pageNumber}
@@ -392,6 +397,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 name="weight"
                 type="number"
                 fullWidth
+                required
                 value={formData.weight}
                 onChange={handleChange}
                 error={!!errors.weight}
@@ -406,11 +412,13 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 label="Loại bìa"
                 name="bookCover"
                 fullWidth
+                required
                 value={formData.bookCover}
                 onChange={handleChange}
                 error={!!errors.bookCover}
                 helperText={errors.bookCover}
               >
+                <MenuItem value="">== Chọn loại bìa ==</MenuItem>
                 <MenuItem value="Hardcover">BÌA CỨNG</MenuItem>
                 <MenuItem value="Paperback">BÌA MỀM</MenuItem>
               </TextField>

@@ -2,9 +2,9 @@ export interface Post {
   _id: string;
   title: string;
   slug?: string;
-  content?: string;
+  content: string;
   thumbnailUrl?: string;
-  authorId?: {
+  authorId: {
     _id: string;
     firstName: string;
     lastName: string;

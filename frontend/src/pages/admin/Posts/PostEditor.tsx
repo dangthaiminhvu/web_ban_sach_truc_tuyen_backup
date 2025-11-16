@@ -45,6 +45,29 @@ const PostEditor: React.FC = () => {
   });
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<keyof Post, string>>>({});
+
+  const validate = () => {
+    const newErrors: Partial<Record<keyof Post, string>> = {};
+
+    if (!formData.title || formData.title.trim() === "") {
+      newErrors.title = "Tiêu đề là bắt buộc";
+    }
+
+    if (!formData.authorId) {
+      newErrors.authorId = "Phải chọn tác giả";
+    }
+
+    if (!formData.status) {
+      newErrors.status = "Trạng thái là bắt buộc";
+    }
+
+    if (!formData.content || formData.content.trim() === "") {
+      newErrors.content = "Nội dung bài viết không được để trống";
+    }
+
+    return newErrors;
+  };
 
   /** Lấy người dùng hiện tại từ localStorage (nếu cần refresh) */
   useEffect(() => {
@@ -172,8 +195,15 @@ const PostEditor: React.FC = () => {
   /** Gửi form */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
 
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
+    setLoading(true);
     try {
       const selectedAuthor =
         authors.find((a) => a._id === formData.authorId) || currentUser;
@@ -193,10 +223,10 @@ const PostEditor: React.FC = () => {
 
       if (isEdit) {
         await postService.update(id!, payload);
-        alert("✅ Bài viết đã được cập nhật thành công!");
+        alert("Bài viết đã được cập nhật thành công!");
       } else {
         await postService.create(payload);
-        alert("✅ Bài viết đã được tạo thành công!");
+        alert("Bài viết đã được tạo thành công!");
       }
 
       navigate("/admin/posts");
@@ -249,10 +279,10 @@ const PostEditor: React.FC = () => {
               label="Slug (URL)"
               name="slug"
               fullWidth
-              required
               value={formData.slug}
               onChange={handleChange}
               helperText="Ví dụ: bai-viet-ve-sach-moi"
+              error={!!errors.slug}
             />
           </Grid>
 
@@ -263,18 +293,24 @@ const PostEditor: React.FC = () => {
               label="Trạng thái"
               name="status"
               fullWidth
+              required
               value={formData.status}
               onChange={handleChange}
+              error={!!errors.status}
+              helperText={errors.status}
             >
-              <MenuItem value="DRAFT">Bản nháp</MenuItem>
-              <MenuItem value="PUBLISHED">Công khai</MenuItem>
-              <MenuItem value="ARCHIVED">Lưu trữ</MenuItem>
+              <MenuItem value="">== Chọn trạng thái ==</MenuItem>
+              <MenuItem value="DRAFT">BẢN NHÁP</MenuItem>
+              <MenuItem value="PUBLISHED">CÔNG KHAI</MenuItem>
+              <MenuItem value="ARCHIVED">LƯU TRỮ</MenuItem>
             </TextField>
           </Grid>
 
           <Grid size={6}>
             <FormControl fullWidth variant="outlined">
-              <InputLabel id="author-label">Tác giả</InputLabel>
+              <InputLabel id="author-label" required>
+                Tác giả
+              </InputLabel>
               <Select
                 labelId="author-label"
                 name="authorId"
@@ -287,13 +323,19 @@ const PostEditor: React.FC = () => {
                   setFormData((prev) => ({ ...prev, authorId: e.target.value }))
                 }
                 label="Tác giả"
+                error={!!errors.authorId}
               >
-                <MenuItem value="">Chọn tác giả</MenuItem>
+                <MenuItem value="">== Chọn tác giả ==</MenuItem>
                 {authors.map((author) => (
                   <MenuItem key={author._id} value={author._id}>
                     {author.firstName} {author.lastName}
                   </MenuItem>
                 ))}
+                {errors.authorId && (
+                  <Typography variant="caption" color="error">
+                    {errors.authorId}
+                  </Typography>
+                )}
               </Select>
             </FormControl>
           </Grid>
@@ -350,7 +392,7 @@ const PostEditor: React.FC = () => {
           {/* Nội dung */}
           <Grid size={12} sx={{ mb: 4 }}>
             <Typography variant="subtitle2" mb={1}>
-              Nội dung bài viết
+              Nội dung bài viết *
             </Typography>
 
             <Button

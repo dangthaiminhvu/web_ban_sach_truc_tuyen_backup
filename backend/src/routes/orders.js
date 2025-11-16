@@ -214,15 +214,41 @@ router.put(
         });
       }
 
-      const updatedOrder = await Order.findByIdAndUpdate(
-        req.params.id,
-        req.body,
-        { new: true }
-      );
+      // Cập nhật các field cơ bản
+      order.totalAmount = req.body.totalAmount ?? order.totalAmount;
+      order.status = req.body.status ?? order.status;
+      order.paymentMethod = req.body.paymentMethod ?? order.paymentMethod;
+      order.shippingAddress = req.body.shippingAddress ?? order.shippingAddress;
+
+      // ---- Xử lý orderDetails ----
+      if (req.body.orderDetails && Array.isArray(req.body.orderDetails)) {
+        for (const d of req.body.orderDetails) {
+          if (!d._id) {
+            // Item mới thì push vào
+            order.orderDetails.push({
+              orderId: order._id,
+              bookId: d.bookId,
+              quantity: d.quantity,
+              price: d.price,
+            });
+          } else {
+            // Item cũ thì update
+            const existing = order.orderDetails.id(d._id);
+            if (existing) {
+              existing.bookId = d.bookId ?? existing.bookId;
+              existing.quantity = d.quantity ?? existing.quantity;
+              existing.price = d.price ?? existing.price;
+            }
+          }
+        }
+      }
+
+      await order.save();
+
       res.status(200).json({
         success: true,
         message: "Cập nhật thành công",
-        data: updatedOrder,
+        data: order,
       });
     } catch (err) {
       res.status(400).json({

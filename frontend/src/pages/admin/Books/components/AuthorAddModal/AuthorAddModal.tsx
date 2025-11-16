@@ -14,6 +14,10 @@ import {
 } from "@mui/material";
 import type { Author } from "../../../../../types/Author";
 import { authorService } from "../../../../../services/authorService";
+import { LocalizationProvider } from "@mui/x-date-pickers";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
 
 interface Props {
   open: boolean;
@@ -88,9 +92,9 @@ const AuthorAddModal: React.FC<Props> = ({
     }
   }, [editData, open]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const handleChange = (field: keyof Author, value: any) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
   const handleSubmit = async () => {
@@ -153,74 +157,91 @@ const AuthorAddModal: React.FC<Props> = ({
         </DialogTitle>
         <DialogContent dividers>
           <Grid container spacing={2} sx={{ mt: 1 }}>
+            {/* Họ */}
             <Grid size={6}>
               <TextField
-                label="Họ *"
-                name="firstName"
+                label="Họ"
                 fullWidth
+                required
                 value={formData.firstName}
-                onChange={handleChange}
+                onChange={(e) => handleChange("firstName", e.target.value)}
                 error={!!errors.firstName}
                 helperText={errors.firstName}
               />
             </Grid>
+
+            {/* Tên */}
             <Grid size={6}>
               <TextField
-                label="Tên *"
-                name="lastName"
+                label="Tên"
                 fullWidth
+                required
                 value={formData.lastName}
-                onChange={handleChange}
+                onChange={(e) => handleChange("lastName", e.target.value)}
                 error={!!errors.lastName}
                 helperText={errors.lastName}
               />
             </Grid>
-            <Grid size={12}>
-              <TextField
-                label="Ngày sinh"
-                name="dateOfBirth"
-                type="date"
-                fullWidth
-                InputLabelProps={{ shrink: true }}
-                value={formData.dateOfBirth}
-                onChange={handleChange}
-              />
+
+            {/* Ngày sinh + Giới tính cùng 1 hàng */}
+            <Grid size={6}>
+              <LocalizationProvider
+                dateAdapter={AdapterDayjs}
+                adapterLocale="vi"
+              >
+                <DatePicker
+                  label="Ngày sinh"
+                  value={
+                    formData.dateOfBirth ? dayjs(formData.dateOfBirth) : null
+                  }
+                  onChange={(newValue) => {
+                    handleChange(
+                      "dateOfBirth",
+                      newValue ? dayjs(newValue).format("YYYY-MM-DD") : ""
+                    );
+                  }}
+                  slotProps={{ textField: { fullWidth: true } }} // cực kỳ quan trọng
+                />
+              </LocalizationProvider>
             </Grid>
-            <Grid size={12}>
-              <TextField
-                label="Email"
-                name="email"
-                fullWidth
-                value={formData.email}
-                onChange={handleChange}
-                error={!!errors.email}
-                helperText={errors.email}
-              />
-            </Grid>
-            <Grid size={12}>
-              <TextField
-                label="Địa chỉ"
-                name="address"
-                fullWidth
-                value={formData.address}
-                onChange={handleChange}
-              />
-            </Grid>
-            <Grid size={12}>
+
+            <Grid size={6}>
               <TextField
                 select
                 label="Giới tính"
-                name="gender"
                 fullWidth
                 value={formData.gender}
-                onChange={handleChange}
+                onChange={(e) => handleChange("gender", e.target.value)}
               >
+                <MenuItem value="">== Chọn giới tính ==</MenuItem>
                 {["MALE", "FEMALE", "OTHER"].map((g) => (
                   <MenuItem key={g} value={g}>
                     {g === "MALE" ? "NAM" : g === "FEMALE" ? "NỮ" : "KHÁC"}
                   </MenuItem>
                 ))}
               </TextField>
+            </Grid>
+
+            {/* Email */}
+            <Grid size={12}>
+              <TextField
+                label="Email"
+                fullWidth
+                value={formData.email}
+                onChange={(e) => handleChange("email", e.target.value)}
+                error={!!errors.email}
+                helperText={errors.email}
+              />
+            </Grid>
+
+            {/* Địa chỉ */}
+            <Grid size={12}>
+              <TextField
+                label="Địa chỉ"
+                fullWidth
+                value={formData.address}
+                onChange={(e) => handleChange("address", e.target.value)}
+              />
             </Grid>
           </Grid>
         </DialogContent>

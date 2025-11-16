@@ -8,12 +8,12 @@ const router = express.Router();
 /**
  * @route GET /api/order-details
  * @desc Lấy tất cả order details
- * @access Phụ thuộc permission "read" của resource "order-details"
+ * @access Phụ thuộc permission "read" của resource "orders"
  */
 router.get(
   "/",
   verifyToken,
-  checkPermission("order-details", "read"),
+  checkPermission("orders", "read"),
   async (req, res) => {
     try {
       const details = await OrderDetail.find()
@@ -36,19 +36,17 @@ router.get(
 router.get(
   "/:id",
   verifyToken,
-  checkPermission("order-details", "read"),
+  checkPermission("orders", "read"),
   async (req, res) => {
     try {
       const detail = await OrderDetail.findById(req.params.id)
         .populate("orderId", "accountId orderDate totalAmount status")
         .populate("bookId", "title price");
       if (!detail)
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message: "Không tìm thấy chi tiết đơn hàng",
-          });
+        return res.status(404).json({
+          success: false,
+          message: "Không tìm thấy chi tiết đơn hàng",
+        });
       res.status(200).json({ success: true, data: detail });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
@@ -64,7 +62,7 @@ router.get(
 router.post(
   "/",
   verifyToken,
-  checkPermission("order-details", "create"),
+  checkPermission("orders", "create"),
   async (req, res) => {
     try {
       const { orderId, bookId, quantity, price } = req.body;
@@ -104,7 +102,7 @@ router.put("/:id", verifyToken, async (req, res) => {
     // Nếu không phải ADMIN, kiểm tra permission update
     if (req.user.role !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
-        (p) => p.resource === "order-details"
+        (p) => p.resource === "orders"
       )?.update;
       if (!canUpdate)
         return res
@@ -148,7 +146,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
     // Nếu không phải ADMIN, kiểm tra permission delete
     if (req.user.role !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
-        (p) => p.resource === "order-details"
+        (p) => p.resource === "orders"
       )?.delete;
       if (!canDelete)
         return res

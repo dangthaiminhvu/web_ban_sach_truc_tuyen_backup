@@ -38,7 +38,41 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
     status: "ACTIVE",
   });
 
-  // ✅ Load danh sách công ty khi mở modal
+  const [errors, setErrors] = useState<any>({});
+
+  const validate = () => {
+    const errs: any = {};
+
+    // Required fields
+    if (!formData.companyId) errs.companyId = "Vui lòng chọn công ty";
+    if (!formData.name) errs.name = "Vui lòng nhập tên chi nhánh";
+
+    // Optional fields but must validate if have value
+    if (formData.address && formData.address.length > 400) {
+      errs.address = "Địa chỉ không được vượt quá 400 ký tự";
+    }
+
+    if (formData.phone) {
+      if (formData.phone.length > 400) {
+        errs.phone = "Số điện thoại không được vượt quá 400 ký tự";
+      } else if (!/^(\d{9,12})(\s-\s\d{9,12})*$/.test(formData.phone)) {
+        errs.phone =
+          "Số điện thoại không hợp lệ (định dạng: 0901234567 hoặc 0901234567 - 0912345678 - ...)";
+      }
+    }
+
+    if (formData.email) {
+      if (formData.email.length > 400) {
+        errs.email = "Email không được vượt quá 400 ký tự";
+      } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+        errs.email = "Email không hợp lệ";
+      }
+    }
+
+    return errs;
+  };
+
+  // Load danh sách công ty khi mở modal
   useEffect(() => {
     if (open) {
       companyService
@@ -67,7 +101,7 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
     }
   }, [open, editData]);
 
-  // ✅ Thay đổi input
+  // Thay đổi input
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -78,9 +112,15 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
     }));
   };
 
-  // ✅ Gửi form
+  // Gửi form
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setLoading(true);
     setLoading(true);
 
     try {
@@ -107,7 +147,7 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
       <DialogContent dividers>
         <form onSubmit={handleSubmit}>
           <Grid container spacing={2} sx={{ mt: 1 }}>
-            {/* 🏢 Công ty */}
+            {/* Công ty */}
             <Grid size={12}>
               <TextField
                 select
@@ -117,7 +157,10 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
                 required
                 value={formData.companyId}
                 onChange={handleChange}
+                error={!!errors.companyId}
+                helperText={errors.companyId}
               >
+                <MenuItem value="">== Chọn công ty ==</MenuItem>
                 {companies.map((c) => (
                   <MenuItem key={c._id} value={c._id}>
                     {c.name}
@@ -126,7 +169,7 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
               </TextField>
             </Grid>
 
-            {/* 🏷️ Tên chi nhánh */}
+            {/* Tên chi nhánh */}
             <Grid size={12}>
               <TextField
                 label="Tên chi nhánh"
@@ -135,10 +178,12 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
                 required
                 value={formData.name}
                 onChange={handleChange}
+                error={!!errors.name}
+                helperText={errors.name}
               />
             </Grid>
 
-            {/* 📍 Địa chỉ */}
+            {/* Địa chỉ */}
             <Grid size={12}>
               <TextField
                 label="Địa chỉ"
@@ -146,10 +191,12 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
                 fullWidth
                 value={formData.address}
                 onChange={handleChange}
+                error={!!errors.address}
+                helperText={errors.address}
               />
             </Grid>
 
-            {/* ☎️ Điện thoại */}
+            {/* Điện thoại */}
             <Grid size={6}>
               <TextField
                 label="Điện thoại"
@@ -157,10 +204,12 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
                 fullWidth
                 value={formData.phone}
                 onChange={handleChange}
+                error={!!errors.phone}
+                helperText={errors.phone}
               />
             </Grid>
 
-            {/* 📧 Email */}
+            {/* Email */}
             <Grid size={6}>
               <TextField
                 label="Email"
@@ -169,10 +218,12 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
                 fullWidth
                 value={formData.email}
                 onChange={handleChange}
+                error={!!errors.email}
+                helperText={errors.email}
               />
             </Grid>
 
-            {/* ⚙️ Trạng thái */}
+            {/* Trạng thái */}
             <Grid size={6}>
               <TextField
                 select
@@ -182,8 +233,9 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
                 value={formData.status}
                 onChange={handleChange}
               >
-                <MenuItem value="ACTIVE">Hoạt động</MenuItem>
-                <MenuItem value="CLOSED">Đã đóng</MenuItem>
+                <MenuItem value="">== Chọn trạng thái ==</MenuItem>
+                <MenuItem value="ACTIVE">HOẠT ĐỘNG</MenuItem>
+                <MenuItem value="CLOSED">ĐÃ ĐÓNG</MenuItem>
               </TextField>
             </Grid>
           </Grid>
