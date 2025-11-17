@@ -220,7 +220,9 @@ export default function Header(): JSX.Element {
             <Grid
               size={
                 currentUser &&
-                ["ADMIN", "MANAGER"].includes(currentUser.role?.toUpperCase())
+                ["ADMIN", "MANAGER"].includes(
+                  typeof currentUser.role === "string" ? currentUser.role.toUpperCase() : ""
+                )
                   ? 8
                   : 8.5
               }
@@ -231,7 +233,7 @@ export default function Header(): JSX.Element {
             {/* Nút Admin / Manager (chỉ hiện khi có role) */}
             {currentUser &&
               ["ADMIN", "MANAGER"].includes(
-                currentUser.role?.toUpperCase()
+                typeof currentUser.role === "string" ? currentUser.role.toUpperCase() : ""
               ) && (
                 <Grid
                   size={0.5}
