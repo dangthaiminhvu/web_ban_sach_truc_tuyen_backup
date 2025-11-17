@@ -23,10 +23,10 @@ const Home = () => {
     pageNumber: 200 + i,
     weight: 300 + i * 10,
     bookCover: i % 2 === 0 ? "Hardcover" : "Paperback",
-    coverImageUrl: "../../assets/LOGO_DHXD.png",
+    coverImageUrl: Logo1,
     reviewImageUrls: [
-      "../../assets/LOGO_DHXD.png",
-      "../../assets/LOGO_DHXD.png",
+      Logo1,
+      Logo1,
     ],
     averageRating: 4.2 + (i % 3) * 0.1,
     tag: i % 2 === 0 ? "Bán chạy" : "Mới",
