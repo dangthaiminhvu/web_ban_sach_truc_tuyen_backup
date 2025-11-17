@@ -16,6 +16,10 @@ import Checkout from "./pages/Checkout/Checkout.tsx"; // Thanh toán
 import OrderDetail from "./pages/OrderDetail/OrderDetail.tsx"; // Chi tiết đơn hàng
 import Orders from "./pages/Orders/Orders.tsx"; // Lịch sử đơn hàng
 
+// Products
+import AllProducts from "./pages/Products/AllProducts.tsx"; // Tất cả sản phẩm
+import ProductCategoryPage from "./pages/Products/ProductCategoryPage.tsx"; // Trang danh mục con
+
 // Auth
 import Login from "./pages/auth/Login/Login.tsx"; // Đăng nhập
 import Register from "./pages/auth/Register/Register.tsx"; // Đăng ký
@@ -135,6 +139,15 @@ const App = () => {
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/order/:id" element={<OrderDetail />} />
           <Route path="/orders" element={<Orders />} />
+
+          {/* Products */}
+          <Route path="/products" element={<AllProducts />} />
+          <Route path="/products/:category" element={<ProductCategoryPage />} />
+          <Route
+            path="/products/:category/:subCategory"
+            element={<ProductCategoryPage />}
+          />
+
           {/* Account & User */}
           <Route path="/account" element={<Account />} />
           <Route path="/notifications" element={<Notifications />} />
