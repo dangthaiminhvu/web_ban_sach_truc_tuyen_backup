@@ -8,7 +8,6 @@ import {
   styled,
 } from "@mui/material";
 
-// Đường dẫn ảnh mẫu bạn đã cung cấp
 import productImage from "../../../assets/test_product.png";
 
 // Định nghĩa props
@@ -19,36 +18,36 @@ interface ProductCardProps {
   discount: string;
 }
 
-// Thẻ Card (Sửa lại cho nhỏ gọn)
+// Thẻ Card
 const StyledCard = styled(Card)(({ theme }) => ({
-  maxWidth: 200, // Giữ kích thước này
+  maxWidth: 200,
   boxShadow: "none",
   textAlign: "center",
   position: "relative",
-  backgroundColor: "transparent", // Không có nền trắng
+  backgroundColor: "transparent",
 }));
 
-// Nút "Mua ngay" (Sửa lại)
+// Nút "Mua ngay"
 const BuyButton = styled(Button)(({ theme }) => ({
-  backgroundColor: "rgb(237, 28, 36)", // Màu đỏ
+  backgroundColor: "rgb(237, 28, 36)",
   color: "white",
   fontWeight: "bold",
-  borderRadius: "8px", // Bo góc
-  padding: "8px 24px", // Nhỏ gọn hơn
-  fontSize: "1rem", // Nhỏ hơn
+  borderRadius: "8px",
+  padding: "8px 24px",
+  fontSize: "1rem",
   textTransform: "uppercase", 
   "&:hover": {
     backgroundColor: "rgb(200, 20, 30)",
   },
 }));
 
-// Badge giảm giá "-20%" (Sửa lại)
+// Badge giảm giá "-20%"
 const DiscountBadge = styled(Box)(({ theme }) => ({
-  backgroundColor: "rgb(237, 28, 36)", // Màu đỏ
+  backgroundColor: "rgb(237, 28, 36)",
   color: "white",
   padding: "2px 6px",
   borderRadius: "4px",
-  fontSize: "0.8rem", // Cỡ chữ phù hợp
+  fontSize: "0.8rem",
   fontWeight: "bold",
 }));
 
@@ -62,31 +61,31 @@ const FlashSaleProductCard = ({
     <StyledCard>
       <CardMedia
         component="img"
-        image={productImage} // Sử dụng ảnh mẫu
+        image={productImage}
         alt={title}
         sx={{
-          height: 220, // Giảm chiều cao ảnh
+          height: 220,
           objectFit: "contain",
           margin: "0 auto",
         }}
       />
       <CardContent sx={{ padding: 1 }}>
         <Typography
-          variant="body1" // Dùng body1 cho tên
+          variant="body1"
           sx={{
-            height: "40px", // Giới hạn 2 dòng
+            height: "40px",
             overflow: "hidden",
             textOverflow: "ellipsis",
             textAlign: "center",
             lineHeight: 1.3,
             px: 1,
-            mb: 1, // Margin bottom
+            mb: 1,
           }}
         >
           {title}
         </Typography>
 
-        {/* Khối chứa giá và badge (Sửa lại) */}
+        {/* Khối chứa giá và badge */}
         <Box sx={{ 
           display: "flex", 
           justifyContent: "center",
@@ -102,7 +101,7 @@ const FlashSaleProductCard = ({
             {oldPrice}
           </Typography>
           <Typography 
-            variant="body1" // Giá mới
+            variant="body1"
             fontWeight="bold" 
             sx={{ color: "rgb(237, 28, 36)" }} 
           >

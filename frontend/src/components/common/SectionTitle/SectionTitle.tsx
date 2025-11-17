@@ -7,15 +7,17 @@ interface SectionTitleProps {
 
 // Styled component cho dải băng
 const TitleContainer = styled(Box)(({ theme }) => ({
-  backgroundColor: "rgb(53, 135, 80)", // Màu xanh lá đậm
+  backgroundColor: "#026E36",
   color: "white",
-  padding: theme.spacing(1, 3),
-  display: "inline-block", // Chỉ chiếm độ rộng cần thiết
+  padding: theme.spacing(2, 3),
+  display: "flex",
+  alignItems: "center", 
+  justifyContent: "center",
   textTransform: "uppercase",
   fontWeight: "bold",
-  fontSize: "1.2rem",
-  borderRadius: "4px",
-  margin: theme.spacing(4, 0, 2, 0), // Cách trên, dưới
+  fontSize: "1.5rem",
+  borderRadius: "8px",
+  width: "100%",
 }));
 
 const SectionTitle = ({ title }: SectionTitleProps) => {

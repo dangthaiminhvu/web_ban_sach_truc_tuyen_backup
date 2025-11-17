@@ -4,9 +4,8 @@ import React, { useState } from "react";
 // Styled Tab
 const StyledTab = styled(Tab)(({ theme }) => ({
   color: "#333",
-  // minWidth: 160, // Bỏ minWidth để fullWidth hoạt động
   "&.Mui-selected": {
-    color: "#08A15A", // Màu xanh lá
+    color: "#08A15A",
   },
 }));
 
@@ -24,10 +23,10 @@ const FlashSaleTabs = () => {
         value={value}
         onChange={handleChange}
         aria-label="Flash Sale Time Slots"
-        variant="fullWidth" // <-- SỬA LỖI: Căn đều 3 tab
+        variant="fullWidth"
         TabIndicatorProps={{
           style: {
-            backgroundColor: "#08A15A", // Màu xanh lá
+            backgroundColor: "#08A15A",
           },
         }}
       >

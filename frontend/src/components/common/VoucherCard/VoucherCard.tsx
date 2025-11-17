@@ -1,8 +1,8 @@
 import { Paper, Box, Typography, Button, styled } from "@mui/material";
-import LocalOfferIcon from "@mui/icons-material/LocalOffer"; // Import 1 icon
+import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import React from "react";
 
-// Định nghĩa props (giữ nguyên)
+// Định nghĩa props
 interface VoucherCardProps {
   voucherType: "shipping" | "all";
   leftTopBadge?: string;
@@ -13,7 +13,7 @@ interface VoucherCardProps {
   rightConditionText: string;
 }
 
-// --- Styled Components (Sửa Cột Phải) ---
+// --- Styled Components ---
 
 // Vỏ bọc ngoài cùng
 const VoucherContainer = styled(Paper)(({ theme }) => ({
@@ -36,38 +36,38 @@ const LeftColumn = styled(Box)<{ vouchertype: "shipping" | "all" }>(
     padding: theme.spacing(1.5, 1),
     color: "white",
     backgroundColor:
-      vouchertype === "shipping" ? "rgb(74, 195, 183)" : "rgb(53, 135, 80)",
+      vouchertype === "shipping" ? "rgb(74, 195, 183)" : "#026E36",
   })
 );
 
-// Cột bên phải (ĐÃ SỬA)
+// Cột bên phải
 const RightColumn = styled(Box)<{ vouchertype: "shipping" | "all" }>(
   ({ theme, vouchertype }) => ({
     flexGrow: 1,
-    padding: theme.spacing(2), // Padding 16px
+    padding: theme.spacing(2),
     display: "flex",
     flexDirection: "column",
-    justifyContent: "center", // Căn giữa text theo chiều dọc
-    position: "relative", // <-- SỬA: Dùng position relative
+    justifyContent: "center",
+    position: "relative",
     backgroundColor:
-      vouchertype === "shipping" ? "rgb(142, 210, 168)" : "rgb(139, 204, 157)",
+      vouchertype === "shipping" ? "#44C281" : "#44C281",
     color: "rgb(15, 57, 24)",
   })
 );
 
 // Badge "Khách hàng mới", "Số lượng có hạn"
 const TopBadge = styled(Box)(({ theme }) => ({
-  backgroundColor: "rgb(33, 100, 50)",
+  backgroundColor: "#0D4227",
   color: "white",
   padding: "3px 10px", 
   borderRadius: "12px",
   fontSize: "0.75rem",
   fontWeight: "bold",
-  width: "fit-content", // Ôm sát chữ
+  width: "fit-content",
   minHeight: "21px", 
 }));
 
-// Nút "Lưu" (ĐÃ SỬA)
+// Nút "Lưu"
 const CollectButton = styled(Button)<{ vouchertype: "shipping" | "all" }>(
   ({ theme, vouchertype }) => ({
     minWidth: "60px",
@@ -76,14 +76,14 @@ const CollectButton = styled(Button)<{ vouchertype: "shipping" | "all" }>(
     fontWeight: "bold",
     color: "white",
     flexShrink: 0,
-    position: "absolute", // <-- SỬA: Dùng position absolute
+    position: "absolute",
     top: "50%",
-    right: theme.spacing(2.5), // <-- SỬA: Cách lề phải 20px
-    transform: "translateY(-50%)", // Căn giữa
+    right: theme.spacing(2.5),
+    transform: "translateY(-50%)",
     backgroundColor:
       vouchertype === "shipping"
         ? "rgb(74, 195, 183)"
-        : "rgb(33, 100, 50)",
+        : "#0D4227",
     "&:hover": {
       backgroundColor:
         vouchertype === "shipping"
@@ -93,7 +93,7 @@ const CollectButton = styled(Button)<{ vouchertype: "shipping" | "all" }>(
   })
 );
 
-// --- Component Chính (Sửa Cột Phải) ---
+// --- Component Chính ---
 
 const VoucherCard = ({
   voucherType,
@@ -141,10 +141,10 @@ const VoucherCard = ({
         )}
       </LeftColumn>
 
-      {/* Cột Phải (ĐÃ SỬA) */}
+      {/* Cột Phải */}
       <RightColumn vouchertype={voucherType}>
         {/* Phần text bên trái */}
-        <Box sx={{ paddingRight: "80px" }}> {/* <-- SỬA: Thêm padding để text không đè lên nút */}
+        <Box sx={{ paddingRight: "80px" }}> {/* Thêm padding để text không đè lên nút */}
           <TopBadge>{rightTopBadge}</TopBadge>
           <Typography
             fontWeight="bold"

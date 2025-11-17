@@ -1,10 +1,10 @@
 import { Paper, Box, Typography, styled } from "@mui/material";
-import FlashOnIcon from "@mui/icons-material/FlashOn"; // Icon tia chớp
+import FlashOnIcon from "@mui/icons-material/FlashOn";
 import { useEffect, useState } from "react";
 
 // --- Styled Components ---
 const BannerContainer = styled(Box)(({ theme }) => ({
-  backgroundColor: "rgb(53, 135, 80)", // Màu xanh lá đậm
+  backgroundColor: "#026E36",
   color: "white",
   padding: theme.spacing(2, 3),
   borderRadius: "8px",
@@ -17,18 +17,18 @@ const BannerContainer = styled(Box)(({ theme }) => ({
 const TitleBox = styled(Box)(({ theme }) => ({
   display: "flex",
   alignItems: "center",
-  gap: theme.spacing(1.5), // Khoảng cách giữa icon và chữ
+  gap: theme.spacing(1.5),
 }));
 
 const TitleText = styled(Typography)(({ theme }) => ({
   fontWeight: "bold",
-  fontSize: "1.5rem", // Cỡ chữ to
+  fontSize: "1.5rem",
 }));
 
 const CountdownText = styled(Typography)(({ theme }) => ({
   fontWeight: "bold",
-  fontSize: "2rem", // Cỡ chữ đồng hồ
-  fontFamily: "monospace", // Dùng font monospace cho số
+  fontSize: "2rem",
+  fontFamily: "monospace",
 }));
 
 // --- Logic đếm ngược ---

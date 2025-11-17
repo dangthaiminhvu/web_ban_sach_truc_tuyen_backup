@@ -11,11 +11,11 @@ import SectionTitle from "../../components/common/SectionTitle/SectionTitle";
 import FlashSaleBanner from "../../components/common/FlashSaleBanner/FlashSaleBanner";
 import FlashSaleTabs from "../../components/common/FlashSaleTabs/FlashSaleTabs";
 import FlashSaleProductCard from "../../components/common/FlashSaleProductCard/FlashSaleProductCard";
-// import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 // import { getVouchers } from "../../services/voucherService"; 
 // import { Voucher } from "../../types"; 
 
-//--- Dữ liệu giả lập (Giữ nguyên) ---
+//--- Dữ liệu giả lập ---
 const firstTimeVouchers = [
   {
     id: 1,
@@ -55,18 +55,17 @@ const flashSaleProducts = [
   { id: 3, title: "Sách: Kinh Tế Học Hài Hước", old: "60.000 VNĐ", new: "48.000 VNĐ", d: "-20%" },
   { id: 4, title: "Sách: Kế Toán Vỉa Hè", old: "60.000 VNĐ", new: "48.000 VNĐ", d: "-20%" },
 ];
-//--- Hết dữ liệu giả lập ---
 
-// Khối <Paper> màu trắng cho các voucher (SỬA LẠI KHOẢNG CÁCH)
+// Khối <Paper> màu trắng cho các voucher
 const WhiteVoucherContainer = styled(Paper)(({ theme }) => ({
-  marginTop: theme.spacing(2.5), // SỬA: Giảm margin top xuống 20px
+  marginTop: theme.spacing(2.5), // SỬA: 20px
   padding: theme.spacing(2.5), 
   borderRadius: "8px",
   boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
   backgroundColor: "white",
 }));
 
-// Khối <Paper> màu trắng cho Flash Sale (Giữ nguyên)
+// Khối <Paper> màu trắng cho Flash Sale
 const FlashSaleContainer = styled(Paper)(({ theme }) => ({
   marginTop: theme.spacing(2),
   padding: theme.spacing(2),
@@ -80,13 +79,11 @@ const Coupons = () => {
   return (
     <Container maxWidth="md" sx={{ mt: 4, mb: 4 }}>
       
-      {/* Mục 1: Tiêu đề "ĐƠN ĐẦU TIÊN..." (Căn giữa) */}
-      <Box sx={{ display: "flex", justifyContent: "center" }}> 
-        <SectionTitle title="ĐƠN ĐẦU TIÊN NHẬN FREESHIP 0Đ" />
-      </Box>
+      {/* Mục 1: Tiêu đề "ĐƠN ĐẦU TIÊN..." */}
+      <SectionTitle title="ĐƠN ĐẦU TIÊN NHẬN FREESHIP 0Đ" />
 
       {/* Mục 2: Khối Voucher (Đơn đầu tiên) */}
-      <WhiteVoucherContainer> {/* Sẽ có mt: 2.5 (20px) */}
+      <WhiteVoucherContainer>
         <Grid container spacing={2.5}>
           {firstTimeVouchers.map((voucher) => (
             <Grid key={voucher.id} size={{ xs: 12, md: 6 }}>
@@ -104,20 +101,18 @@ const Coupons = () => {
         </Grid>
       </WhiteVoucherContainer>
 
-      {/* Mục 3: Tiêu đề "DEAL XỊN..." (SỬA LẠI KHOẢNG CÁCH) */}
-      <Box sx={{ display: "flex", justifyContent: "center", mt: 2.5 }}> 
-        {/* SỬA: Giảm margin top xuống 20px */}
+      {/* Mục 3: Tiêu đề "DEAL XỊN..." */}
+      <Box sx={{ mt: 2.5 }}>
         <SectionTitle title="DEAL XỊN CHO BẠN LẦN ĐẦU SỬ DỤNG" />
       </Box>
 
-      {/* Mục 4: Tiêu đề "VOUCHER THƯƠNG HIỆU" (SỬA LẠI KHOẢNG CÁCH) */}
-      <Box sx={{ display: "flex", justifyContent: "center", mt: 2.5 }}> 
-        {/* SỬA: Giảm margin top xuống 20px */}
+      {/* Mục 4: Tiêu đề "VOUCHER THƯƠNG HIỆU" */}
+      <Box sx={{ mt: 2.5 }}>
         <SectionTitle title="VOUCHER THƯƠNG HIỆU" />
       </Box>
 
       {/* Mục 5: Khối Voucher (Thương hiệu) */}
-      <WhiteVoucherContainer> {/* Sẽ có mt: 2.5 (20px) */}
+      <WhiteVoucherContainer>
         <Grid container spacing={2.5}>
           {brandVouchers.map((voucher) => (
             <Grid key={voucher.id} size={{ xs: 12, md: 6 }}>
@@ -133,8 +128,8 @@ const Coupons = () => {
         </Grid>
       </WhiteVoucherContainer>
 
-      {/* Mục 6: FLASH SALE (SỬA LẠI KHOẢNG CÁCH) */}
-      <Box sx={{ mt: 2.5 }}> {/* SỬA: Thêm Box bọc ngoài với mt 20px */}
+      {/* Mục 6: FLASH SALE */}
+      <Box sx={{ mt: 2.5 }}>
         <FlashSaleBanner /> 
       </Box>
       <FlashSaleContainer>
