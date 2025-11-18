@@ -1,17 +1,25 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
-import { Edit, Delete } from "@mui/icons-material";
-import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
+
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import type { Publisher } from "../../../types/Publisher";
 import { publisherService } from "../../../services/publisherService";
 import PublisherAddModal from "./components/PublisherAddModal/PublisherAddModal";
+import { usePermissions } from "../../../hooks/usePermissions";
+import { Pencil } from "lucide-react";
+import theme from "../../../themes/theme";
 
 const Publishers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Publisher | null>(null);
 
@@ -42,39 +50,60 @@ const Publishers: React.FC = () => {
     setOpenModal(true);
   };
 
-  const handleDelete = async (row: Publisher) => {
-    if (!window.confirm("Xác nhận xóa nhà xuất bản này?")) return;
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm("Bạn có chắc muốn xóa các đơn hàng đã chọn?")) return;
+
     try {
-      await publisherService.delete(row._id);
-      setPublishers((prev) => prev.filter((p) => p._id !== row._id));
-    } catch {
-      alert("Xóa thất bại");
+      for (const id of selectedIds) {
+        await publisherService.delete(id);
+      }
+      setPublishers((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
+      setSelectedIds([]);
+    } catch (err) {
+      console.error(err);
+      alert("Xóa thất bại!");
     }
   };
 
-  const columns = [
-    { id: "name", label: "Tên nhà xuất bản", flex: 1 },
-    { id: "address", label: "Địa chỉ", flex: 1 },
-    { id: "phone", label: "Điện thoại", flex: 1 },
-    { id: "email", label: "Email", flex: 1 },
-    { id: "taxCode", label: "MST", flex: 1 },
-    {
-      id: "actions",
-      label: "Hành động",
-      renderCell: (params: any) => (
-        <>
-          <Edit
-            style={{ cursor: "pointer", marginRight: 8 }}
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      {
+        id: "stt",
+        label: "",
+        filterable: false,
+        renderCell: (params: any) => {
+          return (
+            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
+          );
+        },
+      },
+      { id: "name", label: "Tên nhà xuất bản", flex: 1 },
+      { id: "address", label: "Địa chỉ", flex: 1 },
+      { id: "phone", label: "Điện thoại", flex: 1 },
+      { id: "email", label: "Email", flex: 1 },
+      { id: "taxCode", label: "MST", flex: 1 },
+    ];
+
+    if (can("publishers", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Sửa",
+        renderCell: (params) => (
+          <Pencil
             onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
           />
-          <Delete
-            style={{ cursor: "pointer", color: "red" }}
-            onClick={() => handleDelete(params.row)}
-          />
-        </>
-      ),
-    },
-  ];
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   if (loading)
     return (
@@ -92,25 +121,40 @@ const Publishers: React.FC = () => {
         mb={2}
       >
         <Typography variant="h5" fontWeight="bold">
-          Danh sách nhà xuất bản
+          Danh sách nhà phân phối
         </Typography>
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Button
-            variant="contained"
-            color="success"
-            onClick={handleAdd}
-            sx={{ borderRadius: 2 }}
-          >
-            + Thêm nhà xuất bản
-          </Button>
-        )}
+
+        <Box display="flex" gap={2}>
+          {can("publishers", "create") && (
+            <Button
+              variant="contained"
+              color="success"
+              onClick={handleAdd}
+              sx={{ borderRadius: 2 }}
+            >
+              + Thêm nhà xuất bản
+            </Button>
+          )}
+          {can("publishers", "delete") && (
+            <Button
+              variant="outlined"
+              color="error"
+              disabled={selectedIds.length === 0}
+              onClick={handleDeleteSelected}
+              sx={{ borderRadius: 2 }}
+            >
+              Xóa nhà xuất bản đã chọn
+            </Button>
+          )}
+        </Box>
       </Box>
 
       <CustomDataGrid
+        isLoading={loading}
         rows={publishers}
         columns={columns}
-        role={["ADMIN"].includes(currentUserRole) ? "admin" : "user"}
-        getRowId={(r) => r._id}
+        getRowId={(row) => row._id}
+        onSelectionChange={(ids) => setSelectedIds(ids || [])}
       />
 
       <PublisherAddModal

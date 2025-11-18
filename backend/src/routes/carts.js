@@ -1,28 +1,33 @@
 import express from "express";
 import Cart from "../models/Cart.js";
 import verifyToken from "../middlewares/verifyToken.js";
-import requireRole from "../middlewares/requireRole.js";
+import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
 
 /**
  * @route   GET /api/carts
- * @desc    Lấy danh sách tất cả giỏ (ADMIN)
- * @access  ADMIN
+ * @desc    Lấy danh sách tất cả giỏ
+ * @access  Phụ thuộc permission "read" của resource "carts"
  */
-router.get("/", verifyToken, requireRole(["ADMIN"]), async (req, res) => {
-  try {
-    const carts = await Cart.find().populate("accountId", "username email");
-    res.status(200).json({ success: true, count: carts.length, data: carts });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+router.get(
+  "/",
+  verifyToken,
+  checkPermission("carts", "read"),
+  async (req, res) => {
+    try {
+      const carts = await Cart.find().populate("accountId", "username email");
+      res.status(200).json({ success: true, count: carts.length, data: carts });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
   }
-});
+);
 
 /**
  * @route   GET /api/carts/:id
  * @desc    Lấy chi tiết 1 giỏ
- * @access  Owner hoặc ADMIN
+ * @access  Owner hoặc dựa trên permission "read"
  */
 router.get("/:id", verifyToken, async (req, res) => {
   try {
@@ -35,7 +40,7 @@ router.get("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy giỏ" });
 
-    // Kiểm tra quyền: ADMIN hoặc chủ giỏ
+    // Nếu không phải ADMIN, chỉ owner mới truy cập
     if (
       req.user.role !== "ADMIN" &&
       cart.accountId._id.toString() !== req.user._id.toString()
@@ -54,35 +59,42 @@ router.get("/:id", verifyToken, async (req, res) => {
 /**
  * @route   POST /api/carts
  * @desc    Tạo giỏ mới cho user
- * @access  USER
+ * @access  Phụ thuộc permission "create"
  */
-router.post("/", verifyToken, requireRole(["USER"]), async (req, res) => {
-  try {
-    const existingCart = await Cart.findOne({ accountId: req.user._id });
-    if (existingCart) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Người dùng đã có giỏ" });
-    }
+router.post(
+  "/",
+  verifyToken,
+  checkPermission("carts", "create"),
+  async (req, res) => {
+    try {
+      const existingCart = await Cart.findOne({ accountId: req.user._id });
+      if (existingCart) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Người dùng đã có giỏ" });
+      }
 
-    const newCart = new Cart({ accountId: req.user._id });
-    await newCart.save();
-    res
-      .status(201)
-      .json({ success: true, message: "Tạo giỏ thành công", data: newCart });
-  } catch (err) {
-    res.status(400).json({
-      success: false,
-      message: "Không thể tạo giỏ",
-      error: err.message,
-    });
+      const newCart = new Cart({ accountId: req.user._id });
+      await newCart.save();
+      res
+        .status(201)
+        .json({ success: true, message: "Tạo giỏ thành công", data: newCart });
+    } catch (err) {
+      res
+        .status(400)
+        .json({
+          success: false,
+          message: "Không thể tạo giỏ",
+          error: err.message,
+        });
+    }
   }
-});
+);
 
 /**
  * @route   PUT /api/carts/:id
- * @desc    Cập nhật giỏ (ADMIN hoặc chủ giỏ)
- * @access  USER, ADMIN
+ * @desc    Cập nhật giỏ
+ * @access  Owner hoặc dựa trên permission "update"
  */
 router.put("/:id", verifyToken, async (req, res) => {
   try {
@@ -101,27 +113,42 @@ router.put("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không đủ quyền truy cập" });
     }
 
+    // Kiểm tra permission update nếu không phải owner
+    if (req.user.role !== "ADMIN") {
+      const canUpdate = req.user.role.permissions.find(
+        (p) => p.resource === "carts"
+      )?.update;
+      if (!canUpdate)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền cập nhật" });
+    }
+
     const updatedCart = await Cart.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
     });
-    res.status(200).json({
-      success: true,
-      message: "Cập nhật giỏ thành công",
-      data: updatedCart,
-    });
+    res
+      .status(200)
+      .json({
+        success: true,
+        message: "Cập nhật giỏ thành công",
+        data: updatedCart,
+      });
   } catch (err) {
-    res.status(400).json({
-      success: false,
-      message: "Cập nhật thất bại",
-      error: err.message,
-    });
+    res
+      .status(400)
+      .json({
+        success: false,
+        message: "Cập nhật thất bại",
+        error: err.message,
+      });
   }
 });
 
 /**
  * @route   DELETE /api/carts/:id
- * @desc    Xóa giỏ (ADMIN hoặc chủ giỏ)
- * @access  USER, ADMIN
+ * @desc    Xóa giỏ
+ * @access  Owner hoặc dựa trên permission "delete"
  */
 router.delete("/:id", verifyToken, async (req, res) => {
   try {
@@ -138,6 +165,17 @@ router.delete("/:id", verifyToken, async (req, res) => {
       return res
         .status(403)
         .json({ success: false, message: "Không đủ quyền truy cập" });
+    }
+
+    // Nếu không phải ADMIN, kiểm tra permission delete
+    if (req.user.role !== "ADMIN") {
+      const canDelete = req.user.role.permissions.find(
+        (p) => p.resource === "carts"
+      )?.delete;
+      if (!canDelete)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền xóa" });
     }
 
     await Cart.findByIdAndDelete(req.params.id);

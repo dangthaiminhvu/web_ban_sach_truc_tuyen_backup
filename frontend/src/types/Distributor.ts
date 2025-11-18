@@ -1,6 +1,6 @@
 export interface Distributor {
   _id: string;
-  companyId?: { _id: string; name: string };
+  companyId: { _id: string; name: string };
   name: string;
   address?: string;
   phone?: string;

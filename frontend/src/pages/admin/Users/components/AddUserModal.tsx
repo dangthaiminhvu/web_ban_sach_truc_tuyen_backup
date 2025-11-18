@@ -1,174 +1,484 @@
-// src/pages/admin/Users/AddUserModal.tsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  Box,
-  Paper,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
   TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Button,
+  Stack,
+  MenuItem,
+  Avatar,
+  IconButton,
   CircularProgress,
-  Snackbar,
-  Alert,
+  Typography,
+  FormControlLabel,
+  Checkbox,
 } from "@mui/material";
+import { Photo, Delete } from "@mui/icons-material";
+import type { Account } from "../../../../types/Account";
+import { accountService } from "../../../../services/accountService";
+import { uploadFile } from "../../../../services/uploadService";
 import { AppConfig } from "../../../../config/appConfig";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
+import "dayjs/locale/vi";
+import utc from "dayjs/plugin/utc";
+dayjs.extend(utc);
 
 interface AddUserModalProps {
+  open: boolean;
   onClose: () => void;
+  editData?: Account | null;
   onSuccess?: () => void;
 }
 
-const AddUserModal: React.FC<AddUserModalProps> = ({ onClose, onSuccess }) => {
-  const [form, setForm] = useState({
-    username: "",
-    password: "",
-    email: "",
-    firstName: "",
-    lastName: "",
-    role: "USER",
-    status: "ACTIVE",
-  });
+const defaultForm = {
+  username: "",
+  password: "",
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  address: "",
+  gender: "" as "" | "MALE" | "FEMALE" | "OTHER",
+  role: "" as string,
+  status: "" as "" | "ACTIVE" | "SUSPENDED" | "DELETED",
+  avatarUrl: "",
+  dateOfBirth: "",
+  isVerified: false,
+};
 
+type FormState = typeof defaultForm;
+
+const AddUserModal: React.FC<AddUserModalProps> = ({
+  open,
+  onClose,
+  editData,
+  onSuccess,
+}) => {
+  const [form, setForm] = useState<any>(defaultForm);
   const [loading, setLoading] = useState(false);
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: "success" | "error";
-  }>({
-    open: false,
-    message: "",
-    severity: "success",
-  });
+  const [roles, setRoles] = useState<any[]>([]);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | any
-  ) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<any>({});
+
+  const storedUser = localStorage.getItem("user");
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+
+  useEffect(() => {
+    // reset form when modal opens/closes or editData changes
+    if (!open) return;
+
+    if (editData) {
+      setForm({
+        username: editData.username ?? "",
+        password: "",
+        firstName: editData.firstName ?? "",
+        lastName: editData.lastName ?? "",
+        email: editData.email ?? "",
+        phone: editData.phone ?? "",
+        address: editData.address ?? "",
+        gender: "OTHER" as "" | "MALE" | "FEMALE" | "OTHER",
+        role: editData.role?._id ?? "",
+        status: editData.status ?? "ACTIVE",
+        avatarUrl: editData.avatarUrl ?? "",
+        dateOfBirth: editData.dateOfBirth
+          ? dayjs.utc(editData.dateOfBirth)
+          : dayjs(),
+        isVerified: editData.isVerified ?? false,
+      });
+      setAvatarFile(null);
+    } else {
+      setForm({
+        ...defaultForm,
+        dateOfBirth: dayjs(), // mặc định hôm nay
+      });
+      setAvatarFile(null);
+    }
+    setError(null);
+    // fetch roles list (if backend exposes /roles)
+    (async () => {
+      try {
+        const res = await AppConfig.api.get("/roles");
+        if (res?.data?.success) {
+          setRoles(res.data.data || []);
+        } else if (Array.isArray(res?.data)) {
+          // fallback if service returns array directly
+          setRoles(res.data || []);
+        }
+      } catch (err) {
+        // ignore — roles selector will simply be empty
+        console.warn("Không tải được danh sách roles", err);
+      }
+    })();
+  }, [open, editData]);
+
+  const isEditingAdminAccount = !!(
+    editData &&
+    editData.role &&
+    // role may be object {name} or string; check both
+    ((typeof editData.role === "object" && editData.role.name === "ADMIN") ||
+      editData.role.name === "ADMIN")
+  );
+
+  const currentIsAdmin = !!(
+    currentUser &&
+    currentUser.role &&
+    ((typeof currentUser.role === "object" &&
+      currentUser.role.name === "ADMIN") ||
+      currentUser.role === "ADMIN")
+  );
+
+  const disabledBecauseAdmin = isEditingAdminAccount && !currentIsAdmin;
+
+  const handleFileChange = (f?: File) => {
+    if (!f) return;
+    setAvatarFile(f);
+    // show preview url in avatarUrl (temporary using object URL)
+    setForm((s: any) => ({ ...s, avatarUrl: URL.createObjectURL(f) }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRemoveAvatar = () => {
+    setAvatarFile(null);
+    setForm((s: any) => ({ ...s, avatarUrl: "" }));
+  };
+
+  const validate = () => {
+    const newErrors: any = {};
+
+    if (!form.username) newErrors.username = "Vui lòng nhập username";
+    if (!editData && !form.password)
+      newErrors.password = "Vui lòng nhập mật khẩu";
+    if (!form.email) newErrors.email = "Vui lòng nhập email";
+    if (!form.role) newErrors.role = "Vui lòng chọn role";
+    if (!form.status) newErrors.status = "Vui lòng chọn trạng thái";
+
+    return newErrors;
+  };
+
+  const handleSubmit = async () => {
+    if (disabledBecauseAdmin) {
+      setError("Bạn không có quyền chỉnh sửa tài khoản ADMIN.");
+      return;
+    }
+
+    const v = validate();
+    if (Object.keys(v).length > 0) {
+      setErrors(v);
+      return;
+    }
+    setErrors({});
+
     setLoading(true);
+    setError(null);
+
     try {
-      const res = await AppConfig.api.post("/accounts", form);
-      if (res.data.success) {
-        setSnackbar({
-          open: true,
-          message: "Tạo user thành công!",
-          severity: "success",
-        });
-        setForm({
-          username: "",
-          password: "",
-          email: "",
-          firstName: "",
-          lastName: "",
-          role: "USER",
-          status: "ACTIVE",
-        });
-        onSuccess?.(); // gọi callback để reload danh sách
-        onClose(); // tự đóng modal
+      const payload: any = {
+        username: form.username,
+        firstName: form.firstName || undefined,
+        lastName: form.lastName || undefined,
+        email: form.email,
+        phone: form.phone || undefined,
+        address: form.address || undefined,
+        gender: form.gender || undefined,
+        status: form.status || undefined,
+      };
+
+      // role: backend expects role id or name depending on implementation
+      if (form.role) payload.role = form.role;
+
+      // password only on create or if provided on edit
+      if (!editData && form.password) payload.password = form.password;
+      if (editData && form.password) payload.password = form.password;
+
+      if (form.dateOfBirth)
+        payload.dateOfBirth = form.dateOfBirth?.format("YYYY-MM-DD");
+      payload.isVerified = !!form.isVerified;
+
+      // upload avatar if new file selected
+      if (avatarFile) {
+        const up = await uploadFile(avatarFile);
+        if (up?.file) payload.avatarUrl = up.file;
+        else if (up?.data?.file) payload.avatarUrl = up.data.file;
+      } else if (form.avatarUrl && form.avatarUrl.startsWith("blob:")) {
+        // user picked a file then removed it — do nothing
+      } else if (form.avatarUrl) {
+        payload.avatarUrl = form.avatarUrl;
+      }
+
+      let res;
+      if (editData) {
+        res = await accountService.update(editData._id, payload);
+      } else {
+        res = await accountService.create(payload);
+      }
+
+      if (res?.success) {
+        onSuccess?.();
+        onClose();
+      } else {
+        setError(res?.message ?? "Thao tác thất bại");
       }
     } catch (err: any) {
-      setSnackbar({
-        open: true,
-        message: err.response?.data?.message || "Lỗi khi tạo user",
-        severity: "error",
-      });
+      console.error(err);
+      setError(err?.message ?? "Lỗi server");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Box p={2}>
-      <Paper sx={{ p: 3 }}>
-        <form
-          onSubmit={handleSubmit}
-          style={{ display: "flex", flexDirection: "column", gap: 16 }}
-        >
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>
+        {editData ? "Chỉnh sửa người dùng" : "Thêm người dùng"}
+      </DialogTitle>
+      <DialogContent>
+        {disabledBecauseAdmin && (
+          <Typography color="error" mb={2}>
+            Bạn không có quyền chỉnh sửa thông tin ADMIN.
+          </Typography>
+        )}
+
+        <Stack spacing={2} mt={1}>
+          {/* Avatar + Buttons đẹp hơn, căn giữa */}
+          <Stack alignItems="center" spacing={1}>
+            <Avatar
+              src={form.avatarUrl || undefined}
+              alt={form.username || "avatar"}
+              sx={{ width: 90, height: 90 }}
+            />
+
+            {/* Hàng nút căn giữa */}
+            <Stack direction="row" spacing={1}>
+              <input
+                id="avatar-file"
+                type="file"
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const f = e.target.files && e.target.files[0];
+                  if (f) handleFileChange(f);
+                }}
+              />
+              <label htmlFor="avatar-file">
+                <IconButton
+                  component="span"
+                  color="primary"
+                  size="small"
+                  disabled={disabledBecauseAdmin}
+                >
+                  <Photo fontSize="small" />
+                </IconButton>
+              </label>
+
+              <IconButton
+                onClick={handleRemoveAvatar}
+                color="error"
+                size="small"
+                disabled={disabledBecauseAdmin}
+              >
+                <Delete fontSize="small" />
+              </IconButton>
+            </Stack>
+          </Stack>
+
           <TextField
             label="Username"
-            name="username"
             value={form.username}
-            onChange={handleChange}
-            required
+            onChange={(e) =>
+              setForm((s: any) => ({ ...s, username: e.target.value }))
+            }
+            fullWidth
+            disabled={disabledBecauseAdmin}
+            error={!!errors.username}
+            helperText={errors.username}
           />
-          <TextField
-            label="Password"
-            name="password"
-            type="password"
-            value={form.password}
-            onChange={handleChange}
-            required
-          />
+
+          {!editData && (
+            <TextField
+              label="Mật khẩu"
+              type="password"
+              value={form.password}
+              onChange={(e) =>
+                setForm((s: any) => ({ ...s, password: e.target.value }))
+              }
+              fullWidth
+              disabled={disabledBecauseAdmin}
+              error={!!errors.password}
+              helperText={errors.password}
+            />
+          )}
+
+          <Stack direction="row" spacing={2}>
+            <TextField
+              label="Họ"
+              value={form.firstName}
+              onChange={(e) =>
+                setForm((s: any) => ({ ...s, firstName: e.target.value }))
+              }
+              fullWidth
+              disabled={disabledBecauseAdmin}
+            />
+            <TextField
+              label="Tên"
+              value={form.lastName}
+              onChange={(e) =>
+                setForm((s: any) => ({ ...s, lastName: e.target.value }))
+              }
+              fullWidth
+              disabled={disabledBecauseAdmin}
+            />
+          </Stack>
+
           <TextField
             label="Email"
-            name="email"
-            type="email"
             value={form.email}
-            onChange={handleChange}
-            required
-          />
-          <TextField
-            label="First Name"
-            name="firstName"
-            value={form.firstName}
-            onChange={handleChange}
-          />
-          <TextField
-            label="Last Name"
-            name="lastName"
-            value={form.lastName}
-            onChange={handleChange}
+            onChange={(e) =>
+              setForm((s: any) => ({ ...s, email: e.target.value }))
+            }
+            fullWidth
+            disabled={disabledBecauseAdmin}
+            error={!!errors.email}
+            helperText={errors.email}
           />
 
-          <FormControl>
-            <InputLabel>Role</InputLabel>
-            <Select name="role" value={form.role} onChange={handleChange}>
-              <MenuItem value="USER">USER</MenuItem>
-              <MenuItem value="MANAGER">MANAGER</MenuItem>
-              <MenuItem value="ADMIN">ADMIN</MenuItem>
-            </Select>
-          </FormControl>
+          <Stack direction="row" spacing={2}>
+            <TextField
+              label="Số điện thoại"
+              value={form.phone}
+              onChange={(e) =>
+                setForm((s: any) => ({ ...s, phone: e.target.value }))
+              }
+              fullWidth
+              disabled={disabledBecauseAdmin}
+            />
+            <TextField
+              label="Giới tính"
+              select
+              value={form.gender}
+              onChange={(e) =>
+                setForm((s: any) => ({ ...s, gender: e.target.value }))
+              }
+              fullWidth
+              disabled={disabledBecauseAdmin}
+            >
+              <MenuItem value="">== Chọn giới tính ==</MenuItem>
+              <MenuItem value="MALE">NAM</MenuItem>
+              <MenuItem value="FEMALE">NỮ</MenuItem>
+              <MenuItem value="OTHER">KHÁC</MenuItem>
+            </TextField>
+          </Stack>
 
-          <FormControl>
-            <InputLabel>Status</InputLabel>
-            <Select name="status" value={form.status} onChange={handleChange}>
+          <Stack direction="row" spacing={2}>
+            <TextField
+              label="Vai trò"
+              select
+              value={form.role}
+              onChange={(e) =>
+                setForm((s: any) => ({ ...s, role: e.target.value }))
+              }
+              fullWidth
+              disabled={disabledBecauseAdmin}
+              error={!!errors.role}
+              helperText={errors.role}
+            >
+              <MenuItem value="">== Chọn vai trò ==</MenuItem>
+              {roles.map((r: any) => (
+                <MenuItem
+                  key={r._id ?? r.id ?? r.name}
+                  value={r._id ?? r.id ?? r.name}
+                >
+                  {r.name}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            <TextField
+              label="Trạng thái"
+              select
+              value={form.status}
+              onChange={(e) =>
+                setForm((s: any) => ({ ...s, status: e.target.value }))
+              }
+              fullWidth
+              disabled={disabledBecauseAdmin}
+              error={!!errors.status}
+              helperText={errors.status}
+            >
               <MenuItem value="ACTIVE">ACTIVE</MenuItem>
               <MenuItem value="SUSPENDED">SUSPENDED</MenuItem>
               <MenuItem value="DELETED">DELETED</MenuItem>
-            </Select>
-          </FormControl>
+            </TextField>
 
-          <Box display="flex" gap={2} mt={1}>
-            <Button
-              type="submit"
-              variant="contained"
-              color="primary"
-              disabled={loading}
-            >
-              {loading ? <CircularProgress size={24} /> : "Tạo tài khoản"}
-            </Button>
-            <Button variant="outlined" color="secondary" onClick={onClose}>
-              Hủy
-            </Button>
-          </Box>
-        </form>
-      </Paper>
+            <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
+              <DatePicker
+                label="Ngày sinh"
+                value={form.dateOfBirth ? dayjs(form.dateOfBirth) : undefined}
+                onChange={(newValue) => {
+                  setForm((prev: FormState) => ({
+                    ...prev,
+                    dateOfBirth: newValue ?? undefined,
+                  }));
+                }}
+                format="DD/MM/YYYY"
+                slotProps={{
+                  textField: {
+                    fullWidth: true,
+                    disabled: disabledBecauseAdmin,
+                  },
+                }}
+              />
+            </LocalizationProvider>
+          </Stack>
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-      >
-        <Alert severity={snackbar.severity} sx={{ width: "100%" }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </Box>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={!!form.isVerified}
+                onChange={(e) =>
+                  setForm((s: any) => ({
+                    ...s,
+                    isVerified: e.target.checked,
+                  }))
+                }
+                disabled={disabledBecauseAdmin}
+              />
+            }
+            label="Đã xác minh"
+          />
+
+          {error && (
+            <Typography color="error" variant="body2">
+              {error}
+            </Typography>
+          )}
+        </Stack>
+      </DialogContent>
+
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose} variant="outlined" disabled={loading}>
+          Hủy
+        </Button>
+        <Button
+          onClick={handleSubmit}
+          variant="contained"
+          disabled={loading || disabledBecauseAdmin}
+        >
+          {loading ? (
+            <CircularProgress size={20} color="inherit" />
+          ) : editData ? (
+            "Lưu"
+          ) : (
+            "Tạo"
+          )}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 };
 

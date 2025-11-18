@@ -10,20 +10,20 @@ import { v4 as uuidv4 } from "uuid";
 dotenv.config();
 const router = express.Router();
 
-// ✅ Extension được phép
+// Extension được phép
 const allowedExtensions = ["pdf", "jpg", "jpeg", "png"];
 
-// ✅ Hàm kiểm tra file hợp lệ
+// Hàm kiểm tra phần mở rộng file
 function isValidFile(file) {
   const ext = path.extname(file.originalname).toLowerCase().replace(".", "");
   return allowedExtensions.includes(ext);
 }
 
-// ✅ Cấu hình lưu Cloudinary
+// Cấu hình lưu Cloudinary
 const storage = new CloudinaryStorage({
   cloudinary,
   params: async (req, file) => {
-    // ✅ Tạo UUID không có dấu '-'
+    // Tạo UUID không có dấu '-'
     const uniqueId = uuidv4().replace(/-/g, "");
     const cleanName = file.originalname
       .split(".")[0]
@@ -35,19 +35,25 @@ const storage = new CloudinaryStorage({
       folder: "DoAnTKWebNC",
       resource_type: file.mimetype.startsWith("image/") ? "image" : "raw",
       type: "upload",
-      public_id: `${cleanName}${uniqueId}`, // Ghép UUID vào tên file
+      public_id: `${cleanName}${uniqueId}`,
     };
   },
 });
 
-const uploadCloud = multer({ storage });
+const uploadCloud = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    if (isValidFile(file)) cb(null, true);
+    else cb(new Error("File không hợp lệ!"), false);
+  },
+});
 
-// ✅ Route POST upload file
+// Route POST upload file
 router.post("/", verifyToken, uploadCloud.single("file"), async (req, res) => {
-  console.log("✅ 1. Route /api/cloudinary bắt đầu...");
+  console.log("1. Route /api/cloudinary bắt đầu...");
 
   try {
-    console.log("✅ 2. File nhận:", req.file);
+    console.log("2. File nhận:", req.file);
 
     if (!req.file) {
       console.log("❌ 3. Không có file nhận được!");
@@ -56,7 +62,7 @@ router.post("/", verifyToken, uploadCloud.single("file"), async (req, res) => {
       });
     }
 
-    console.log("✅ 4. Upload thành công:", req.file.path);
+    console.log("4. Upload thành công:", req.file.path);
     return res.status(200).json({ file: req.file.path });
   } catch (err) {
     console.error("🔥 5. Lỗi upload:", err);

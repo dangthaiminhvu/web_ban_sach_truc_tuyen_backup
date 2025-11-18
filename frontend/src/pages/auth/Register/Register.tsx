@@ -37,7 +37,7 @@ const Register: React.FC = () => {
 
     try {
       const res = await authService.register(form);
-      console.log("✅ Register success:", res);
+      console.log("Register success:", res);
       setSuccess("Đăng ký thành công! Vui lòng đăng nhập.");
       setTimeout(() => navigate("/login"), 1500);
     } catch (err: any) {

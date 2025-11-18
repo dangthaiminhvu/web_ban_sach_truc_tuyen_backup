@@ -29,6 +29,7 @@ import Logo from "../../../components/common/Logo/Logo";
 import SearchBar from "../../../components/common/SearchBar/SearchBar";
 import { ShieldIcon } from "lucide-react";
 import { authService } from "../../../services/authService";
+import { usePermissions } from "../../../hooks/usePermissions";
 
 type MenuType = "about" | "products" | "activities" | "reviews" | "news" | null;
 
@@ -91,6 +92,7 @@ export default function Header(): JSX.Element {
   const [currentUser, setCurrentUser] = useState(
     storedUser ? JSON.parse(storedUser) : null
   );
+  const { can } = usePermissions(currentUser);
 
   useEffect(() => {
     authService
@@ -191,6 +193,8 @@ export default function Header(): JSX.Element {
     },
   };
 
+  console.log(currentUser);
+
   return (
     <AppBar
       position="static"
@@ -217,6 +221,7 @@ export default function Header(): JSX.Element {
             </Grid>
 
             {/* Thanh tìm kiếm */}
+<<<<<<< HEAD
             <Grid
               size={
                 currentUser &&
@@ -227,10 +232,15 @@ export default function Header(): JSX.Element {
                   : 8.5
               }
             >
+=======
+
+            <Grid size={currentUser && can("admin_panel", "read") ? 8 : 8.5}>
+>>>>>>> develop
               <SearchBar />
             </Grid>
 
             {/* Nút Admin / Manager (chỉ hiện khi có role) */}
+<<<<<<< HEAD
             {currentUser &&
               ["ADMIN", "MANAGER"].includes(
                 typeof currentUser.role === "string" ? currentUser.role.toUpperCase() : ""
@@ -246,6 +256,20 @@ export default function Header(): JSX.Element {
                   </Tooltip>
                 </Grid>
               )}
+=======
+            {currentUser && can("admin_panel", "read") && (
+              <Grid
+                size={0.5}
+                sx={{ display: "flex", justifyContent: "center" }}
+              >
+                <Tooltip title="Admin / Manager">
+                  <IconButton color="primary" component={Link} to="/admin">
+                    <ShieldIcon fontSize="medium" />
+                  </IconButton>
+                </Tooltip>
+              </Grid>
+            )}
+>>>>>>> develop
 
             {/* 3 nút icon (Notifications, Cart, Account) */}
             <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
@@ -381,7 +405,7 @@ export default function Header(): JSX.Element {
           <Grow in={buttonsVisible[5]} timeout={500}>
             <Button
               component={Link}
-              to="/coupon"
+              to="/coupons"
               color="inherit"
               sx={navButtonSx}
             >

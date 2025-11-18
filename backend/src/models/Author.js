@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 
 const AuthorSchema = new mongoose.Schema({
-  firstName: String,
-  lastName: String,
+  firstName: { type: String, required: true },
+  lastName: { type: String, required: true },
   dateOfBirth: Date,
   email: String,
   address: String,

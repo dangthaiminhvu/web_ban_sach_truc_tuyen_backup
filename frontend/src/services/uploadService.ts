@@ -2,7 +2,7 @@ import { AppConfig } from "../config/appConfig";
 
 const uploadBase = AppConfig.routes.uploadUrl; // "/cloudinary"
 
-// ✅ Upload file lên Cloudinary
+// Upload file lên Cloudinary
 export const uploadFile = async (file: File) => {
   const formData = new FormData();
   formData.append("file", file);

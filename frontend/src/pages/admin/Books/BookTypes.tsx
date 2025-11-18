@@ -1,18 +1,23 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
-import { Edit } from "@mui/icons-material";
+
 import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import type { ColumnDef } from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import type { BookType } from "../../../types/BookType";
 import { bookTypeService } from "../../../services/bookTypeService";
 import BookTypeAddModal from "./components/BookTypeAddModal/BookTypeAddModal";
+import { usePermissions } from "../../../hooks/usePermissions";
+import { Pencil } from "lucide-react";
+import theme from "../../../themes/theme";
 
 const BookTypes: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [loading, setLoading] = useState(true);
+
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<BookType | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -37,13 +42,16 @@ const BookTypes: React.FC = () => {
     setEditData(null);
     setOpenModal(true);
   };
+
   const handleEdit = (row: BookType) => {
     setEditData(row);
     setOpenModal(true);
   };
+
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm("Bạn có chắc muốn xóa các sách đã chọn?")) return;
+    if (!window.confirm("Bạn có chắc muốn xóa các thể loại sách đã chọn?"))
+      return;
     try {
       for (const id of selectedIds) {
         await bookTypeService.delete(id);
@@ -56,20 +64,41 @@ const BookTypes: React.FC = () => {
     }
   };
 
-  const columns: ColumnDef[] = [
-    { id: "name", label: "Tên thể loại", flex: 1 },
-    { id: "parent", label: "Tên thể loại cha", flex: 1 },
-    {
-      id: "actions",
-      label: "Hành động",
-      renderCell: (params) => (
-        <Edit
-          style={{ cursor: "pointer", marginRight: 8 }}
-          onClick={() => handleEdit(params.row)}
-        />
-      ),
-    },
-  ];
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      {
+        id: "stt",
+        label: "",
+        filterable: false,
+        renderCell: (params: any) => {
+          return (
+            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
+          );
+        },
+      },
+      { id: "name", label: "Tên thể loại", flex: 1 },
+      { id: "parent", label: "Tên thể loại cha", flex: 1 },
+    ];
+
+    if (can("book-types", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Sửa",
+        renderCell: (params) => (
+          <Pencil
+            onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
+          />
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   if (loading)
     return (
@@ -90,8 +119,8 @@ const BookTypes: React.FC = () => {
           Danh sách thể loại sách
         </Typography>
 
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Box display="flex" gap={2}>
+        <Box display="flex" gap={2}>
+          {can("book-types", "create") && (
             <Button
               variant="contained"
               color="success"
@@ -100,6 +129,8 @@ const BookTypes: React.FC = () => {
             >
               + Thêm thể loại sách
             </Button>
+          )}
+          {can("book-types", "delete") && (
             <Button
               variant="outlined"
               color="error"
@@ -107,18 +138,18 @@ const BookTypes: React.FC = () => {
               onClick={handleDeleteSelected}
               sx={{ borderRadius: 2 }}
             >
-              Xóa sách đã chọn
+              Xóa thể loại sách đã chọn
             </Button>
-          </Box>
-        )}
+          )}
+        </Box>
       </Box>
 
       <CustomDataGrid
+        isLoading={loading}
         rows={bookTypes}
         columns={columns}
-        role={currentUserRole.toLowerCase() as "user" | "manager" | "admin"}
-        getRowId={(r) => r._id}
-        onSelectionChange={setSelectedIds}
+        getRowId={(row) => row._id}
+        onSelectionChange={(ids) => setSelectedIds(ids || [])}
       />
 
       <BookTypeAddModal

@@ -1,17 +1,24 @@
-import React, { useEffect, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
-import { Edit, Delete } from "@mui/icons-material";
+import React, { useEffect, useMemo, useState } from "react";
+import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
+
 import type { Branch } from "../../../../types/Branch";
-import CustomDataGrid from "../../../../components/common/CustomDataGrid/CustomDataGrid";
+import CustomDataGrid, {
+  type ColumnDef,
+} from "../../../../components/common/CustomDataGrid/CustomDataGrid";
 import BranchAddModal from "../components/BranchAddModal/BranchAddModal";
 import { branchService } from "../../../../services/branchService";
+import { usePermissions } from "../../../../hooks/usePermissions";
+import { Pencil } from "lucide-react";
+import theme from "../../../../themes/theme";
 
 const BranchPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role : "";
+  const currentUser = storedUser ? JSON.parse(storedUser) : null;
+  const { can } = usePermissions(currentUser);
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Branch | null>(null);
@@ -50,64 +57,87 @@ const BranchPage: React.FC = () => {
   };
 
   /** 🔹 Xóa chi nhánh */
-  const handleDelete = async (row: Branch) => {
-    if (!window.confirm("Bạn có chắc muốn xóa chi nhánh này?")) return;
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm("Bạn có chắc muốn xóa các đơn hàng đã chọn?")) return;
+
     try {
-      await branchService.delete(row._id);
-      setBranches((prev) => prev.filter((b) => b._id !== row._id));
+      for (const id of selectedIds) {
+        await branchService.delete(id);
+      }
+      setBranches((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
+      setSelectedIds([]);
     } catch (err) {
       console.error(err);
-      alert("Xóa thất bại");
+      alert("Xóa thất bại!");
     }
   };
 
   /** 🔹 Cấu hình cột */
-  const columns = [
-    {
-      id: "companyId",
-      label: "Công ty",
-      flex: 1,
-      renderCell: (params: any) =>
-        typeof params.row.companyId === "object"
-          ? params.row.companyId?.name
-          : params.row.companyName || "—",
-    },
-    { id: "name", label: "Tên chi nhánh", flex: 1 },
-    { id: "address", label: "Địa chỉ", flex: 1 },
-    { id: "phone", label: "Số điện thoại", flex: 1 },
-    { id: "email", label: "Email", flex: 1 },
-    {
-      id: "status",
-      label: "Trạng thái",
-      flex: 1,
-      renderCell: (params: any) => (
-        <span
-          style={{
-            color: params.row.status === "ACTIVE" ? "green" : "gray",
-            fontWeight: 500,
-          }}
-        >
-          {params.row.status === "ACTIVE" ? "Hoạt động" : "Ngừng hoạt động"}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      label: "Hành động",
-      renderCell: (params: any) => (
-        <>
-          <Edit
-            style={{ cursor: "pointer", marginRight: 8 }}
+  const columns: ColumnDef[] = useMemo(() => {
+    const baseColumns: ColumnDef[] = [
+      {
+        id: "stt",
+        label: "",
+        filterable: false,
+        renderCell: (params: any) => {
+          return (
+            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
+          );
+        },
+      },
+      {
+        id: "companyId",
+        label: "Công ty",
+        flex: 1,
+        renderCell: (params: any) =>
+          typeof params.row.companyId === "object"
+            ? params.row.companyId?.name
+            : params.row.companyName || "—",
+      },
+      { id: "name", label: "Tên chi nhánh", flex: 1 },
+      { id: "address", label: "Địa chỉ", flex: 1 },
+      { id: "phone", label: "Số điện thoại", flex: 1 },
+      { id: "email", label: "Email", flex: 1 },
+      {
+        id: "status",
+        label: "Trạng thái",
+        flex: 1,
+        renderCell: (params: any) => {
+          const isActive = params.row.status === "ACTIVE";
+
+          return (
+            <Chip
+              label={isActive ? "HOẠT ĐỘNG" : "NGỪNG HOẠT ĐỘNG"}
+              color={isActive ? "success" : "default"}
+              size="small"
+              variant={isActive ? "filled" : "outlined"}
+              sx={{ minWidth: 100 }}
+            />
+          );
+        },
+      },
+    ];
+
+    if (can("branches", "update")) {
+      baseColumns.push({
+        id: "actions",
+        label: "Sửa",
+        renderCell: (params) => (
+          <Pencil
             onClick={() => handleEdit(params.row)}
+            style={{
+              cursor: "pointer",
+              marginRight: 8,
+              color: theme.palette.primary.main, // Lấy màu từ theme
+            }}
           />
-          <Delete
-            style={{ cursor: "pointer", color: "red" }}
-            onClick={() => handleDelete(params.row)}
-          />
-        </>
-      ),
-    },
-  ];
+        ),
+      });
+    }
+
+    return baseColumns;
+  }, [can]);
 
   return (
     <Box>
@@ -122,16 +152,30 @@ const BranchPage: React.FC = () => {
           Danh sách chi nhánh
         </Typography>
 
-        {["ADMIN", "MANAGER"].includes(currentUserRole) && (
-          <Button
-            variant="contained"
-            color="success"
-            onClick={handleAdd}
-            sx={{ borderRadius: 2 }}
-          >
-            + Thêm chi nhánh
-          </Button>
-        )}
+        <Box display="flex" gap={2}>
+          {can("branches", "create") && (
+            <Button
+              variant="contained"
+              color="success"
+              onClick={handleAdd}
+              sx={{ borderRadius: 2 }}
+            >
+              + Thêm chi nhánh
+            </Button>
+          )}
+
+          {can("branches", "delete") && (
+            <Button
+              variant="outlined"
+              color="error"
+              disabled={selectedIds.length === 0}
+              onClick={handleDeleteSelected}
+              sx={{ borderRadius: 2 }}
+            >
+              Xóa chi nhánh đã chọn
+            </Button>
+          )}
+        </Box>
       </Box>
 
       {/* 🔹 Bảng dữ liệu */}
@@ -139,13 +183,11 @@ const BranchPage: React.FC = () => {
         <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
       ) : (
         <CustomDataGrid
+          isLoading={loading}
           rows={branches}
           columns={columns}
-          role={
-            ["ADMIN", "MANAGER"].includes(currentUserRole) ? "admin" : "user"
-          }
-          isLoading={loading}
           getRowId={(row) => row._id}
+          onSelectionChange={(ids) => setSelectedIds(ids || [])}
         />
       )}
 

@@ -8,56 +8,93 @@ import {
   Typography,
   CircularProgress,
   IconButton,
+  Select,
+  InputLabel,
+  FormControl,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useParams, useNavigate } from "react-router-dom";
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 
-import { postService } from "../../../../services/postService";
-import { uploadFile } from "../../../../services/uploadService";
-import { accountService } from "../../../../services/accountService"; // Import hàm getAccounts từ accountService
-import type { Post } from "../../../../types/Post";
-import type { Account } from "../../../../types/Account";
+import { postService } from "../../../services/postService";
+import { uploadFile } from "../../../services/uploadService";
+import { accountService } from "../../../services/accountService"; // Import hàm getAccounts từ accountService
+import type { Post } from "../../../types/Post";
+import type { Account } from "../../../types/Account";
 
 const PostEditor: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
   const navigate = useNavigate();
 
-  const [currentUser, setCurrentUser] = useState<Account | null>(null);
+  // 🔹 State lưu user hiện tại
+  const [currentUser, setCurrentUser] = useState<Account | null>(() => {
+    const stored = localStorage.getItem("user");
+    return stored ? JSON.parse(stored) : null;
+  });
+
   const [authors, setAuthors] = useState<Account[]>([]);
   const [formData, setFormData] = useState({
     title: "",
     slug: "",
     content: "",
     thumbnailUrl: "",
-    authorId: "",
+    authorId: currentUser?._id || "",
     status: "DRAFT",
   });
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<keyof Post, string>>>({});
 
-  /** Lấy người dùng hiện tại */
+  const validate = () => {
+    const newErrors: Partial<Record<keyof Post, string>> = {};
+
+    if (!formData.title || formData.title.trim() === "") {
+      newErrors.title = "Tiêu đề là bắt buộc";
+    }
+
+    if (!formData.authorId) {
+      newErrors.authorId = "Phải chọn tác giả";
+    }
+
+    if (!formData.status) {
+      newErrors.status = "Trạng thái là bắt buộc";
+    }
+
+    if (!formData.content || formData.content.trim() === "") {
+      newErrors.content = "Nội dung bài viết không được để trống";
+    }
+
+    return newErrors;
+  };
+
+  /** Lấy người dùng hiện tại từ localStorage (nếu cần refresh) */
   useEffect(() => {
     const userData = localStorage.getItem("user");
     if (userData) {
-      const parsed = JSON.parse(userData);
+      const parsed: Account = JSON.parse(userData);
       setCurrentUser(parsed);
       setFormData((prev) => ({ ...prev, authorId: parsed._id }));
     }
   }, []);
 
-  /** Lấy danh sách tác giả */
+  /** Lấy danh sách tác giả có quyền update post */
   useEffect(() => {
     const fetchAuthors = async () => {
       try {
         const res = await accountService.getAll(1, 100);
         if (res.success && res.data) {
-          // Chỉ lấy MANAGER hoặc ADMIN
-          const filtered = res.data.filter(
-            (acc: Account) => acc.role === "MANAGER" || acc.role === "ADMIN"
-          );
+          // Tạo hàm kiểm tra quyền cho một account
+          const canAccountUpdatePost = (account: Account) => {
+            if (!account?.role?.permissions) return false;
+            return account.role.permissions.some(
+              (p) => p.resource === "posts" && p.update === true
+            );
+          };
+
+          // Lọc ra những người có quyền update post
+          const filtered = res.data.filter(canAccountUpdatePost);
           setAuthors(filtered);
         }
       } catch (err) {
@@ -90,7 +127,7 @@ const PostEditor: React.FC = () => {
         if (res.success && res.data) {
           setFormData({
             title: res.data.title,
-            slug: res.data.slug,
+            slug: res.data.slug || "",
             content: res.data.content || "",
             thumbnailUrl: res.data.thumbnailUrl || "",
             authorId:
@@ -158,8 +195,15 @@ const PostEditor: React.FC = () => {
   /** Gửi form */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
 
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
+    setLoading(true);
     try {
       const selectedAuthor =
         authors.find((a) => a._id === formData.authorId) || currentUser;
@@ -179,10 +223,10 @@ const PostEditor: React.FC = () => {
 
       if (isEdit) {
         await postService.update(id!, payload);
-        alert("✅ Bài viết đã được cập nhật thành công!");
+        alert("Bài viết đã được cập nhật thành công!");
       } else {
         await postService.create(payload);
-        alert("✅ Bài viết đã được tạo thành công!");
+        alert("Bài viết đã được tạo thành công!");
       }
 
       navigate("/admin/posts");
@@ -204,16 +248,16 @@ const PostEditor: React.FC = () => {
   return (
     <Box sx={{ px: 3, py: 2 }}>
       <Typography variant="h4" fontWeight="bold" mb={3}>
-        {isEdit ? "✏️ Chỉnh sửa bài viết" : "📝 Thêm bài viết mới"}
+        {isEdit ? "Chỉnh sửa bài viết" : "Thêm bài viết mới"}
       </Typography>
 
       <style>{`
-        .quill-wrapper .ql-editor img {
-          max-width: 50%;
-          display: block;
-          margin: 0 auto;
-        }
-      `}</style>
+          .quill-wrapper .ql-editor img {
+            max-width: 50%;
+            display: block;
+            margin: 0 auto;
+          }
+        `}</style>
 
       <form onSubmit={handleSubmit}>
         <Grid container spacing={3}>
@@ -235,10 +279,10 @@ const PostEditor: React.FC = () => {
               label="Slug (URL)"
               name="slug"
               fullWidth
-              required
               value={formData.slug}
               onChange={handleChange}
               helperText="Ví dụ: bai-viet-ve-sach-moi"
+              error={!!errors.slug}
             />
           </Grid>
 
@@ -249,31 +293,51 @@ const PostEditor: React.FC = () => {
               label="Trạng thái"
               name="status"
               fullWidth
+              required
               value={formData.status}
               onChange={handleChange}
+              error={!!errors.status}
+              helperText={errors.status}
             >
-              <MenuItem value="DRAFT">Bản nháp</MenuItem>
-              <MenuItem value="PUBLISHED">Công khai</MenuItem>
-              <MenuItem value="ARCHIVED">Lưu trữ</MenuItem>
+              <MenuItem value="">== Chọn trạng thái ==</MenuItem>
+              <MenuItem value="DRAFT">BẢN NHÁP</MenuItem>
+              <MenuItem value="PUBLISHED">CÔNG KHAI</MenuItem>
+              <MenuItem value="ARCHIVED">LƯU TRỮ</MenuItem>
             </TextField>
           </Grid>
 
-          {/* Tác giả */}
           <Grid size={6}>
-            <TextField
-              select
-              label="Tác giả"
-              name="authorId"
-              fullWidth
-              value={formData.authorId || ""}
-              onChange={handleChange}
-            >
-              {authors.map((author) => (
-                <MenuItem key={author._id} value={author._id}>
-                  {author.firstName} {author.lastName}
-                </MenuItem>
-              ))}
-            </TextField>
+            <FormControl fullWidth variant="outlined">
+              <InputLabel id="author-label" required>
+                Tác giả
+              </InputLabel>
+              <Select
+                labelId="author-label"
+                name="authorId"
+                value={
+                  authors.some((a) => a._id === formData.authorId)
+                    ? formData.authorId
+                    : ""
+                }
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, authorId: e.target.value }))
+                }
+                label="Tác giả"
+                error={!!errors.authorId}
+              >
+                <MenuItem value="">== Chọn tác giả ==</MenuItem>
+                {authors.map((author) => (
+                  <MenuItem key={author._id} value={author._id}>
+                    {author.firstName} {author.lastName}
+                  </MenuItem>
+                ))}
+                {errors.authorId && (
+                  <Typography variant="caption" color="error">
+                    {errors.authorId}
+                  </Typography>
+                )}
+              </Select>
+            </FormControl>
           </Grid>
 
           {/* Thumbnail */}
@@ -328,7 +392,7 @@ const PostEditor: React.FC = () => {
           {/* Nội dung */}
           <Grid size={12} sx={{ mb: 4 }}>
             <Typography variant="subtitle2" mb={1}>
-              Nội dung bài viết
+              Nội dung bài viết *
             </Typography>
 
             <Button

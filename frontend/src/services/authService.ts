@@ -1,7 +1,7 @@
 import axios from "axios";
 import { AppConfig } from "../config/appConfig";
+import type { Account } from "../types/Account";
 
-// 👇 Dùng route tập trung
 const AUTH_URL = AppConfig.routes.auth;
 
 export interface RegisterData {
@@ -27,14 +27,26 @@ export const authService = {
   login: async (data: LoginData) => {
     const res = await axios.post(`${AppConfig.base}${AUTH_URL}/login`, data);
     const { token, user } = res.data;
+
+    // Lưu token + user vào localStorage
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(user));
+
     return { token, user };
   },
 
-  getMe: async () => {
-    const res = await AppConfig.api.get(`${AUTH_URL}/me`);
-    return res.data;
+  getMe: async (): Promise<Account | null> => {
+    try {
+      const res = await AppConfig.api.get(`${AUTH_URL}/me`);
+      const user: Account = res.data;
+      localStorage.setItem("user", JSON.stringify(user));
+      return user;
+    } catch (err) {
+      console.error("❌ Lỗi khi fetch user:", err);
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      return null;
+    }
   },
 
   logout: () => {

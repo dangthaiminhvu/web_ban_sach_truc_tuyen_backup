@@ -36,7 +36,7 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
     status: "ACTIVE",
   });
 
-  // ✅ Khi mở dialog thì load dữ liệu
+  // Khi mở dialog thì load dữ liệu
   useEffect(() => {
     if (open) {
       setFormData({
@@ -52,7 +52,31 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
     }
   }, [open, editData]);
 
-  // ✅ Cập nhật input form
+  const [errors, setErrors] = useState<any>({});
+
+  const validate = () => {
+    const errs: any = {};
+
+    if (!formData.name) errs.name = "Vui lòng nhập tên công ty";
+    if (!formData.mainPhone) errs.mainPhone = "Vui lòng nhập số điện thoại";
+    if (!formData.mainEmail) errs.mainEmail = "Vui lòng nhập email";
+
+    if (formData.mainEmail && !/\S+@\S+\.\S+/.test(formData.mainEmail)) {
+      errs.mainEmail = "Email không hợp lệ";
+    }
+
+    if (
+      formData.mainPhone &&
+      !/^(\d{9,12})(\s-\s\d{9,12})*$/.test(formData.mainPhone)
+    ) {
+      errs.mainPhone =
+        "Số điện thoại không hợp lệ (dùng định dạng: 0901234567 - 0912345678)";
+    }
+
+    return errs;
+  };
+
+  // Cập nhật input form
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -63,9 +87,14 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
     }));
   };
 
-  // ✅ Gửi form lên server
+  // Gửi form lên server
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setLoading(true);
 
     try {
@@ -91,7 +120,7 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
       <DialogContent dividers>
         <form onSubmit={handleSubmit}>
           <Grid container spacing={2} sx={{ mt: 1 }}>
-            {/* 🏷️ Tên công ty */}
+            {/* Tên công ty */}
             <Grid size={12}>
               <TextField
                 label="Tên công ty"
@@ -100,10 +129,12 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
                 required
                 value={formData.name}
                 onChange={handleChange}
+                error={!!errors.name}
+                helperText={errors.name}
               />
             </Grid>
 
-            {/* 💳 Mã số thuế */}
+            {/* Mã số thuế */}
             <Grid size={6}>
               <TextField
                 label="Mã số thuế"
@@ -114,41 +145,7 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
               />
             </Grid>
 
-            {/* 📍 Địa chỉ */}
-            <Grid size={6}>
-              <TextField
-                label="Địa chỉ cửa hàng"
-                name="storeAddress"
-                fullWidth
-                value={formData.storeAddress}
-                onChange={handleChange}
-              />
-            </Grid>
-
-            {/* ☎️ Điện thoại */}
-            <Grid size={6}>
-              <TextField
-                label="Số điện thoại"
-                name="mainPhone"
-                fullWidth
-                value={formData.mainPhone}
-                onChange={handleChange}
-              />
-            </Grid>
-
-            {/* 📧 Email */}
-            <Grid size={6}>
-              <TextField
-                label="Email"
-                name="mainEmail"
-                type="email"
-                fullWidth
-                value={formData.mainEmail}
-                onChange={handleChange}
-              />
-            </Grid>
-
-            {/* 🔘 Trạng thái */}
+            {/* Trạng thái */}
             <Grid size={6}>
               <TextField
                 select
@@ -158,12 +155,53 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
                 value={formData.status}
                 onChange={handleChange}
               >
-                <MenuItem value="ACTIVE">Hoạt động</MenuItem>
-                <MenuItem value="INACTIVE">Ngừng hoạt động</MenuItem>
+                <MenuItem value="">== Chọn trạng thái ==</MenuItem>
+                <MenuItem value="ACTIVE">HOẠT ĐỘNG</MenuItem>
+                <MenuItem value="INACTIVE">NGỪNG HOẠT ĐỘNG</MenuItem>
               </TextField>
             </Grid>
 
-            {/* 📝 Mô tả */}
+            {/* Điện thoại */}
+            <Grid size={6}>
+              <TextField
+                label="Số điện thoại"
+                name="mainPhone"
+                fullWidth
+                required
+                value={formData.mainPhone}
+                onChange={handleChange}
+                error={!!errors.mainPhone}
+                helperText={errors.mainPhone}
+              />
+            </Grid>
+
+            {/* Email */}
+            <Grid size={6}>
+              <TextField
+                label="Email"
+                name="mainEmail"
+                type="email"
+                fullWidth
+                required
+                value={formData.mainEmail}
+                onChange={handleChange}
+                error={!!errors.mainEmail}
+                helperText={errors.mainEmail}
+              />
+            </Grid>
+
+            {/* Địa chỉ */}
+            <Grid size={12}>
+              <TextField
+                label="Địa chỉ cửa hàng"
+                name="storeAddress"
+                fullWidth
+                value={formData.storeAddress}
+                onChange={handleChange}
+              />
+            </Grid>
+
+            {/* Mô tả */}
             <Grid size={12}>
               <TextField
                 label="Mô tả"

@@ -1,4 +1,3 @@
-// 📁 src/pages/admin/Distributor/components/DistributorAddModal/DistributorAddModal.tsx
 import React, { useEffect, useState } from "react";
 import {
   Dialog,
@@ -31,6 +30,52 @@ const DistributorAddModal: React.FC<DistributorAddModalProps> = ({
   const [formData, setFormData] = useState<Partial<Distributor>>({});
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<any>({});
+
+  const validate = () => {
+    const errs: any = {};
+
+    // Bắt buộc
+    if (!formData.name?.trim()) errs.name = "Vui lòng nhập tên nhà phân phối";
+    if (!formData.companyId?._id) errs.companyId = "Vui lòng chọn công ty";
+    if (!formData.status?.trim()) errs.status = "Vui lòng chọn trạng thái";
+
+    // Optional: validate phone nếu có
+    if (formData.phone) {
+      if (!/^(\d{9,12})(\s-\s\d{9,12})*$/.test(formData.phone)) {
+        errs.phone =
+          "Số điện thoại không hợp lệ (định dạng: 0901234567 hoặc 0901234567 - 0912345678 - ...)";
+      }
+    }
+
+    // Optional: validate email nếu có
+    if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
+      errs.email = "Email không hợp lệ";
+    }
+
+    return errs;
+  };
+
+  const handleSubmit = async () => {
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setLoading(true);
+    try {
+      if (editData) {
+        await distributorService.update(editData._id, formData);
+      } else {
+        await distributorService.create(formData);
+      }
+      onSuccess();
+    } catch (err) {
+      console.error(err);
+      alert("Có lỗi xảy ra khi lưu nhà phân phối");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     setFormData(editData || {});
@@ -49,23 +94,7 @@ const DistributorAddModal: React.FC<DistributorAddModalProps> = ({
 
   const handleChange = (field: keyof Distributor, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleSubmit = async () => {
-    setLoading(true);
-    try {
-      if (editData) {
-        await distributorService.update(editData._id, formData);
-      } else {
-        await distributorService.create(formData);
-      }
-      onSuccess();
-    } catch (err) {
-      console.error(err);
-      alert("Có lỗi xảy ra khi lưu nhà phân phối");
-    } finally {
-      setLoading(false);
-    }
+    setErrors((prev: any) => ({ ...prev, [field]: "" }));
   };
 
   return (
@@ -79,8 +108,11 @@ const DistributorAddModal: React.FC<DistributorAddModalProps> = ({
             <TextField
               label="Tên nhà phân phối"
               fullWidth
+              required
               value={formData.name || ""}
               onChange={(e) => handleChange("name", e.target.value)}
+              error={!!errors.name}
+              helperText={errors.name}
             />
           </Grid>
           <Grid size={12}>
@@ -88,10 +120,13 @@ const DistributorAddModal: React.FC<DistributorAddModalProps> = ({
               select
               label="Thuộc công ty"
               fullWidth
+              required
               value={formData.companyId?._id || ""}
               onChange={(e) =>
                 handleChange("companyId", { _id: e.target.value })
               }
+              error={!!errors.companyId}
+              helperText={errors.companyId}
             >
               {companies.map((c) => (
                 <MenuItem key={c._id} value={c._id}>
@@ -139,9 +174,12 @@ const DistributorAddModal: React.FC<DistributorAddModalProps> = ({
               fullWidth
               value={formData.status || "ACTIVE"}
               onChange={(e) => handleChange("status", e.target.value)}
+              error={!!errors.status}
+              helperText={errors.status}
             >
-              <MenuItem value="ACTIVE">Hoạt động</MenuItem>
-              <MenuItem value="INACTIVE">Ngừng hoạt động</MenuItem>
+              <MenuItem value="">== Chọn trạng thái ==</MenuItem>
+              <MenuItem value="ACTIVE">HOẠT ĐỘNG</MenuItem>
+              <MenuItem value="INACTIVE">NGỪNG HOẠT ĐỘNG</MenuItem>
             </TextField>
           </Grid>
         </Grid>
