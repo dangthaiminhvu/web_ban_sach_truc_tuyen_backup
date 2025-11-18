@@ -1,9 +1,12 @@
-import { Breadcrumbs, Button, Typography, Box, Grid, Tabs, Tab, Link, Container } from "@mui/material";
-import { Link as RouterLink, useLocation } from "react-router-dom";
+import { Typography, Box, Grid, Container } from "@mui/material";
 import { useState } from "react";
 import BookCard from "../../components/common/BookCard/BookCard";
 import type { Book } from "../../types/Book";
 import testProductImage from "../../assets/test_product.png";
+import ProductSidebar from "./components/ProductSidebar";
+import Breadcrumbs from "../../components/common/Breadcrumbs";
+import FilterTabs, { type FilterTabItem } from "./components/FilterTabs";
+import ViewMoreLink from "./components/ViewMoreLink";
 
 type CategoryConfig = {
   label: string;
@@ -78,12 +81,6 @@ const categories: Record<string, CategoryConfig> = {
   }
 };
 
-// Helper function để extract categoryKey từ path
-const getCategoryKeyFromPath = (path: string): string | null => {
-  const match = path.match(/^\/products\/([^\/]+)$/);
-  return match ? match[1] : null;
-};
-
 // Danh sách menu sidebar
 const sidebarMenuItems = [
   { label: "TRANG CHỦ", to: "/" },
@@ -99,7 +96,7 @@ const sidebarMenuItems = [
 ];
 
 // Tabs filter cho mỗi category
-const filterTabs = [
+const filterTabs: FilterTabItem[] = [
   { label: "Mới/Nổi bật", value: "new" },
   { label: "Bán chạy nhất", value: "bestseller" },
   { label: "Giảm giá nhiều", value: "discount" },
@@ -131,12 +128,8 @@ const mockBooks: Book[] = Array.from({ length: 8 }).map((_, i) => ({
 }));
 
 export default function AllProducts() {
-  const location = useLocation();
-  const currentPath = location.pathname;
-
   // Mỗi category có filter riêng
   const [categoryFilters, setCategoryFilters] = useState<Record<string, string>>({});
-  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
 
   const handleFilterChange = (categoryKey: string, newValue: string) => {
     setCategoryFilters((prev) => ({
@@ -148,100 +141,17 @@ export default function AllProducts() {
   return (
     <Container maxWidth="lg" sx={{ py: 2 }}>
       {/* Breadcrumbs */}
-      <Breadcrumbs sx={{ mb: 2 }}>
-        <Button component={RouterLink} to="/" size="small" sx={{ textTransform: "none" }}>
-          <Typography color="text.primary">Trang chủ</Typography>
-        </Button>
-        <Button component={RouterLink} to="/products" size="small" sx={{ textTransform: "none" }}>
-          <Typography color="text.primary">Danh mục</Typography>
-        </Button>
-        <Typography color="text.primary" sx={{ fontWeight: 600 }}>
-          Tất cả sản phẩm
-        </Typography>
-      </Breadcrumbs>
+      <Breadcrumbs
+        items={[
+          { label: "Danh mục", to: "/products" },
+          { label: "Tất cả sản phẩm" },
+        ]}
+      />
 
       <Grid container spacing={3}>
         {/* Danh mục sản phẩm */}
         <Grid size={{ xs: 12, md: 3 }}>
-          <Box sx={{
-            display: "flex",
-            justifyContent: "center",
-            backgroundColor: "#D3D3D3",
-            borderRadius: "6px 6px 0 0"
-          }}>
-            <Typography variant="h6"
-              sx={{ fontWeight: 600, fontSize: 16, padding: 1 }}>
-              DANH MỤC SẢN PHẨM
-            </Typography>
-          </Box>
-          <Box sx={{ backgroundColor: "#ffffff", borderRadius: "0 0 6px 6px", p: 2 }}>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-              {sidebarMenuItems.map((item) => {
-                const categoryKey = getCategoryKeyFromPath(item.to);
-                const isActive = item.to === currentPath;
-                const shouldShowSubCategories = categoryKey && (categoryKey === hoveredCategory);
-                const subCategories = categoryKey ? categories[categoryKey]?.subCategories : undefined;
-
-                return (
-                  <Box key={item.to}>
-                    <Button
-                      component={RouterLink}
-                      to={item.to}
-                      onMouseEnter={() => categoryKey && setHoveredCategory(categoryKey)}
-                      onMouseLeave={() => setHoveredCategory(null)}
-                      sx={{
-                        justifyContent: "flex-start",
-                        color: isActive ? "primary.main" : "text.primary",
-                        fontWeight: isActive ? 600 : 400,
-                        fontSize: 14,
-                        px: 1.5,
-                        py: 1,
-                        width: "100%",
-                        "&:hover": {
-                          backgroundColor: "rgba(4, 109, 53, 0.1)",
-                          color: "primary.main",
-                        },
-                      }}>
-                      {item.label}
-                    </Button>
-                    {/* Hiển thị subcategories khi hover */}
-                    {shouldShowSubCategories && subCategories && (
-                      <Box
-                        sx={{ pl: 3, display: "flex", flexDirection: "column", gap: 0.5 }}
-                        onMouseEnter={() => categoryKey && setHoveredCategory(categoryKey)}
-                        onMouseLeave={() => setHoveredCategory(null)}
-                      >
-                        {Object.entries(subCategories).map(([subKey, subValue]) => {
-                          const subPath = `/products/${categoryKey}/${subKey}`;
-                          return (
-                            <Button
-                              key={subKey}
-                              component={RouterLink}
-                              to={subPath}
-                              sx={{
-                                textTransform: "none",
-                                justifyContent: "flex-start",
-                                color: "text.primary",
-                                fontWeight: 400,
-                                fontSize: 14,
-                                minHeight: "auto",
-                                "&:hover": {
-                                  backgroundColor: "rgba(4, 109, 53, 0.08)",
-                                  color: "primary.main",
-                                },
-                              }}
-                            >
-                              {subValue.label}
-                            </Button>
-                          );
-                        })}
-                      </Box>
-                    )}
-                  </Box>
-                );
-              })}
-            </Box>
-          </Box>
+          <ProductSidebar categories={categories} sidebarMenuItems={sidebarMenuItems} />
         </Grid>
 
         {/* Danh sách sách theo category */}
@@ -256,7 +166,6 @@ export default function AllProducts() {
           {/* Hiển thị từng category */}
           {Object.entries(categories).map(([categoryKey, categoryConfig]) => (
             <Box key={categoryKey} sx={{ mb: "18px", backgroundColor: "#ffffff", borderRadius: "6px" }}>
-              {/* Tiêu đề category và tabs filter */}
               <Box
                 sx={{
                   display: "flex",
@@ -268,6 +177,7 @@ export default function AllProducts() {
                   borderRadius: "6px 6px 0 0",
                 }}
               >
+                {/* Tiêu đề category */}
                 <Typography
                   variant="h6"
                   sx={{
@@ -281,24 +191,14 @@ export default function AllProducts() {
                 </Typography>
 
                 {/* Tabs filter */}
-                <Tabs
+                <FilterTabs
+                  tabs={filterTabs.map((tab) => ({
+                    ...tab,
+                    to: `/products/${categoryKey}?sort_by=${tab.value}`, // TODO: fix sau, ấn vào filter vẫn ở trang all products
+                  }))}
                   value={categoryFilters[categoryKey] || "new"}
                   onChange={(_event, newValue) => handleFilterChange(categoryKey, newValue)}
-                  sx={{
-                    minHeight: "auto",
-                    "& .MuiTab-root": {
-                      minHeight: "auto",
-                      padding: "6px 12px",
-                      fontSize: 13,
-                      textTransform: "none",
-                      fontWeight: 500,
-                    },
-                  }}
-                >
-                  {filterTabs.map((tab) => (
-                    <Tab key={tab.value} label={tab.label} value={tab.value} />
-                  ))}
-                </Tabs>
+                />
               </Box>
 
               {/* Danh sách sách */}
@@ -314,23 +214,7 @@ export default function AllProducts() {
               </Grid>
 
               {/* Link "Xem tất cả" */}
-              <Box sx={{ textAlign: "right", p: "15px" }}>
-                <Link
-                  component={RouterLink}
-                  to={`/products/${categoryKey}`}
-                  sx={{
-                    color: "#000000",
-                    textDecoration: "none",
-                    fontSize: 14,
-                    fontWeight: 500,
-                    "&:hover": {
-                      color: "primary.main",
-                    },
-                  }}
-                >
-                  Xem tất cả →
-                </Link>
-              </Box>
+              <ViewMoreLink to={`/products/${categoryKey}`} />
             </Box>
           ))}
         </Grid>

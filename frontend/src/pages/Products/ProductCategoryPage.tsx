@@ -1,9 +1,13 @@
-import { Box, Breadcrumbs, Button, Typography, Grid, Tabs, Tab, Checkbox, FormControlLabel, Container, Divider } from "@mui/material";
-import { Link as RouterLink, useParams } from "react-router-dom";
-import { useState } from "react";
+import { Box, Typography, Grid, Checkbox, FormControlLabel, Container, Divider } from "@mui/material";
+import { useParams } from "react-router-dom";
+import { useState, useMemo } from "react";
 import BookCard from "../../components/common/BookCard/BookCard";
 import type { Book } from "../../types/Book";
 import testProductImage from "../../assets/test_product.png";
+import ProductSidebar from "./components/ProductSidebar";
+import Breadcrumbs, { type BreadcrumbItem } from "../../components/common/Breadcrumbs";
+import FilterTabs, { type FilterTabItem } from "./components/FilterTabs";
+import Pagination from "./components/Pagination";
 
 type CategoryConfig = {
     label: string;
@@ -78,12 +82,6 @@ const categories: Record<string, CategoryConfig> = {
     }
 };
 
-// Helper function để extract categoryKey từ path
-const getCategoryKeyFromPath = (path: string): string | null => {
-    const match = path.match(/^\/products\/([^\/]+)$/);
-    return match ? match[1] : null;
-};
-
 // Danh sách menu sidebar
 const sidebarMenuItems = [
     { label: "TRANG CHỦ", to: "/" },
@@ -114,7 +112,7 @@ const priceRanges = [
 ];
 
 // Tabs filter
-const filterTabs = [
+const filterTabs: FilterTabItem[] = [
     { label: "Mới/Nổi bật", value: "new" },
     { label: "Bán chạy nhất", value: "bestseller" },
     { label: "Giảm giá nhiều", value: "discount" },
@@ -135,7 +133,7 @@ const mockBooks: Book[] = Array.from({ length: 50 }).map((_, i) => ({
     pageNumber: 200 + i,
     weight: 300 + i * 10,
     bookCover: i % 2 === 0 ? "Hardcover" : "Paperback",
-    coverImageUrl: testProductImage, // Sử dụng ảnh đã import từ assets
+    coverImageUrl: testProductImage,
     reviewImageUrls: [],
     averageRating: 4.2 + (i % 3) * 0.1,
     tag: i % 2 === 0 ? "Bán chạy" : "Mới",
@@ -154,7 +152,6 @@ const ProductCategoryPage = () => {
     const [selectedPublishers, setSelectedPublishers] = useState<string[]>([]);
     const [selectedPriceRanges, setSelectedPriceRanges] = useState<string[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
     const booksPerPage = 20;
 
     // Nếu danh mục không tồn tại, hiển thị thông báo
@@ -167,7 +164,33 @@ const ProductCategoryPage = () => {
     }
 
     const title = subCategoryInfo?.label ?? categoryInfo.label;
-    const currentPath = subCategory ? `/products/${category}/${subCategory}` : `/products/${category}`;
+
+    // Tạo breadcrumb items
+    const breadcrumbItems: BreadcrumbItem[] = useMemo(() => {
+      const items: BreadcrumbItem[] = [
+        { label: "Danh mục", to: "/products" },
+      ];
+
+      // Thêm category nếu có
+      if (category) {
+        items.push({
+          label: categoryInfo.label,
+          to: `/products/${category}`,
+        });
+      }
+
+      // Thêm subcategory nếu có
+      if (subCategory && subCategoryInfo) {
+        items.push({
+          label: subCategoryInfo.label,
+        });
+      } else if (category) {
+        // Nếu chỉ có category, đánh dấu nó là item cuối cùng bằng cách xóa to
+        items[items.length - 1].to = undefined;
+      }
+
+      return items;
+    }, [category, subCategory, categoryInfo, subCategoryInfo]);
 
     // Tính toán sách hiển thị theo pagination
     const indexOfLastBook = currentPage * booksPerPage; // Tính toán index của sách cuối cùng trên trang hiện tại
@@ -201,128 +224,13 @@ const ProductCategoryPage = () => {
     return (
         <Container maxWidth="lg" sx={{ py: 2 }}>
             {/* Breadcrumbs */}
-            <Breadcrumbs sx={{ mb: 2 }}>
-                <Button component={RouterLink} to="/" size="small" sx={{ textTransform: "none" }}>
-                    <Typography color="text.primary">Trang chủ</Typography>
-                </Button>
-                <Button component={RouterLink} to="/products" size="small" sx={{ textTransform: "none" }}>
-                    <Typography color="text.primary">Danh mục</Typography>
-                </Button>
-                {/* Hiển thị tên category nếu đang ở trang category */}
-                {category && <Button component={RouterLink} to={`/products/${category}`} size="small" sx={{ textTransform: "none" }}>
-                    <Typography color="text.secondary">{categoryInfo.label}</Typography>
-                </Button>}
-                {/* Chỉ hiển thị sub category tương ứng nếu đang ở trang sub category */}
-                {subCategory && subCategoryInfo && (
-                    <Button component={RouterLink} to={`/products/${category}/${subCategory}`} size="small" sx={{ textTransform: "none" }}>
-                        <Typography color="text.secondary">{subCategoryInfo.label}</Typography>
-                    </Button>
-                )}
-            </Breadcrumbs>
+            <Breadcrumbs items={breadcrumbItems} />
 
             <Grid container spacing={3}>
                 <Grid size={{ xs: 12, md: 3 }}>
                     {/* Danh mục sản phẩm */}
                     <Box sx={{ mb: 2 }}>
-                        <Box
-                            sx={{
-                                display: "flex",
-                                justifyContent: "center",
-                                backgroundColor: "#D3D3D3",
-                                borderRadius: "6px 6px 0 0",
-                            }}
-                        >
-                            <Typography
-                                variant="h6"
-                                sx={{
-                                    fontWeight: 700,
-                                    fontSize: 16,
-                                    padding: 1,
-                                }}
-                            >
-                                DANH MỤC SẢN PHẨM
-                            </Typography>
-                        </Box>
-                        <Box sx={{ backgroundColor: "#ffffff", borderRadius: "0 0 6px 6px", p: 2 }}>
-                            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                                {sidebarMenuItems.map((item) => {
-                                    const categoryKey = getCategoryKeyFromPath(item.to);
-                                    const isActive = item.to === currentPath;
-                                    const shouldShowSubCategories = categoryKey && (categoryKey === category || categoryKey === hoveredCategory);
-                                    const subCategories = categoryKey ? categories[categoryKey]?.subCategories : undefined;
-
-                                    return (
-                                        <Box key={item.to}>
-                                            <Button
-                                                component={RouterLink}
-                                                to={item.to}
-                                                onMouseEnter={() => categoryKey && setHoveredCategory(categoryKey)}
-                                                onMouseLeave={() => {
-                                                    if (categoryKey !== category) {
-                                                        setHoveredCategory(null);
-                                                    }
-                                                }}
-                                                sx={{
-                                                    textTransform: "none",
-                                                    justifyContent: "flex-start",
-                                                    color: isActive ? "primary.main" : "text.primary",
-                                                    fontWeight: isActive ? 600 : 400,
-                                                    fontSize: 14,
-                                                    px: 1.5,
-                                                    py: 1,
-                                                    width: "100%",
-                                                    "&:hover": {
-                                                        backgroundColor: "rgba(4, 109, 53, 0.1)",
-                                                        color: "primary.main",
-                                                    },
-                                                }}
-                                            >
-                                                {item.label}
-                                            </Button>
-                                            {/* Hiển thị subcategories khi đang ở category đó hoặc khi hover */}
-                                            {shouldShowSubCategories && subCategories && (
-                                                <Box
-                                                    sx={{ pl: 3, display: "flex", flexDirection: "column", gap: 0.5 }}
-                                                    onMouseEnter={() => categoryKey && setHoveredCategory(categoryKey)}
-                                                    onMouseLeave={() => {
-                                                        if (categoryKey !== category) {
-                                                            setHoveredCategory(null);
-                                                        }
-                                                    }}>
-                                                    {/* Lấy key và value của subCategories */}
-                                                    {Object.entries(subCategories).map(([subKey, subValue]) => {
-                                                        const subPath = `/products/${categoryKey}/${subKey}`;
-                                                        const isSubActive = subPath === currentPath;
-                                                        return (
-                                                            <Button
-                                                                key={subKey}
-                                                                component={RouterLink}
-                                                                to={subPath}
-                                                                sx={{
-                                                                    textTransform: "none",
-                                                                    justifyContent: "flex-start",
-                                                                    color: isSubActive ? "primary.main" : "text.primary",
-                                                                    fontWeight: isSubActive ? 600 : 400,
-                                                                    fontSize: 14,
-                                                                    minHeight: "auto",
-                                                                    "&:hover": {
-                                                                        backgroundColor: "rgba(4, 109, 53, 0.08)",
-                                                                        color: "primary.main",
-                                                                    },
-                                                                }}
-                                                            >
-                                                                {subValue.label}
-                                                            </Button>
-                                                        );
-                                                    })}
-                                                </Box>
-                                            )
-                                            }
-                                        </Box>
-                                    );
-                                })}
-                            </Box>
-                        </Box>
+                        <ProductSidebar categories={categories} sidebarMenuItems={sidebarMenuItems} />
                     </Box>
 
                     {/* LỌC SẢN PHẨM */}
@@ -336,7 +244,7 @@ const ProductCategoryPage = () => {
                     >
                         <Typography
                             sx={{
-                                fontWeight: 700,
+                                fontWeight: 600,
                                 fontSize: 16,
                                 padding: 1,
                             }}
@@ -344,11 +252,11 @@ const ProductCategoryPage = () => {
                             LỌC SẢN PHẨM
                         </Typography>
                     </Box>
-                    <Box sx={{ backgroundColor: "#ffffff", borderRadius: "0 0 6px 6px", p: 2 }}>
+                    <Box sx={{ backgroundColor: "#ffffff", borderRadius: "0 0 6px 6px", px: 3, py: 2 }}>
                         {/* NHÀ XUẤT BẢN */}
                         <Typography
                             sx={{
-                                fontWeight: 700,
+                                fontWeight: 600,
                                 mb: 1,
                                 textTransform: "uppercase",
                                 fontSize: 14,
@@ -447,7 +355,7 @@ const ProductCategoryPage = () => {
                             <Typography
                                 variant="h6"
                                 sx={{
-                                    fontWeight: 700,
+                                    fontWeight: 600,
                                     color: "primary.main",
                                     textTransform: "uppercase",
                                 }}
@@ -455,36 +363,16 @@ const ProductCategoryPage = () => {
                                 {title}
                             </Typography>
 
-                            {/* Demo: Tabs filter, sẽ fix sau khi có API */}
-                            <Tabs
+                            <FilterTabs
+                                tabs={filterTabs.map((tab) => ({
+                                    ...tab,
+                                    to: subCategory
+                                        ? `/products/${category}/${subCategory}?sort_by=${tab.value}`
+                                        : `/products/${category}?sort_by=${tab.value}`,
+                                }))}
                                 value={selectedFilter}
                                 onChange={handleFilterChange}
-                                sx={{
-                                    minHeight: "auto",
-                                    "& .MuiTab-root": {
-                                        minHeight: "auto",
-                                        padding: "6px 12px",
-                                        fontSize: 13,
-                                        textTransform: "none",
-                                        fontWeight: 500,
-                                    },
-                                }}
-                            >
-                                {/* Lấy filter từ query params và chuyển hướng đến trang tương ứng */}
-                                {filterTabs.map((tab) => (
-                                    <Tab key={tab.value}
-                                        label={tab.label}
-                                        value={tab.value}
-                                        component={RouterLink}
-                                        to={`/products/${category}/${subCategory}?sort_by=${tab.value}`}
-                                        sx={{
-                                            textTransform: "none",
-                                            fontSize: 13,
-                                            fontWeight: 500,
-                                        }}
-                                    />
-                                ))}
-                            </Tabs>
+                            />
                         </Box>
 
                         {/* Danh sách sách */}
@@ -499,59 +387,12 @@ const ProductCategoryPage = () => {
                             ))}
                         </Grid>
 
-                        {/* Demo: Pagination, sẽ fix sau khi có API */}
-                        <Box
-                            sx={{
-                                display: "flex",
-                                justifyContent: "flex-end",
-                                alignItems: "center",
-                                gap: 1,
-                                p: "15px",
-                            }}
-                        >
-                            {Array.from({ length: Math.min(totalPages, 3) }, (_, i) => i + 1).map((pageNum) => (
-                                <Button
-                                    key={pageNum}
-                                    onClick={() => setCurrentPage(pageNum)}
-                                    sx={{
-                                        minWidth: "32px",
-                                        height: "32px",
-                                        backgroundColor: currentPage === pageNum ? "primary.main" : "transparent",
-                                        color: currentPage === pageNum ? "#fff" : "text.primary",
-                                        border: currentPage === pageNum ? "none" : "1px solid #ddd",
-                                        borderRadius: "4px",
-                                        fontSize: 14,
-                                        fontWeight: currentPage === pageNum ? 600 : 400,
-                                        "&:hover": {
-                                            backgroundColor: currentPage === pageNum ? "primary.dark" : "rgba(0,0,0,0.04)",
-                                        },
-                                    }}
-                                >
-                                    {pageNum}
-                                </Button>
-                            ))}
-                            {totalPages > 3 && currentPage < totalPages && (
-                                <>
-                                    {currentPage > 3 && <Typography sx={{ px: 1 }}>...</Typography>}
-                                    <Button
-                                        onClick={() => setCurrentPage(currentPage + 1)}
-                                        sx={{
-                                            minWidth: "auto",
-                                            height: "32px",
-                                            padding: "0 12px",
-                                            color: "text.primary",
-                                            fontSize: 14,
-                                            textTransform: "none",
-                                            "&:hover": {
-                                                backgroundColor: "rgba(0,0,0,0.04)",
-                                            },
-                                        }}
-                                    >
-                                        Sau
-                                    </Button>
-                                </>
-                            )}
-                        </Box>
+                        {/* Pagination */}
+                        <Pagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            onPageChange={setCurrentPage}
+                        />
                     </Box>
                 </Grid>
             </Grid>
