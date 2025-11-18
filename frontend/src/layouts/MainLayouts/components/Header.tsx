@@ -221,42 +221,11 @@ export default function Header(): JSX.Element {
             </Grid>
 
             {/* Thanh tìm kiếm */}
-<<<<<<< HEAD
-            <Grid
-              size={
-                currentUser &&
-                ["ADMIN", "MANAGER"].includes(
-                  typeof currentUser.role === "string" ? currentUser.role.toUpperCase() : ""
-                )
-                  ? 8
-                  : 8.5
-              }
-            >
-=======
-
-            <Grid size={currentUser && can("admin_panel", "read") ? 8 : 8.5}>
->>>>>>> develop
+<Grid size={currentUser && can("admin_panel", "read") ? 8 : 8.5}>
               <SearchBar />
             </Grid>
 
             {/* Nút Admin / Manager (chỉ hiện khi có role) */}
-<<<<<<< HEAD
-            {currentUser &&
-              ["ADMIN", "MANAGER"].includes(
-                typeof currentUser.role === "string" ? currentUser.role.toUpperCase() : ""
-              ) && (
-                <Grid
-                  size={0.5}
-                  sx={{ display: "flex", justifyContent: "center" }}
-                >
-                  <Tooltip title="Admin / Manager">
-                    <IconButton color="primary" component={Link} to="/admin">
-                      <ShieldIcon fontSize="medium" />
-                    </IconButton>
-                  </Tooltip>
-                </Grid>
-              )}
-=======
             {currentUser && can("admin_panel", "read") && (
               <Grid
                 size={0.5}
@@ -269,8 +238,6 @@ export default function Header(): JSX.Element {
                 </Tooltip>
               </Grid>
             )}
->>>>>>> develop
-
             {/* 3 nút icon (Notifications, Cart, Account) */}
             <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
               <IconButton color="inherit" component={Link} to="/notifications">
