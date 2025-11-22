@@ -221,7 +221,7 @@ export default function Header(): JSX.Element {
             </Grid>
 
             {/* Thanh tìm kiếm */}
-<Grid size={currentUser && can("admin_panel", "read") ? 8 : 8.5}>
+            <Grid size={currentUser && can("admin_panel", "read") ? 8 : 8.5}>
               <SearchBar />
             </Grid>
 
@@ -238,6 +238,7 @@ export default function Header(): JSX.Element {
                 </Tooltip>
               </Grid>
             )}
+            
             {/* 3 nút icon (Notifications, Cart, Account) */}
             <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
               <IconButton color="inherit" component={Link} to="/notifications">
@@ -447,16 +448,16 @@ export default function Header(): JSX.Element {
 
                   // đảm bảo các phần tử con sẽ kế thừa màu; không đặt z-index phức tạp
                   "& .MuiListItemText-root, & .MuiTypography-root, & a, & span, & .MuiListItemIcon-root, & .MuiSvgIcon-root":
-                    {
-                      color: "inherit",
-                      WebkitTextFillColor: "inherit",
-                      transition:
-                        "color 300ms cubic-bezier(0.2,0.8,0.2,1) !important",
-                      transitionDelay: "0ms",
-                      opacity: 1,
-                      visibility: "visible",
-                      mixBlendMode: "normal",
-                    },
+                  {
+                    color: "inherit",
+                    WebkitTextFillColor: "inherit",
+                    transition:
+                      "color 300ms cubic-bezier(0.2,0.8,0.2,1) !important",
+                    transitionDelay: "0ms",
+                    opacity: 1,
+                    visibility: "visible",
+                    mixBlendMode: "normal",
+                  },
 
                   // khi hover: phóng to background (từ dưới lên) và ép chữ/icon thành trắng
                   "&:hover": {
