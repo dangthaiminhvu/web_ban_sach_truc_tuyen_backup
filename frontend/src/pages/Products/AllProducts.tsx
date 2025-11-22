@@ -3,7 +3,7 @@ import { useState } from "react";
 import BookCard from "../../components/common/BookCard/BookCard";
 import type { Book } from "../../types/Book";
 import testProductImage from "../../assets/test_product.png";
-import ProductSidebar from "./components/ProductSidebar";
+import ProductSidebar from "../../components/common/ProductSidebar/ProductSidebar";
 import Breadcrumbs from "../../components/common/Breadcrumbs";
 import FilterTabs, { type FilterTabItem } from "./components/FilterTabs";
 import ViewMoreLink from "./components/ViewMoreLink";

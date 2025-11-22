@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import BookCard from "../../components/common/BookCard/BookCard";
 import type { Book } from "../../types/Book";
 import testProductImage from "../../assets/test_product.png";
-import ProductSidebar from "./components/ProductSidebar";
+import ProductSidebar from "../../components/common/ProductSidebar/ProductSidebar";
 import Breadcrumbs, { type BreadcrumbItem } from "../../components/common/Breadcrumbs";
 import FilterTabs, { type FilterTabItem } from "./components/FilterTabs";
 import Pagination from "./components/Pagination";
