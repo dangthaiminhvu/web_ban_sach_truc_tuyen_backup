@@ -34,8 +34,6 @@ export default function ProductSidebar({ categories, sidebarMenuItems }: Product
   const currentPath = location.pathname;
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
 
-  // Extract category từ currentPath để hiển thị subcategories khi đang ở category đó
-  // Bao gồm cả trường hợp đang ở subcategory
   const currentCategoryKey = getCategoryKeyFromCurrentPath(currentPath);
 
   return (
@@ -44,7 +42,7 @@ export default function ProductSidebar({ categories, sidebarMenuItems }: Product
         sx={{
           display: "flex",
           justifyContent: "center",
-          backgroundColor: "#D3D3D3",
+          backgroundColor: "#CCCCCC",
           borderRadius: "6px 6px 0 0",
         }}
       >

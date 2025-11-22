@@ -141,6 +141,9 @@ const mockBooks: Book[] = Array.from({ length: 50 }).map((_, i) => ({
     price: 48000 + i * 1000,
     oldPrice: 60000 + i * 1000,
     discount: 20,
+    bookType: { id: "type-1", name: "Sách kỹ năng" },
+    publisher: { id: "pub-1", name: "NXB Giáo Dục" },
+    author: { id: "auth-1", name: "Tác giả A" },
 }));
 
 const ProductCategoryPage = () => {
@@ -167,29 +170,29 @@ const ProductCategoryPage = () => {
 
     // Tạo breadcrumb items
     const breadcrumbItems: BreadcrumbItem[] = useMemo(() => {
-      const items: BreadcrumbItem[] = [
-        { label: "Danh mục", to: "/products" },
-      ];
+        const items: BreadcrumbItem[] = [
+            { label: "Danh mục", to: "/products" },
+        ];
 
-      // Thêm category nếu có
-      if (category) {
-        items.push({
-          label: categoryInfo.label,
-          to: `/products/${category}`,
-        });
-      }
+        // Thêm category nếu có
+        if (category) {
+            items.push({
+                label: categoryInfo.label,
+                to: `/products/${category}`,
+            });
+        }
 
-      // Thêm subcategory nếu có
-      if (subCategory && subCategoryInfo) {
-        items.push({
-          label: subCategoryInfo.label,
-        });
-      } else if (category) {
-        // Nếu chỉ có category, đánh dấu nó là item cuối cùng bằng cách xóa to
-        items[items.length - 1].to = undefined;
-      }
+        // Thêm subcategory nếu có
+        if (subCategory && subCategoryInfo) {
+            items.push({
+                label: subCategoryInfo.label,
+            });
+        } else if (category) {
+            // Nếu chỉ có category, đánh dấu nó là item cuối cùng bằng cách xóa to
+            items[items.length - 1].to = undefined;
+        }
 
-      return items;
+        return items;
     }, [category, subCategory, categoryInfo, subCategoryInfo]);
 
     // Tính toán sách hiển thị theo pagination
@@ -350,12 +353,14 @@ const ProductCategoryPage = () => {
                                 p: "13px",
                                 backgroundColor: "#DFDFDF",
                                 borderRadius: "6px 6px 0 0",
+                                gap: 1,
                             }}
                         >
                             <Typography
                                 variant="h6"
                                 sx={{
                                     fontWeight: 600,
+                                    fontSize: 16,
                                     color: "primary.main",
                                     textTransform: "uppercase",
                                 }}

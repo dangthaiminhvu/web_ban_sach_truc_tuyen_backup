@@ -34,6 +34,9 @@ const Home = () => {
     price: 50000 + i * 1000,
     oldPrice: 60000 + i * 1000,
     discount: 10,
+    bookType: { id: "type-1", name: "Sách kỹ năng" }, 
+    publisher: { id: "pub-1", name: "NXB Giáo Dục" },
+    author: { id: "auth-1", name: "Tác giả A" },
   }));
 
   return (
