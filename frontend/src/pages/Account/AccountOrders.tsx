@@ -90,12 +90,12 @@ export default function AccountOrders() {
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Grid container spacing={3}>
         {/* Sidebar */}
-        <Grid size={{ xs: 12, md: 3.2 }}>
+        <Grid size={{ xs: 12, md: 3 }}>
           <AccountSidebar />
         </Grid>
 
         {/* Content */}
-        <Grid size={{ xs: 12, md: 8.8 }}>
+        <Grid size={{ xs: 12, md: 9 }}>
           <Paper elevation={3} sx={{ p: 4, borderRadius: "6px" }}>
             {/* Header */}
             <Box

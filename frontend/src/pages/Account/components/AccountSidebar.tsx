@@ -42,7 +42,7 @@ export default function AccountSidebar({ activePath }: AccountSidebarProps) {
           <Box sx={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 1 }}>
             <Typography sx={{ color: "white" }}>Tài khoản của</Typography>
             <Typography fontWeight="bold" fontSize="1rem" sx={{ color: "white" }}>
-              {user?.firstName} {user?.lastName}
+              {user?.firstName} 
             </Typography>
           </Box>
         </Box>

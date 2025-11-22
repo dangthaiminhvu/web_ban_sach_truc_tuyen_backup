@@ -138,8 +138,6 @@ const Home = () => {
         sx={{
           px: { xs: 2, md: 3 },
           mx: "auto",
-          m: 0,
-          p: 0,
         }}
       >
         <Box
