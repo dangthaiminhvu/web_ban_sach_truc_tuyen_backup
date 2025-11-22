@@ -116,7 +116,6 @@ import {
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
-import cartNoProductImg from "../../assets/cart_no_product.png";
 import testProductImg from "../../assets/test_product.png";
 
 const Cart = () => {
@@ -155,19 +154,19 @@ const Cart = () => {
         sx={{ 
           border: "1px solid #e0e0e0", 
           mb: 4,
-          maxHeight: "652px", 
+          maxHeight: "652px",
           overflowY: "auto"
         }}
       >
-        <Table sx={{ minWidth: 650 }} stickyHeader aria-label="shopping cart table">
+        <Table sx={{ minWidth: 650 }} aria-label="shopping cart table">
           <TableHead>
             <TableRow>
-              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "white", py: 2 }}>Sản phẩm</TableCell>
-              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "white", py: 2 }}>Mô tả</TableCell>
-              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "white", py: 2 }}>Giá</TableCell>
-              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "white", py: 2 }}>Số lượng</TableCell>
-              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "white", py: 2 }}>Tổng</TableCell>
-              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "white", py: 2 }}>Xóa</TableCell>
+              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "#f5f5f5", py: 2 }}>Sản phẩm</TableCell>
+              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "#f5f5f5", py: 2 }}>Mô tả</TableCell>
+              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "#f5f5f5", py: 2 }}>Giá</TableCell>
+              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "#f5f5f5", py: 2 }}>Số lượng</TableCell>
+              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "#f5f5f5", py: 2 }}>Tổng</TableCell>
+              <TableCell align="center" sx={{ fontWeight: "bold", fontSize: "1rem", backgroundColor: "#f5f5f5", py: 2 }}>Xóa</TableCell>
             </TableRow>
           </TableHead>
           
