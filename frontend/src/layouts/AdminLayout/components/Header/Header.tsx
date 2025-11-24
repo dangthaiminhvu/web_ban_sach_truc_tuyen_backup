@@ -31,7 +31,6 @@ interface HeaderProps {
   onToggleSidebar?: () => void;
 }
 
-// Style cho nút cha - giống hệt style của menu item
 const navButtonSx = {
   color: "rgba(0,0,0,0.87)",
   position: "relative",
@@ -87,6 +86,7 @@ const menuItems = [
       { label: "Thể loại", path: "/admin/book-types" },
       { label: "Tác giả", path: "/admin/authors" },
       { label: "Nhà xuất bản", path: "/admin/publishers" },
+      { label: "Loại bìa", path: "/admin/book-covers" },
       { label: "Đánh giá", path: "/admin/books/review" },
     ],
   },

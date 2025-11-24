@@ -3,6 +3,9 @@ import Book from "../models/Book.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
+// ⭐ Thêm middleware discount
+import applyBookDiscount from "../middlewares/applyBookDiscount.js";
+
 const router = express.Router();
 
 /**
@@ -64,6 +67,7 @@ router.post(
   "/",
   verifyToken,
   checkPermission("books", "create"),
+  applyBookDiscount,
   async (req, res) => {
     try {
       const newBook = new Book(req.body);
@@ -83,6 +87,7 @@ router.put(
   "/:id",
   verifyToken,
   checkPermission("books", "update"),
+  applyBookDiscount,
   async (req, res) => {
     try {
       const updatedBook = await Book.findByIdAndUpdate(

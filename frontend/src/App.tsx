@@ -74,6 +74,7 @@ import AdminBookTypes from "./pages/admin/Books/BookTypes.tsx"; // Quản lý th
 import AdminAuthors from "./pages/admin/Books/Authors.tsx"; // Quản lý tác giả
 import AdminPublishers from "./pages/admin/Books/Publishers.tsx"; // Quản lý nhà xuất bản
 import AdminReviews from "./pages/admin/Reviews/Reviews.tsx"; // Quản lý đánh giá sản phẩm
+import AdminBookCovers from "./pages/admin/Books/BookCovers.tsx"; // Quản lý các loại bìa sách
 
 // Quản lý bài viết
 import AdminPosts from "./pages/admin/Posts/Posts.tsx"; // Danh sách bài viết
@@ -151,6 +152,7 @@ const App = () => {
           <Route path="/added-Books" element={<AddedBooks />} />
           <Route path="/coupons" element={<Coupons />} />
           <Route path="/search-orders" element={<SearchOrders />} />
+
           {/* Info & Policies */}
           <Route path="/contact" element={<Contact />} />
           <Route path="/about" element={<About />} />
@@ -160,12 +162,14 @@ const App = () => {
           <Route path="/shipping-methods" element={<ShippingMethods />} />
           <Route path="/return-policy" element={<ReturnPolicy />} />
           <Route path="/purchase-guide" element={<PurchaseGuide />} />
+
           {/* News & Reviews */}
           <Route path="/events" element={<Events />} />
           <Route path="/promotions" element={<Promotions />} />
           <Route path="/recruitment" element={<Recruitment />} />
           <Route path="/article/:id" element={<ArticleDetail />} />
           <Route path="/book-reviews" element={<BookReviews />} />
+
           {/* New Pages */}
           <Route path="/author-corner" element={<AuthorCorner />} />
           <Route path="/reader-corner" element={<ReaderCorner />} />
@@ -210,6 +214,7 @@ const App = () => {
           <Route path="books" element={<AdminBooks />} />
           <Route path="books/review" element={<AdminReviews />} />
           <Route path="book-types" element={<AdminBookTypes />} />
+          <Route path="book-covers" element={<AdminBookCovers />} />
           <Route path="authors" element={<AdminAuthors />} />
           <Route path="publishers" element={<AdminPublishers />} />
 
@@ -235,7 +240,7 @@ const App = () => {
           <Route path="payments" element={<AdminPayments />} />
           <Route path="promotions" element={<AdminPromotions />} />
 
-          {/* ⚙️ Cài đặt hệ thống — chỉ ADMIN được phép */}
+          {/* Cài đặt hệ thống — chỉ ADMIN được phép */}
           <Route
             path="permissions"
             element={

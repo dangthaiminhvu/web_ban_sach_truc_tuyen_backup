@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 import { Navigate } from "react-router-dom";
-import type { Account } from "../types/Account"; // type Account đã có role.permissions
+import type { Account } from "../types/Account";
 
 interface ProtectedRouteProps {
   element: JSX.Element;
