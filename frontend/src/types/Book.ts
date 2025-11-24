@@ -10,7 +10,7 @@ export interface Book {
   size: string;
   pageNumber: number;
   weight: number;
-  bookCover: "Hardcover" | "Paperback" | string;
+  bookCoverId: string;
   coverImageUrl: string;
   reviewImageUrls?: string[];
   averageRating: number;

@@ -155,13 +155,13 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
                 fontSize: 16,
               },
               "& .MuiDataGrid-row:nth-of-type(odd)": {
-                backgroundColor: "#f5f9ff",
+                backgroundColor: "#f0f9f0",
               },
               "& .MuiDataGrid-row:nth-of-type(even)": {
                 backgroundColor: "#ffffff",
               },
               "& .MuiDataGrid-row:hover": {
-                backgroundColor: "#e3f2fd",
+                backgroundColor: "#ebfcebff",
               },
             },
             sx,

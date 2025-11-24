@@ -117,7 +117,7 @@ const Books: React.FC = () => {
         flex: 1,
         renderCell: (params: any) => params.row.bookType?.name,
       },
-      { id: "size", label: "Kích thước", flex: 1 },
+      { id: "size", label: "Kích thước (cm x cm)", flex: 1 },
       { id: "pageNumber", label: "Số trang", flex: 1, align: "right" as const },
       {
         id: "weight",

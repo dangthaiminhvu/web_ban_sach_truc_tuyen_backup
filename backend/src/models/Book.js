@@ -11,7 +11,7 @@ const BookSchema = new mongoose.Schema({
   size: String,
   pageNumber: Number,
   weight: Number,
-  bookCover: { type: String, enum: ["Hardcover", "Paperback"] },
+  bookCoverId: { type: mongoose.Schema.Types.ObjectId, ref: "BookCover" },
   coverImageUrl: String,
   reviewImageUrls: [{ type: String }],
   averageRating: { type: Number, default: 0 },

@@ -16,11 +16,13 @@ import type { Book } from "../../../../../types/Book";
 import type { Author } from "../../../../../types/Author";
 import type { Publisher } from "../../../../../types/Publisher";
 import type { BookType } from "../../../../../types/BookType";
+import type { BookCover } from "../../../../../types/BookCover";
 import { bookService } from "../../../../../services/bookService";
 import { authorService } from "../../../../../services/authorService";
 import { publisherService } from "../../../../../services/publisherService";
 import { bookTypeService } from "../../../../../services/bookTypeService.ts";
 import { uploadFile } from "../../../../../services/uploadService";
+import { bookCoverService } from "../../../../../services/bookCoverService.ts";
 
 interface BookAddModalProps {
   open: boolean;
@@ -37,6 +39,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
 }) => {
   const [authors, setAuthors] = useState<Author[]>([]);
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
+  const [bookCovers, setBookCovers] = useState<BookCover[]>([]);
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -59,7 +62,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       newErrors.pageNumber = "Số trang phải lớn hơn 0";
     if (!formData.weight || formData.weight <= 0)
       newErrors.weight = "Trọng lượng phải lớn hơn 0";
-    if (!formData.bookCover) newErrors.bookCover = "Vui lòng chọn loại bìa";
+    if (!formData.bookCoverId) newErrors.bookCoverId = "Vui lòng chọn loại bìa";
     if (!formData.coverImageUrl)
       newErrors.coverImageUrl = "Vui lòng tải ảnh bìa";
     if (formData.averageRating == null || formData.averageRating < 0)
@@ -81,7 +84,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     size: "",
     pageNumber: 0,
     weight: 0,
-    bookCover: "Paperback",
+    bookCoverId: "",
     coverImageUrl: "",
     reviewImageUrls: [],
     averageRating: 0,
@@ -98,14 +101,17 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
 
     const fetchData = async () => {
       try {
-        const [authorsRes, typesRes, publishersRes] = await Promise.all([
-          authorService.getAll(),
-          bookTypeService.getAll(),
-          publisherService.getAll(),
-        ]);
+        const [authorsRes, typesRes, publishersRes, coversRes] =
+          await Promise.all([
+            authorService.getAll(),
+            bookTypeService.getAll(),
+            publisherService.getAll(),
+            bookCoverService.getAll(),
+          ]);
 
         setAuthors(authorsRes.data || []);
         setBookTypes(typesRes.data || []);
+        setBookCovers(coversRes.data || []);
         setPublishers(publishersRes.data || []);
 
         // Nếu có editData thì load vào form
@@ -120,7 +126,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           size: "",
           pageNumber: 0,
           weight: 0,
-          bookCover: "Paperback",
+          bookCoverId: "",
           coverImageUrl: "",
           reviewImageUrls: [],
           averageRating: 0,
@@ -138,6 +144,10 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
             typeof editData?.bookTypeId === "object"
               ? (editData.bookTypeId as any)?._id
               : editData?.bookTypeId || "",
+          bookCoverId:
+            typeof editData?.bookCoverId === "object"
+              ? (editData.bookCoverId as any)._id
+              : editData?.bookCoverId || "",
           authorId:
             typeof editData?.authorId === "object"
               ? (editData.authorId as any)?._id
@@ -364,7 +374,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
             {/* Kích thước */}
             <Grid size={6}>
               <TextField
-                label="Kích thước"
+                label="Kích thước (cm x cm)"
                 name="size"
                 fullWidth
                 required
@@ -410,17 +420,20 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               <TextField
                 select
                 label="Loại bìa"
-                name="bookCover"
+                name="bookCoverId"
                 fullWidth
                 required
-                value={formData.bookCover}
+                value={formData.bookCoverId}
                 onChange={handleChange}
-                error={!!errors.bookCover}
-                helperText={errors.bookCover}
+                error={!!errors.bookCoverId}
+                helperText={errors.bookCoverId}
               >
                 <MenuItem value="">== Chọn loại bìa ==</MenuItem>
-                <MenuItem value="Hardcover">BÌA CỨNG</MenuItem>
-                <MenuItem value="Paperback">BÌA MỀM</MenuItem>
+                {bookCovers.map((c) => (
+                  <MenuItem key={c._id} value={c._id}>
+                    {c.name}
+                  </MenuItem>
+                ))}
               </TextField>
             </Grid>
 
