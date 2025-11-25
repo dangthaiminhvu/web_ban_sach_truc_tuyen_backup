@@ -41,6 +41,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
             height: "100%",
             objectFit: "contain",
             transition: "all 0.3s ease",
+            padding: hovered ? "5%" : "10%",
           }}
         />
 

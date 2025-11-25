@@ -34,6 +34,12 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
     currentIndex * itemsPerPage + itemsPerPage
   );
 
+  console.log("[BookShowcase]", {
+    title,
+    booksLength: books?.length ?? 0,
+    sample: books?.[0],
+  });
+
   return (
     <Box sx={{ width: "100%", backgroundColor: "#fff", overflow: "hidden" }}>
       {/* Thanh tiêu đề */}
@@ -97,7 +103,7 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
         <Grid container direction="column" spacing={2.5}>
           {visibleProducts.length > 0 ? (
             visibleProducts.map((book) => (
-              <Grid key={book.id} size={{ xs: 12 }}>
+              <Grid key={book._id} size={{ xs: 12 }}>
                 <BookCard
                   book={book}
                   onClick={() => console.log("Click", book.title)}
