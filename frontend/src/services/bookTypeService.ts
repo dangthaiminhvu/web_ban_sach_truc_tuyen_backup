@@ -7,6 +7,13 @@ export const bookTypeService = {
     return res.data; // { success, data, message }
   },
 
+  getParents: async () => {
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.bookTypes}/parents`
+    );
+    return res.data;
+  },
+
   create: async (data: Partial<BookType>) => {
     const res = await AppConfig.api.post(AppConfig.routes.bookTypes, data);
     return res.data;

@@ -1,4 +1,3 @@
-// 📁 src/services/bookService.ts
 import { AppConfig } from "../config/appConfig";
 import type { Book } from "../types/Book";
 
@@ -20,6 +19,27 @@ export const bookService = {
   ): Promise<{ success: boolean; data: Book; message?: string }> => {
     const res = await AppConfig.api.get(`${AppConfig.routes.books}/${id}`);
     return { success: true, data: res.data };
+  },
+
+  getByType: async (
+    typeId: string,
+    sort: "latest" | "top" = "latest",
+    limit: number = 10
+  ): Promise<{ success: boolean; data: Book[]; message?: string }> => {
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.books}/by-type/${typeId}?sort=${sort}&limit=${limit}`
+    );
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+    };
+  },
+
+  getByParentType: async (parentTypeId: string, limit = 12) => {
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.books}/by-parent-type/${parentTypeId}?limit=${limit}`
+    );
+    return res.data; // { success, data, count, message? }
   },
 
   create: async (

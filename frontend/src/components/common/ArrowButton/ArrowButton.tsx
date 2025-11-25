@@ -3,6 +3,27 @@ import { IconButton } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+/**
+ * ArrowButton Component
+ * --------------------
+ * Nút mũi tên đơn giản để điều hướng (ví dụ: carousel, slider):
+ * - Hiển thị mũi tên trái hoặc phải dựa trên prop `direction`.
+ * - Có hiệu ứng hover: đổi màu nền sang primary, chữ/biểu tượng đổi sang trắng.
+ *
+ * Props có thể truyền vào để tùy chỉnh:
+ * - direction?: "left" | "right"
+ *     Xác định hướng mũi tên hiển thị (mặc định: "left")
+ * - onClick?: () => void
+ *     Hàm callback khi người dùng click vào nút
+ * - size?: number
+ *     Kích thước icon mũi tên (mặc định: 20)
+ *
+ * Lưu ý:
+ * - Màu sắc mặc định được lấy từ theme (`theme.palette.primary.main`)
+ * - Nút có chiều rộng 32px, cao 48px, không bo góc, viền primary
+ * - Có thể sử dụng bất kỳ ReactNode nào bên trong nếu muốn mở rộng (hiện chỉ dùng icon)
+ */
+
 interface ArrowButtonProps {
   direction?: "left" | "right";
   onClick?: () => void;
@@ -10,9 +31,9 @@ interface ArrowButtonProps {
 }
 
 const StyledButton = styled(IconButton)(({ theme }) => ({
-  width: 32, // chiều ngang
-  height: 48, // chiều cao
-  borderRadius: 0, // không bo góc
+  width: 32,
+  height: 48,
+  borderRadius: 0,
   border: `1px solid ${theme.palette.primary.main}`,
   color: theme.palette.primary.main,
   backgroundColor: "#fff",

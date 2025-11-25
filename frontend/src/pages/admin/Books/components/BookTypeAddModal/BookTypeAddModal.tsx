@@ -10,6 +10,7 @@ import {
   Snackbar,
   Alert,
   Grid,
+  MenuItem,
 } from "@mui/material";
 import type { BookType } from "../../../../../types/BookType";
 import { bookTypeService } from "../../../../../services/bookTypeService";
@@ -27,8 +28,12 @@ const BookTypeAddModal: React.FC<Props> = ({
   onSuccess,
   editData,
 }) => {
-  const [formData, setFormData] = useState<Partial<BookType>>({ name: "" });
+  const [formData, setFormData] = useState<Partial<BookType>>({
+    name: "",
+    parent: null,
+  });
   const [loading, setLoading] = useState(false);
+  const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [snackbar, setSnackbar] = useState<{
     open: boolean;
     message: string;
@@ -43,18 +48,34 @@ const BookTypeAddModal: React.FC<Props> = ({
       newErrors.name = "Tên thể loại là bắt buộc";
     }
 
-    // parent: optional, nhưng nếu nhập phải ≥ 2 ký tự
-    if (formData.parent && formData.parent.trim().length < 2) {
-      newErrors.parent = "Tên thể loại cha phải có ít nhất 2 ký tự";
-    }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   useEffect(() => {
-    if (editData) setFormData({ ...editData });
-    else setFormData({ name: "" });
+    if (!open) return;
+
+    const fetchTypes = async () => {
+      try {
+        const res = await bookTypeService.getAll();
+        setBookTypes(res.data || []);
+      } catch (err) {
+        console.error("Lỗi tải thể loại:", err);
+      }
+    };
+
+    fetchTypes();
+  }, [open]);
+
+  useEffect(() => {
+    if (editData) {
+      setFormData({
+        name: editData.name,
+        parent: editData.parent || null,
+      });
+    } else {
+      setFormData({ name: "", parent: null });
+    }
   }, [editData, open]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -65,7 +86,10 @@ const BookTypeAddModal: React.FC<Props> = ({
 
     setLoading(true);
     try {
-      const payload: Partial<BookType> = { ...formData };
+      const payload: Partial<BookType> = {
+        name: formData.name,
+        parent: formData.parent || null,
+      };
       let res;
       if (editData) res = await bookTypeService.update(editData._id!, payload);
       else res = await bookTypeService.create(payload);
@@ -117,17 +141,25 @@ const BookTypeAddModal: React.FC<Props> = ({
               />
             </Grid>
 
-            <Grid size={12}>
-              <TextField
-                label="Tên thể loại cha"
-                name="parent"
-                fullWidth
-                value={formData.parent}
-                onChange={handleChange}
-                error={!!errors.parent}
-                helperText={errors.parent}
-              />
-            </Grid>
+            <TextField
+              select
+              label="Thể loại cha"
+              name="parent"
+              fullWidth
+              value={formData.parent || ""}
+              onChange={handleChange}
+              error={!!errors.parent}
+              helperText={errors.parent}
+            >
+              <MenuItem value="">== Chọn thể loại cha ==</MenuItem>
+              {bookTypes
+                .filter((t) => t._id !== editData?._id)
+                .map((t) => (
+                  <MenuItem key={t._id} value={t._id}>
+                    {t.name}
+                  </MenuItem>
+                ))}
+            </TextField>
           </Grid>
         </DialogContent>
         <DialogActions>

@@ -1,7 +1,7 @@
 export interface BookType {
   _id: string;
   name: string;
-  parent?: String;
+  parent?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
