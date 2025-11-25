@@ -104,7 +104,7 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
             {books.length > 0 ? (
               books.map((b) => (
                 <Box
-                  key={b.id}
+                  key={b._id}
                   sx={{
                     flex: "0 0 calc((100% - 48px) / 4)",
                     scrollSnapAlign: "start",

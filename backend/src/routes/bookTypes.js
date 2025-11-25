@@ -16,10 +16,31 @@ router.get(
   checkPermission("book-types", "read"),
   async (req, res) => {
     try {
-      const bookTypes = await BookType.find();
+      const bookTypes = await BookType.find().populate("parent", "name").lean();
       res
         .status(200)
         .json({ success: true, count: bookTypes.length, data: bookTypes });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
+ * @route   GET /api/book-types/parent
+ * @desc    Lấy theo những thứ có cùng thể loại cha
+ */
+router.get(
+  "/parents",
+  verifyToken,
+  checkPermission("book-types", "read"),
+  async (req, res) => {
+    try {
+      const parents = await BookType.find({ parent: null })
+        .populate("parent", "name")
+        .limit(7)
+        .lean();
+      res.json({ success: true, data: parents });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
     }
@@ -33,7 +54,7 @@ router.get(
 router.get(
   "/:id",
   verifyToken,
-  checkPermission("bookTypes", "read"),
+  checkPermission("book-types", "read"),
   async (req, res) => {
     try {
       const bookType = await BookType.findById(req.params.id);

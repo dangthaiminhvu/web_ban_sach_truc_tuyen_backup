@@ -77,7 +77,12 @@ const BookTypes: React.FC = () => {
         },
       },
       { id: "name", label: "Tên thể loại", flex: 1 },
-      { id: "parent", label: "Tên thể loại cha", flex: 1 },
+      {
+        id: "parent",
+        label: "Tên thể loại cha",
+        flex: 1,
+        renderCell: (params: any) => params.row.parent?.name || "",
+      },
     ];
 
     if (can("book-types", "update")) {
