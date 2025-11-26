@@ -443,11 +443,13 @@ const PostEditor: React.FC = () => {
               color="success"
               disabled={loading}
             >
-              {loading
-                ? "Đang lưu..."
-                : isEdit
-                ? "Cập nhật bài viết"
-                : "Thêm bài viết"}
+              {loading ? (
+                <CircularProgress size={24} />
+              ) : isEdit ? (
+                "Cập nhật bài viết"
+              ) : (
+                "Thêm bài viết"
+              )}
             </Button>
           </Grid>
         </Grid>

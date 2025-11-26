@@ -49,9 +49,7 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
       newErrors.email = "Email không hợp lệ";
     }
 
-    setErrors(newErrors);
-
-    return Object.keys(newErrors).length === 0;
+    return newErrors;
   };
 
   const [loading, setLoading] = useState(false);
@@ -62,8 +60,13 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
   };
 
   const handleSubmit = async () => {
-    if (!validate()) return;
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
 
+    setErrors({});
     setLoading(true);
     try {
       if (editData?._id) {

@@ -1,5 +1,6 @@
 import express from "express";
 import Account from "../models/Account.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -32,6 +33,16 @@ router.get(
         .limit(limit)
         .populate("role");
 
+      await logService.info(
+        `User ${req.user.username} xem danh sách accounts`,
+        req.user._id,
+        {
+          page,
+          limit,
+          filter: req.query,
+        }
+      );
+
       res.status(200).json({
         success: true,
         page,
@@ -42,6 +53,13 @@ router.get(
       });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách account ${req.params.id}`,
+        req.user?._id,
+        {
+          error: err.message,
+        }
+      );
     }
   }
 );
@@ -71,9 +89,24 @@ router.get("/:id", verifyToken, async (req, res) => {
       }
     }
 
+    await logService.info(
+      `User ${req.user.username} xem account ${account.username}`,
+      req.user._id,
+      {
+        accountId: account._id,
+      }
+    );
+
     res.status(200).json({ success: true, data: account });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user.username} xem account`,
+      req.user?._id,
+      {
+        error: err.message,
+      }
+    );
   }
 });
 
@@ -102,12 +135,27 @@ router.post(
         message: "Tạo tài khoản thành công",
         data: newAccount,
       });
+
+      await logService.info(
+        `User ${req.user.username} tạo account ${newAccount.username}`,
+        req.user._id,
+        {
+          accountId: newAccount._id,
+        }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Không thể tạo tài khoản",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user.username} tạo account`,
+        req.user?._id,
+        {
+          error: err.message,
+        }
+      );
     }
   }
 );
@@ -143,6 +191,15 @@ router.put("/:id", verifyToken, async (req, res) => {
       { new: true, runValidators: true }
     ).select("-password");
 
+    await logService.info(
+      `User ${req.user.username} cập nhật account ${updatedAccount.username}`,
+      req.user._id,
+      {
+        accountId: updatedAccount._id,
+        changes: req.body,
+      }
+    );
+
     res.status(200).json({
       success: true,
       message: "Cập nhật thành công",
@@ -154,6 +211,13 @@ router.put("/:id", verifyToken, async (req, res) => {
       message: "Cập nhật thất bại",
       error: err.message,
     });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} cập nhật account ${req.params.id}`,
+      req.user?._id,
+      {
+        error: err.message,
+      }
+    );
   }
 });
 
@@ -177,10 +241,26 @@ router.delete(
       res
         .status(200)
         .json({ success: true, message: "Xóa tài khoản thành công" });
+
+      await logService.info(
+        `User ${req.user.username} xóa account ${deletedAccount.username}`,
+        req.user._id,
+        {
+          accountId: deletedAccount._id,
+        }
+      );
     } catch (err) {
       res
         .status(500)
         .json({ success: false, message: "Lỗi server", error: err.message });
+
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa account ${req.params.id}`,
+        req.user?._id,
+        {
+          error: err.message,
+        }
+      );
     }
   }
 );

@@ -8,6 +8,7 @@ import {
   Grid,
   TextField,
   MenuItem,
+  CircularProgress,
 } from "@mui/material";
 import type { Review } from "../../../../types/Review";
 import type { Book } from "../../../../types/Book";
@@ -243,11 +244,13 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading
-            ? "Đang lưu..."
-            : editData
-            ? "Lưu thay đổi"
-            : "Thêm đánh giá"}
+          {loading ? (
+            <CircularProgress size={24} />
+          ) : editData ? (
+            "Lưu thay đổi"
+          ) : (
+            "Thêm đánh giá"
+          )}
         </Button>
       </DialogActions>
     </Dialog>

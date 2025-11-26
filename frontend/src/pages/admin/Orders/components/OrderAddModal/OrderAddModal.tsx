@@ -505,7 +505,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading ? <CircularProgress size={20} /> : "Lưu"}
+          {loading ? <CircularProgress size={24} /> : "Lưu"}
         </Button>
       </DialogActions>
     </Dialog>

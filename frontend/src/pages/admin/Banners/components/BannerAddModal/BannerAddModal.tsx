@@ -70,8 +70,46 @@ const BannerAddModal: React.FC<Props> = ({
 
   const validate = () => {
     const newErrors: any = {};
-    if (!formData.title) newErrors.title = "Vui lòng nhập tiêu đề banner";
-    if (!formData.position) newErrors.position = "Vui lòng chọn vị trí";
+
+    // Tiêu đề
+    if (!formData.title?.trim()) {
+      newErrors.title = "Vui lòng nhập tiêu đề banner";
+    } else if (formData.title.trim().length < 3) {
+      newErrors.title = "Tiêu đề phải có ít nhất 3 ký tự";
+    }
+
+    // Vị trí
+    if (!formData.position || !positions.includes(formData.position)) {
+      newErrors.position = "Vui lòng chọn vị trí hiển thị hợp lệ";
+    }
+
+    // Ngày bắt đầu & kết thúc
+    const start = formData.startDate ? dayjs(formData.startDate) : null;
+    const end = formData.endDate ? dayjs(formData.endDate) : null;
+
+    if (!start || !start.isValid()) {
+      newErrors.startDate = "Vui lòng chọn ngày bắt đầu hợp lệ";
+    }
+
+    if (!end || !end.isValid()) {
+      newErrors.endDate = "Vui lòng chọn ngày kết thúc hợp lệ";
+    }
+
+    if (start && end && end.isBefore(start, "day")) {
+      newErrors.endDate = "Ngày kết thúc không được trước ngày bắt đầu";
+    }
+
+    // Ảnh
+    if (!formData.imageUrl) {
+      newErrors.imageUrl = "Vui lòng tải lên ảnh banner";
+    }
+
+    // LinkUrl (nếu nhập phải hợp lệ)
+    if (formData.linkUrl && !/^https?:\/\/.+\..+/.test(formData.linkUrl)) {
+      newErrors.linkUrl =
+        "Liên kết không hợp lệ, phải là URL bắt đầu bằng http:// hoặc https://";
+    }
+
     return newErrors;
   };
 
@@ -85,7 +123,7 @@ const BannerAddModal: React.FC<Props> = ({
 
     setUploading(true);
     try {
-      const res = await uploadFile(file); // trả về { file: "https://..." }
+      const res = await uploadFile(file);
       setFormData((prev) => ({ ...prev, imageUrl: res.file }));
       setSnackbar({
         open: true,
@@ -122,7 +160,6 @@ const BannerAddModal: React.FC<Props> = ({
 
     setLoading(true);
     try {
-      // ⭐ Chuyển các trường ngày sang ISO string nếu có
       const normalizeDate = (d: any) =>
         d ? dayjs(d).utc().toISOString() : undefined;
 
@@ -218,34 +255,38 @@ const BannerAddModal: React.FC<Props> = ({
               <DatePicker
                 label="Ngày bắt đầu"
                 value={formData.startDate ? dayjs(formData.startDate) : null}
-                onChange={(newValue) => {
-                  handleChange("startDate", newValue ?? null);
-                }}
+                onChange={(newValue) =>
+                  handleChange("startDate", newValue ?? null)
+                }
                 format="DD/MM/YYYY"
                 slotProps={{
                   textField: {
                     fullWidth: true,
+                    error: !!errors.startDate,
+                    helperText: errors.startDate,
                   },
                 }}
               />
             </LocalizationProvider>
+
             <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
               <DatePicker
                 label="Ngày kết thúc"
                 value={formData.endDate ? dayjs(formData.endDate) : null}
-                onChange={(newValue) => {
-                  handleChange("endDate", newValue ?? null);
-                }}
+                onChange={(newValue) =>
+                  handleChange("endDate", newValue ?? null)
+                }
                 format="DD/MM/YYYY"
                 slotProps={{
                   textField: {
                     fullWidth: true,
+                    error: !!errors.endDate,
+                    helperText: errors.endDate,
                   },
                 }}
               />
             </LocalizationProvider>
           </Stack>
-
           {/* Upload ảnh */}
           <Grid size={12}>
             <Button
@@ -264,6 +305,13 @@ const BannerAddModal: React.FC<Props> = ({
               />
             </Button>
 
+            {/* Hiển thị lỗi nếu chưa có ảnh */}
+            {errors.imageUrl && (
+              <Box sx={{ color: "error.main", mt: 1, fontSize: 13 }}>
+                {errors.imageUrl}
+              </Box>
+            )}
+
             {formData.imageUrl && (
               <Box sx={{ mt: 2, position: "relative", width: "100%" }}>
                 <img
@@ -278,7 +326,7 @@ const BannerAddModal: React.FC<Props> = ({
                   }}
                 />
 
-                {/* Floating X button*/}
+                {/* Floating X button */}
                 <Button
                   onClick={() =>
                     setFormData((prev) => ({ ...prev, imageUrl: "" }))
@@ -316,7 +364,7 @@ const BannerAddModal: React.FC<Props> = ({
               color="primary"
               disabled={loading}
             >
-              {loading ? "Đang lưu..." : "Lưu"}
+              {loading ? <CircularProgress size={24} /> : "Lưu"}
             </Button>
           </Box>
         </DialogContent>

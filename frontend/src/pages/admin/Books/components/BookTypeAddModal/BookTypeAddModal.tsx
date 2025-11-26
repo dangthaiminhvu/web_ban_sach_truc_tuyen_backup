@@ -48,13 +48,10 @@ const BookTypeAddModal: React.FC<Props> = ({
       newErrors.name = "Tên thể loại là bắt buộc";
     }
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return newErrors;
   };
 
   useEffect(() => {
-    if (!open) return;
-
     const fetchTypes = async () => {
       try {
         const res = await bookTypeService.getAll();
@@ -82,7 +79,11 @@ const BookTypeAddModal: React.FC<Props> = ({
     setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleSubmit = async () => {
-    if (!validate()) return;
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
 
     setLoading(true);
     try {

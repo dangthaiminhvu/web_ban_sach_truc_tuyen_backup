@@ -1,6 +1,7 @@
 import express from "express";
 import Order from "../models/Order.js";
 import OrderDetail from "../models/OrderDetail.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -49,8 +50,18 @@ router.get(
         count: orders.length,
         data: orders,
       });
+      await logService.info(
+        `User ${req.user.username} xem danh sách đơn hàng`,
+        req.user._id,
+        { count: orders.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách đơn hàng`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -104,8 +115,17 @@ router.get(
       }
 
       res.status(200).json({ success: true, data: order });
+      await logService.info(
+        `User ${req.user.username} xem chi tiết đơn hàng ${req.params.id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết đơn hàng ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -172,12 +192,22 @@ router.post(
         message: "Tạo đơn hàng thành công",
         data: newOrder,
       });
+      await logService.info(
+        `User ${req.user.username} tạo đơn hàng ${newOrder._id}`,
+        req.user._id,
+        { payload: req.body }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Không thể tạo đơn hàng",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo đơn hàng`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -250,12 +280,22 @@ router.put(
         message: "Cập nhật thành công",
         data: order,
       });
+      await logService.info(
+        `User ${req.user.username} cập nhật đơn hàng ${req.params.id}`,
+        req.user._id,
+        { payload: req.body }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Cập nhật thất bại",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật đơn hàng ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -298,10 +338,19 @@ router.delete(
       res
         .status(200)
         .json({ success: true, message: "Xóa đơn hàng thành công" });
+      await logService.info(
+        `User ${req.user.username} xóa đơn hàng ${req.params.id}`,
+        req.user._id
+      );
     } catch (err) {
       res
         .status(500)
         .json({ success: false, message: "Lỗi server", error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa đơn hàng ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

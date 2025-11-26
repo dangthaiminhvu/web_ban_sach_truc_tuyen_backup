@@ -61,8 +61,7 @@ const BookCoverModal: React.FC<Props> = ({
       newErrors.imageUrl = "URL ảnh không hợp lệ";
     }
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return newErrors;
   };
 
   useEffect(() => {
@@ -101,7 +100,11 @@ const BookCoverModal: React.FC<Props> = ({
   };
 
   const handleSubmit = async () => {
-    if (!validate()) return;
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
 
     setLoading(true);
     try {

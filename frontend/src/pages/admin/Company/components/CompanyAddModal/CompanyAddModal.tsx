@@ -8,6 +8,7 @@ import {
   Grid,
   TextField,
   MenuItem,
+  CircularProgress,
 } from "@mui/material";
 import type { Company } from "../../../../../types/Company";
 import { companyService } from "../../../../../services/companyService";
@@ -225,7 +226,13 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading ? "Đang lưu..." : editData ? "Lưu thay đổi" : "Thêm công ty"}
+          {loading ? (
+            <CircularProgress size={24} />
+          ) : editData ? (
+            "Lưu thay đổi"
+          ) : (
+            "Thêm công ty"
+          )}
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,5 +1,6 @@
 import express from "express";
 import Post from "../models/Post.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -16,8 +17,17 @@ router.get("/", async (req, res) => {
       .populate("authorId", "firstName lastName email")
       .sort({ createdAt: -1 });
     res.status(200).json({ success: true, count: posts.length, data: posts });
+    await logService.info(
+      `User ${req.user?.username || "Guest"} xem danh sách bài viết`,
+      req.user?._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username || "Guest"} xem danh sách bài viết`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -37,8 +47,21 @@ router.get("/:id", async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy bài viết" });
     res.status(200).json({ success: true, data: post });
+    await logService.info(
+      `User ${req.user?.username || "Guest"} xem chi tiết bài viết ${
+        req.params.id
+      }`,
+      req.user?._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username || "Guest"} xem chi tiết bài viết ${
+        req.params.id
+      }`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -75,8 +98,18 @@ router.post(
         message: "Tạo bài viết thành công",
         data: newPost,
       });
+      await logService.info(
+        `User ${req.user.username} tạo bài viết ${newPost._id}`,
+        req.user._id,
+        { payload: req.body }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo bài viết`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -113,8 +146,18 @@ router.put("/:id", verifyToken, async (req, res) => {
       message: "Cập nhật bài viết thành công",
       data: updatedPost,
     });
+    await logService.info(
+      `User ${req.user.username} cập nhật bài viết ${req.params.id}`,
+      req.user._id,
+      { payload: req.body }
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} cập nhật bài viết ${req.params.id}`,
+      req.user?._id,
+      { error: err.message, payload: req.body }
+    );
   }
 });
 
@@ -143,8 +186,17 @@ router.delete("/:id", verifyToken, async (req, res) => {
 
     await Post.findByIdAndDelete(req.params.id);
     res.status(200).json({ success: true, message: "Xóa bài viết thành công" });
+    await logService.info(
+      `User ${req.user.username} xóa bài viết ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} xóa bài viết ${req.params.id}`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 

@@ -1,5 +1,6 @@
 import express from "express";
 import Bank from "../models/Bank.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -18,8 +19,18 @@ router.get(
     try {
       const banks = await Bank.find().populate("companyId", "name taxCode");
       res.status(200).json({ success: true, count: banks.length, data: banks });
+      await logService.info(
+        `User ${req.user.username} xem danh sách ngân hàng`,
+        req.user._id,
+        { count: banks.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách ngân hàng`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -43,8 +54,17 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy ngân hàng" });
       res.status(200).json({ success: true, data: bank });
+      await logService.info(
+        `User ${req.user.username} xem chi tiết ngân hàng ${bank._id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết ngân hàng ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -66,12 +86,22 @@ router.post(
         message: "Tạo ngân hàng thành công",
         data: newBank,
       });
+      await logService.info(
+        `User ${req.user.username} tạo ngân hàng ${newBank._id}`,
+        req.user._id,
+        { bankName: newBank.name }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Không thể tạo ngân hàng",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo ngân hàng`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -103,12 +133,22 @@ router.put(
         message: "Cập nhật thành công",
         data: updatedBank,
       });
+      await logService.info(
+        `User ${req.user.username} cập nhật ngân hàng ${updatedBank._id}`,
+        req.user._id,
+        { changes: req.body }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Cập nhật thất bại",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật ngân hàng ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, changes: req.body }
+      );
     }
   }
 );
@@ -131,10 +171,19 @@ router.delete(
       res
         .status(200)
         .json({ success: true, message: "Xóa ngân hàng thành công" });
+      await logService.info(
+        `User ${req.user.username} xóa ngân hàng ${deletedBank._id}`,
+        req.user._id
+      );
     } catch (err) {
       res
         .status(500)
         .json({ success: false, message: "Lỗi server", error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa ngân hàng ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

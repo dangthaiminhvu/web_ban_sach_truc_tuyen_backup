@@ -1,5 +1,6 @@
 import express from "express";
 import Distributor from "../models/Distributor.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -20,15 +21,23 @@ router.get(
         "companyId",
         "name"
       );
-      res
-        .status(200)
-        .json({
-          success: true,
-          count: distributors.length,
-          data: distributors,
-        });
+      res.status(200).json({
+        success: true,
+        count: distributors.length,
+        data: distributors,
+      });
+      await logService.info(
+        `User ${req.user.username} xem danh sách distributors`,
+        req.user._id,
+        { count: distributors.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách distributors`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -53,8 +62,17 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy distributor" });
       res.status(200).json({ success: true, data: distributor });
+      await logService.info(
+        `User ${req.user.username} xem chi tiết distributor ${req.params.id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết distributor ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -77,12 +95,22 @@ router.post(
         message: "Tạo distributor thành công",
         data: newDistributor,
       });
+      await logService.info(
+        `User ${req.user.username} tạo distributor ${newDistributor._id}`,
+        req.user._id,
+        { name: newDistributor.name }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Không thể tạo distributor",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo distributor`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -121,12 +149,22 @@ router.put("/:id", verifyToken, async (req, res) => {
       message: "Cập nhật thành công",
       data: updatedDistributor,
     });
+    await logService.info(
+      `User ${req.user.username} cập nhật distributor ${req.params.id}`,
+      req.user._id,
+      { payload: req.body }
+    );
   } catch (err) {
     res.status(400).json({
       success: false,
       message: "Cập nhật thất bại",
       error: err.message,
     });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} cập nhật distributor ${req.params.id}`,
+      req.user?._id,
+      { error: err.message, payload: req.body }
+    );
   }
 });
 
@@ -158,10 +196,19 @@ router.delete("/:id", verifyToken, async (req, res) => {
     res
       .status(200)
       .json({ success: true, message: "Xóa distributor thành công" });
+    await logService.info(
+      `User ${req.user.username} xóa distributor ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res
       .status(500)
       .json({ success: false, message: "Lỗi server", error: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} xóa distributor ${req.params.id}`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
