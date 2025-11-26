@@ -122,27 +122,39 @@ const Home = () => {
   return (
     <>
       {/* Banner TOP */}
-      <Box
+      <Container
+        maxWidth="xl"
         sx={{
-          width: "100%",
-          backgroundColor: "#fff",
-          display: "flex",
-          justifyContent: "center",
+          px: { xs: 2, md: 3 },
+          mx: "auto",
           m: 0,
           p: 0,
-          lineHeight: 0,
         }}
       >
-        <Box sx={{ width: { xs: "100%" } }}>
-          <BannerCarousel
-            images={
-              topBanners.length > 0
-                ? topBanners.map((b) => b.imageUrl || Logo1)
-                : [Logo1, Logo1, Logo1]
-            }
-          />
+        <Box
+          sx={{
+            position: "relative",
+            width: "100%",
+            display: "flex",
+            justifyContent: "center",
+          }}
+        >
+          <Box
+            sx={{
+              width: "100%",
+              maxWidth: "1200px",
+            }}
+          >
+            <BannerCarousel
+              images={
+                topBanners.length > 0
+                  ? topBanners.map((b) => b.imageUrl || Logo1)
+                  : [Logo1, Logo1, Logo1]
+              }
+            />
+          </Box>
         </Box>
-      </Box>
+      </Container>
 
       <Container maxWidth="lg" sx={{ py: 3 }}>
         <Grid container spacing={2}>

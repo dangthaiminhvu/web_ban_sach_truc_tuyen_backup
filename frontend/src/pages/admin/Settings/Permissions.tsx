@@ -1,4 +1,3 @@
-// 📁 src/pages/admin/Permissions/Roles.tsx
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { CheckCircleIcon, OctagonX, Pencil } from "lucide-react";
@@ -29,6 +28,7 @@ const resources = [
   "promotions",
   "vouchers",
   "reviews",
+  "logs",
   "admin_panel",
 ];
 
