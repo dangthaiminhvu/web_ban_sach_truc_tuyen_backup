@@ -1,5 +1,6 @@
 import express from "express";
 import Banner from "../models/Banner.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -20,8 +21,18 @@ router.get(
       res
         .status(200)
         .json({ success: true, count: banners.length, data: banners });
+      await logService.info(
+        `User ${req.user.username} xem danh sách banner`,
+        req.user._id,
+        { count: banners.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách banner`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -42,8 +53,17 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy banner" });
       res.status(200).json({ success: true, data: banner });
+      await logService.info(
+        `User ${req.user.username} xem chi tiết banner ${banner._id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết banner ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -65,12 +85,22 @@ router.post(
         message: "Tạo banner thành công",
         data: newBanner,
       });
+      await logService.info(
+        `User ${req.user.username} tạo banner ${newBanner._id}`,
+        req.user._id,
+        { bannerTitle: newBanner.title }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Không thể tạo banner",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo banner`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -99,12 +129,22 @@ router.put(
         message: "Cập nhật thành công",
         data: updatedBanner,
       });
+      await logService.info(
+        `User ${req.user.username} cập nhật banner ${updatedBanner._id}`,
+        req.user._id,
+        { changes: req.body }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Cập nhật thất bại",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật banner ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, changes: req.body }
+      );
     }
   }
 );
@@ -125,10 +165,19 @@ router.delete(
           .status(404)
           .json({ success: false, message: "Không tìm thấy banner" });
       res.status(200).json({ success: true, message: "Xóa banner thành công" });
+      await logService.info(
+        `User ${req.user.username} xóa banner ${deletedBanner._id}`,
+        req.user._id
+      );
     } catch (err) {
       res
         .status(500)
         .json({ success: false, message: "Lỗi server", error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa banner ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

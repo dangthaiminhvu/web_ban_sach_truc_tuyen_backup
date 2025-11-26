@@ -1,6 +1,7 @@
 import React from "react";
 import { Box, IconButton } from "@mui/material";
-import { Search, Eye, ShoppingCart } from "lucide-react";
+import { ZoomIn } from "lucide-react";
+import { ShoppingCartCheckout, Visibility } from "@mui/icons-material";
 
 interface BookActionButtonsProps {
   onViewDetail?: () => void;
@@ -10,9 +11,9 @@ interface BookActionButtonsProps {
 }
 
 const icons = [
-  { Icon: Search, key: "search" },
-  { Icon: Eye, key: "view" },
-  { Icon: ShoppingCart, key: "cart" },
+  { Icon: ZoomIn, key: "search" },
+  { Icon: Visibility, key: "view" },
+  { Icon: ShoppingCartCheckout, key: "cart" },
 ];
 
 const BookActionButtons: React.FC<BookActionButtonsProps> = ({

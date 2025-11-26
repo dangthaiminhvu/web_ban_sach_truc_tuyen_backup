@@ -1,5 +1,6 @@
 import express from "express";
 import Author from "../models/Author.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -20,8 +21,19 @@ router.get(
       res
         .status(200)
         .json({ success: true, count: authors.length, data: authors });
+
+      await logService.info(
+        `User ${req.user.username} xem danh sách tác giả`,
+        req.user._id,
+        { count: authors.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách tác giả`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -42,8 +54,17 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy tác giả" });
       res.status(200).json({ success: true, data: author });
+      await logService.info(
+        `User ${req.user.username} xem chi tiết tác giả ${author._id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết tác giả ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -65,12 +86,22 @@ router.post(
         message: "Tạo tác giả thành công",
         data: newAuthor,
       });
+      await logService.info(
+        `User ${req.user.username} tạo tác giả ${newAuthor._id}`,
+        req.user._id,
+        { authorName: newAuthor.name }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Không thể tạo tác giả",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo tác giả`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -99,12 +130,22 @@ router.put(
         message: "Cập nhật thành công",
         data: updatedAuthor,
       });
+      await logService.info(
+        `User ${req.user.username} cập nhật tác giả ${updatedAuthor._id}`,
+        req.user._id,
+        { changes: req.body }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Cập nhật thất bại",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật tác giả ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, changes: req.body }
+      );
     }
   }
 );
@@ -127,10 +168,19 @@ router.delete(
       res
         .status(200)
         .json({ success: true, message: "Xóa tác giả thành công" });
+      await logService.info(
+        `User ${req.user.username} xóa tác giả ${deletedAuthor._id}`,
+        req.user._id
+      );
     } catch (err) {
       res
         .status(500)
         .json({ success: false, message: "Lỗi server", error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa tác giả ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

@@ -14,7 +14,7 @@ import { Calendar } from "lucide-react";
  * ------------------
  * Hiển thị một bài viết dạng thẻ (card) gồm:
  * - Hình ảnh phía trên
- * - Tiêu đề
+ * - Tiêu đề rút gọn (2 dòng)
  * - Tác giả
  * - Nội dung rút gọn (3 dòng)
  * - Ngày đăng

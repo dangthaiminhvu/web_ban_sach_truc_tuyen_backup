@@ -11,6 +11,8 @@ import {
   Typography,
   CircularProgress,
   Box,
+  FormControlLabel,
+  Checkbox,
 } from "@mui/material";
 import type { Book } from "../../../../../types/Book";
 import type { Author } from "../../../../../types/Author";
@@ -43,6 +45,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [useDiscountPrice, setUseDiscountPrice] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Book, string>>>({});
 
   const validate = () => {
@@ -67,8 +70,30 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       newErrors.coverImageUrl = "Vui lòng tải ảnh bìa";
     if (formData.averageRating == null || formData.averageRating < 0)
       newErrors.averageRating = "Average rating không hợp lệ";
-    if (!formData.price || formData.price <= 0)
-      newErrors.price = "Vui lòng nhập giá hợp lệ";
+
+    if (useDiscountPrice) {
+      // Khi dùng giá gốc + giảm giá
+      if (!(formData.oldPrice && formData.oldPrice > 0))
+        newErrors.oldPrice = "Vui lòng nhập giá gốc hợp lệ";
+      if (!(formData.discount && formData.discount > 0))
+        newErrors.discount = "Vui lòng nhập giảm giá hợp lệ";
+      // Nếu cả price có nhập thì cảnh báo
+      if (formData.price && formData.price > 0) {
+        newErrors.price =
+          "Chỉ được nhập giá gốc + giảm giá, không được nhập giá trực tiếp";
+      }
+    } else {
+      // Khi dùng price bình thường
+      if (!(formData.price && formData.price > 0))
+        newErrors.price = "Vui lòng nhập giá hợp lệ";
+      // Nếu oldPrice hoặc discount có nhập thì cảnh báo
+      if ((formData.oldPrice ?? 0) > 0 || (formData.discount ?? 0) > 0) {
+        newErrors.oldPrice =
+          "Chỉ được nhập giá, không được nhập giá gốc + giảm giá";
+        newErrors.discount =
+          "Chỉ được nhập giá, không được nhập giá gốc + giảm giá";
+      }
+    }
 
     return newErrors;
   };
@@ -175,19 +200,24 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: [
-        "price",
-        "oldPrice",
-        "discount",
-        "pageNumber",
-        "weight",
-        "quantity",
-      ].includes(name)
-        ? Number(value)
-        : value,
-    }));
+    let newValue: any = ["price", "oldPrice", "discount"].includes(name)
+      ? Number(value)
+      : value;
+
+    setFormData((prev) => {
+      const newForm = { ...prev, [name]: newValue };
+
+      // Logic "chỉ nhập một cách"
+      if (name === "price" && newValue > 0) {
+        newForm.oldPrice = 0;
+        newForm.discount = 0;
+      }
+      if ((name === "oldPrice" || name === "discount") && newValue > 0) {
+        newForm.price = 0;
+      }
+
+      return newForm;
+    });
   };
 
   // Upload ảnh (bìa hoặc review)
@@ -437,6 +467,19 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               </TextField>
             </Grid>
 
+            <Grid size={12}>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={useDiscountPrice}
+                    onChange={(e) => setUseDiscountPrice(e.target.checked)}
+                    color="primary"
+                  />
+                }
+                label="Tính giá theo giá gốc + giảm giá"
+              />
+            </Grid>
+
             {/* Giá */}
             <Grid size={4}>
               <TextField
@@ -444,60 +487,48 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 name="price"
                 type="number"
                 fullWidth
-                required
+                required={!useDiscountPrice}
                 value={formData.price}
                 onChange={handleChange}
+                disabled={useDiscountPrice}
                 error={!!errors.price}
                 helperText={errors.price}
               />
             </Grid>
 
-            {/* Giá gốc */}
-            <Grid size={4}>
-              <TextField
-                label="Giá gốc (VNĐ)"
-                name="oldPrice"
-                type="number"
-                fullWidth
-                value={formData.oldPrice}
-                onChange={handleChange}
-              />
-            </Grid>
+            {useDiscountPrice && (
+              <>
+                {/* Giá gốc */}
+                <Grid size={4}>
+                  <TextField
+                    label="Giá gốc (VNĐ)"
+                    name="oldPrice"
+                    type="number"
+                    fullWidth
+                    required
+                    value={formData.oldPrice}
+                    onChange={handleChange}
+                    error={!!errors.oldPrice}
+                    helperText={errors.oldPrice}
+                  />
+                </Grid>
 
-            {/* Giảm giá */}
-            <Grid size={4}>
-              <TextField
-                label="Giảm giá (%)"
-                name="discount"
-                type="number"
-                fullWidth
-                value={formData.discount}
-                onChange={handleChange}
-              />
-            </Grid>
-
-            {/* Số lượng */}
-            <Grid size={4}>
-              <TextField
-                label="Số lượng"
-                name="quantity"
-                type="number"
-                fullWidth
-                value={formData.quantity}
-                onChange={handleChange}
-              />
-            </Grid>
-
-            {/* Tag */}
-            <Grid size={4}>
-              <TextField
-                label="Tag"
-                name="tag"
-                fullWidth
-                value={formData.tag}
-                onChange={handleChange}
-              />
-            </Grid>
+                {/* Giảm giá */}
+                <Grid size={4}>
+                  <TextField
+                    label="Giảm giá (%)"
+                    name="discount"
+                    type="number"
+                    fullWidth
+                    required
+                    value={formData.discount}
+                    onChange={handleChange}
+                    error={!!errors.discount}
+                    helperText={errors.discount}
+                  />
+                </Grid>
+              </>
+            )}
 
             {/* Ảnh bìa */}
             <Grid size={12}>
@@ -653,6 +684,28 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 helperText={errors.description}
               />
             </Grid>
+            {/* Số lượng */}
+            <Grid size={6}>
+              <TextField
+                label="Số lượng"
+                name="quantity"
+                type="number"
+                fullWidth
+                value={formData.quantity}
+                onChange={handleChange}
+              />
+            </Grid>
+
+            {/* Tag */}
+            <Grid size={6}>
+              <TextField
+                label="Tag"
+                name="tag"
+                fullWidth
+                value={formData.tag}
+                onChange={handleChange}
+              />
+            </Grid>
           </Grid>
         </form>
       </DialogContent>
@@ -665,7 +718,13 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading ? "Đang lưu..." : editData ? "Lưu thay đổi" : "Thêm sách"}
+          {loading ? (
+            <CircularProgress size={24} />
+          ) : editData ? (
+            "Lưu thay đổi"
+          ) : (
+            "Thêm sách"
+          )}
         </Button>
       </DialogActions>
     </Dialog>

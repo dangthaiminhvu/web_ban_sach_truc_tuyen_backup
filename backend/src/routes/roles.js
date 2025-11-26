@@ -1,5 +1,6 @@
 import express from "express";
 import Role from "../models/Role.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -20,8 +21,17 @@ router.get("/", ...adminOnly, async (req, res) => {
   try {
     const roles = await Role.find();
     res.status(200).json({ success: true, data: roles });
+    await logService.info(
+      `User ${req.user.username} xem danh sách roles`,
+      req.user._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user.username} xem danh sách roles`,
+      req.user._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -38,8 +48,17 @@ router.get("/:id", ...adminOnly, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Role không tồn tại" });
     res.status(200).json({ success: true, data: role });
+    await logService.info(
+      `User ${req.user.username} xem chi tiết role ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user.username} xem chi tiết role ${req.params.id}`,
+      req.user._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -61,12 +80,22 @@ router.post("/", ...adminOnly, async (req, res) => {
     res
       .status(201)
       .json({ success: true, message: "Tạo role thành công", data: newRole });
+    await logService.info(
+      `User ${req.user.username} tạo role ${newRole._id}`,
+      req.user._id,
+      { payload: req.body }
+    );
   } catch (err) {
     res.status(400).json({
       success: false,
       message: "Không thể tạo role",
       error: err.message,
     });
+    await logService.error(
+      `Lỗi khi User ${req.user.username} tạo role`,
+      req.user._id,
+      { error: err.message, payload: req.body }
+    );
   }
 });
 
@@ -91,12 +120,22 @@ router.put("/:id", ...adminOnly, async (req, res) => {
       message: "Cập nhật thành công",
       data: updatedRole,
     });
+    await logService.info(
+      `User ${req.user.username} cập nhật role ${req.params.id}`,
+      req.user._id,
+      { payload: req.body }
+    );
   } catch (err) {
     res.status(400).json({
       success: false,
       message: "Cập nhật thất bại",
       error: err.message,
     });
+    await logService.error(
+      `Lỗi khi User ${req.user.username} cập nhật role ${req.params.id}`,
+      req.user._id,
+      { error: err.message, payload: req.body }
+    );
   }
 });
 
@@ -114,8 +153,17 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
         .json({ success: false, message: "Role không tồn tại" });
 
     res.status(200).json({ success: true, message: "Xóa role thành công" });
+    await logService.info(
+      `User ${req.user.username} xóa role ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user.username} xóa role ${req.params.id}`,
+      req.user._id,
+      { error: err.message }
+    );
   }
 });
 

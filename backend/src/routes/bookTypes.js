@@ -1,5 +1,6 @@
 import express from "express";
 import BookType from "../models/BookType.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -20,8 +21,18 @@ router.get(
       res
         .status(200)
         .json({ success: true, count: bookTypes.length, data: bookTypes });
+      await logService.info(
+        `User ${req.user.username} xem danh sách loại sách`,
+        req.user._id,
+        { count: bookTypes.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách loại sách`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -41,8 +52,18 @@ router.get(
         .limit(7)
         .lean();
       res.json({ success: true, data: parents });
+      await logService.info(
+        `User ${req.user.username} xem danh sách loại sách cha`,
+        req.user._id,
+        { count: parents.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách loại sách cha`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -63,8 +84,17 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy loại sách" });
       res.status(200).json({ success: true, data: bookType });
+      await logService.info(
+        `User ${req.user.username} xem chi tiết loại sách ${req.params.id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết loại sách ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -86,12 +116,22 @@ router.post(
         message: "Tạo loại sách thành công",
         data: newBookType,
       });
+      await logService.info(
+        `User ${req.user.username} tạo loại sách ${newBookType._id}`,
+        req.user._id,
+        { name: newBookType.name }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Không thể tạo loại sách",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo loại sách`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -123,12 +163,22 @@ router.put(
         message: "Cập nhật thành công",
         data: updatedBookType,
       });
+      await logService.info(
+        `User ${req.user.username} cập nhật loại sách ${updatedBookType._id}`,
+        req.user._id,
+        { changes: req.body }
+      );
     } catch (err) {
       res.status(400).json({
         success: false,
         message: "Cập nhật thất bại",
         error: err.message,
       });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật loại sách ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, changes: req.body }
+      );
     }
   }
 );
@@ -151,10 +201,19 @@ router.delete(
       res
         .status(200)
         .json({ success: true, message: "Xóa loại sách thành công" });
+      await logService.info(
+        `User ${req.user.username} xóa loại sách ${deletedBookType._id}`,
+        req.user._id
+      );
     } catch (err) {
       res
         .status(500)
         .json({ success: false, message: "Lỗi server", error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa loại sách ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

@@ -65,7 +65,9 @@ const AuthorAddModal: React.FC<Props> = ({
       newErrors.email = "Email không hợp lệ";
     }
 
-    // Bạn có thể thêm validate cho dateOfBirth, gender, address...
+    if (formData.dateOfBirth && dayjs(formData.dateOfBirth).isAfter(dayjs())) {
+      newErrors.dateOfBirth = "Ngày sinh không được ở tương lai";
+    }
 
     return newErrors;
   };
@@ -109,7 +111,7 @@ const AuthorAddModal: React.FC<Props> = ({
       return;
     }
 
-    setErrors({}); // reset lỗi
+    setErrors({});
     setLoading(true);
     try {
       const payload: Partial<Author> = {
@@ -183,7 +185,7 @@ const AuthorAddModal: React.FC<Props> = ({
               />
             </Grid>
 
-            {/* Ngày sinh + Giới tính cùng 1 hàng */}
+            {/* Ngày sinh + Giới tính */}
             <Grid size={6}>
               <LocalizationProvider
                 dateAdapter={AdapterDayjs}
@@ -200,7 +202,13 @@ const AuthorAddModal: React.FC<Props> = ({
                       newValue ? dayjs(newValue).format("YYYY-MM-DD") : ""
                     );
                   }}
-                  slotProps={{ textField: { fullWidth: true } }} // cực kỳ quan trọng
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      error: !!errors.dateOfBirth,
+                      helperText: errors.dateOfBirth,
+                    },
+                  }}
                 />
               </LocalizationProvider>
             </Grid>

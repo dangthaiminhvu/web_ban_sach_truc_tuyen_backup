@@ -8,6 +8,7 @@ import {
   Grid,
   TextField,
   MenuItem,
+  CircularProgress,
 } from "@mui/material";
 import type { Branch } from "../../../../../types/Branch";
 import type { Company } from "../../../../../types/Company";
@@ -250,11 +251,13 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading
-            ? "Đang lưu..."
-            : editData
-            ? "Lưu thay đổi"
-            : "Thêm chi nhánh"}
+          {loading ? (
+            <CircularProgress size={24} />
+          ) : editData ? (
+            "Lưu thay đổi"
+          ) : (
+            "Thêm chi nhánh"
+          )}
         </Button>
       </DialogActions>
     </Dialog>

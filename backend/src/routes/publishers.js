@@ -1,5 +1,6 @@
 import express from "express";
 import Publisher from "../models/Publisher.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -16,8 +17,19 @@ router.get("/", async (req, res) => {
     res
       .status(200)
       .json({ success: true, count: publishers.length, data: publishers });
+    await logService.info(
+      `User ${req.user?.username || "Guest"} xem danh sách nhà xuất bản`,
+      req.user?._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${
+        req.user?.username || "Guest"
+      } xem danh sách nhà xuất bản`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -34,8 +46,21 @@ router.get("/:id", async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy nhà xuất bản" });
     res.status(200).json({ success: true, data: publisher });
+    await logService.info(
+      `User ${req.user?.username || "Guest"} xem chi tiết nhà xuất bản ${
+        req.params.id
+      }`,
+      req.user?._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${
+        req.user?.username || "Guest"
+      } xem chi tiết nhà xuất bản ${req.params.id}`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -64,15 +89,23 @@ router.post(
         taxCode,
       });
       await newPublisher.save();
-      res
-        .status(201)
-        .json({
-          success: true,
-          message: "Tạo nhà xuất bản thành công",
-          data: newPublisher,
-        });
+      res.status(201).json({
+        success: true,
+        message: "Tạo nhà xuất bản thành công",
+        data: newPublisher,
+      });
+      await logService.info(
+        `User ${req.user.username} tạo nhà xuất bản ${newPublisher._id}`,
+        req.user._id,
+        { payload: req.body }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo nhà xuất bản`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -105,15 +138,23 @@ router.put("/:id", verifyToken, async (req, res) => {
       req.body,
       { new: true }
     );
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Cập nhật nhà xuất bản thành công",
-        data: updatedPublisher,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Cập nhật nhà xuất bản thành công",
+      data: updatedPublisher,
+    });
+    await logService.info(
+      `User ${req.user.username} cập nhật nhà xuất bản ${req.params.id}`,
+      req.user._id,
+      { payload: req.body }
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} cập nhật nhà xuất bản ${req.params.id}`,
+      req.user?._id,
+      { error: err.message, payload: req.body }
+    );
   }
 });
 
@@ -144,8 +185,17 @@ router.delete("/:id", verifyToken, async (req, res) => {
     res
       .status(200)
       .json({ success: true, message: "Xóa nhà xuất bản thành công" });
+    await logService.info(
+      `User ${req.user.username} xóa nhà xuất bản ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} xóa nhà xuất bản ${req.params.id}`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 

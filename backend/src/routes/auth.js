@@ -2,6 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import Account from "../models/Account.js";
+import logService from "../services/logService.js";
 import Role from "../models/Role.js"; // Thêm import model Role (giả sử file là ../models/Role.js)
 import verifyToken from "../middlewares/verifyToken.js";
 
@@ -66,9 +67,18 @@ router.post("/register", async (req, res) => {
     res
       .status(201)
       .json({ message: "Tạo tài khoản thành công", user: accountWithRole });
+
+    await logService.info(
+      `User ${newAccount.username} đã đăng ký`,
+      newAccount._id,
+      { role: roleName }
+    );
   } catch (err) {
     console.error("❌ Lỗi đăng ký:", err);
     res.status(500).json({ error: "Lỗi server khi đăng ký" });
+    await logService.error(`Lỗi khi đăng ký tài khoản ${username}`, null, {
+      error: err.message,
+    });
   }
 });
 
@@ -101,9 +111,15 @@ router.post("/login", async (req, res) => {
       token,
       user: account.toObject(), // trả về luôn role + permissions
     });
+    await logService.info(`User ${account.username} đã đăng nhập`, account._id);
   } catch (err) {
     console.error("❌ Lỗi đăng nhập:", err);
     res.status(500).json({ error: "Lỗi server khi đăng nhập" });
+    await logService.error(
+      `Lỗi đăng nhập cho username ${req.body.username}`,
+      null,
+      { error: err.message }
+    );
   }
 });
 

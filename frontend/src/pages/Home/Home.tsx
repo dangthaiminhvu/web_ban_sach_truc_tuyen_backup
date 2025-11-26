@@ -3,9 +3,11 @@ import { Box, Container, Grid } from "@mui/material";
 
 import { bookService } from "../../services/bookService";
 import { bookTypeService } from "../../services/bookTypeService";
+import { bannerService } from "../../services/bannerService";
 
 import type { Book } from "../../types/Book";
 import type { BookType } from "../../types/BookType";
+import type { Banner } from "../../types/Banner";
 
 import ProductCarousel from "../../components/common/BookCarousel";
 import ProductShowcase from "../../components/common/BookShowcase/BookShowcase";
@@ -14,8 +16,6 @@ import PromoImage from "../../components/common/PromoImage/PromoImage";
 import PostCard from "../../components/common/PostCard/PostCard";
 
 import Logo1 from "../../assets/LOGO_DHXD.png";
-
-const bannerImages = [Logo1, Logo1, Logo1];
 
 const Home = () => {
   const [booksNew, setBooksNew] = useState<Book[]>([]);
@@ -32,48 +32,82 @@ const Home = () => {
     { type: BookType; books: Book[] }[]
   >([]);
 
+  const [topBanners, setTopBanners] = useState<Banner[]>([]);
+  const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
+
   useEffect(() => {
     const loadData = async () => {
       try {
         // Sách mới
         const resNew = await bookService.getAll();
-        const newArr: Book[] =
+        setBooksNew(
           resNew?.success && Array.isArray(resNew.data)
             ? resNew.data.slice(0, 12)
-            : [];
-        setBooksNew(newArr);
+            : []
+        );
 
         // Top bán chạy
         const resTop = await bookService.getAll();
-        const topArr: Book[] =
+        setBooksTop(
           resTop?.success && Array.isArray(resTop.data)
             ? resTop.data.slice(0, 12)
-            : [];
-        setBooksTop(topArr);
+            : []
+        );
 
         // Lấy danh sách cha (tối đa 7)
         const resTypesParents = await bookTypeService.getParents();
         if (resTypesParents?.success && Array.isArray(resTypesParents.data)) {
           const parentTypes: BookType[] = resTypesParents.data.slice(0, 7);
-
-          // Lấy sách theo từng cha
           const groups = await Promise.all(
             parentTypes.map(async (t: BookType) => {
               const res = await bookService.getByParentType(t._id, 12);
-              const books: Book[] =
-                res?.success && Array.isArray(res?.data) ? res.data : [];
-              return { type: t, books };
+              return {
+                type: t,
+                books: res?.success && Array.isArray(res?.data) ? res.data : [],
+              };
             })
           );
 
-          // Showcase theo cha: nhóm 1 & 2
           const [firstGroup, secondGroup, ...restGroups] = groups;
           setCategoryShowcase1(firstGroup ?? null);
           setCategoryShowcase2(secondGroup ?? null);
-
-          // Carousel còn lại: tối đa 6
           setCarouselGroups(restGroups.slice(0, 6));
         }
+
+        // Helper chuẩn hoá position để tránh sai hoa/thường hoặc khoảng trắng
+        const normalize = (v?: string) => (v || "").trim().toUpperCase();
+
+        // Lấy banner HOME_TOP (lọc lại theo position)
+        const resTopBanners = await bannerService.getAll(
+          1,
+          20,
+          "HOME_TOP",
+          true
+        );
+        const rawTop =
+          resTopBanners?.success && Array.isArray(resTopBanners.data)
+            ? resTopBanners.data
+            : [];
+        const safeTop = rawTop.filter(
+          (b: Banner) => normalize(b.position) === "HOME_TOP"
+        );
+        setTopBanners(safeTop);
+
+        // Lấy banner HOME_MIDDLE (lọc lại theo position)
+        const resMiddleBanners = await bannerService.getAll(
+          1,
+          20,
+          "HOME_MIDDLE",
+          true
+        );
+        const rawMiddle =
+          resMiddleBanners?.success && Array.isArray(resMiddleBanners.data)
+            ? resMiddleBanners.data
+            : [];
+        const safeMiddle = rawMiddle.filter(
+          (b: Banner) => normalize(b.position) === "HOME_MIDDLE"
+        );
+        setMiddleBanners(safeMiddle);
       } catch (err) {
         console.error("Lỗi tải dữ liệu home:", err);
       }
@@ -82,24 +116,31 @@ const Home = () => {
     loadData();
   }, []);
 
-  // Chia carouselGroups thành 2 nhóm: 3 đầu và 3 sau
   const firstCarouselGroup = carouselGroups.slice(0, 2);
   const secondCarouselGroup = carouselGroups.slice(2, 5);
 
   return (
     <>
-      {/* Banner */}
+      {/* Banner TOP */}
       <Box
         sx={{
           width: "100%",
           backgroundColor: "#fff",
           display: "flex",
           justifyContent: "center",
-          py: 4,
+          m: 0,
+          p: 0,
+          lineHeight: 0,
         }}
       >
-        <Box sx={{ width: { xs: "100%", md: "1200px" } }}>
-          <BannerCarousel images={bannerImages} />
+        <Box sx={{ width: { xs: "100%" } }}>
+          <BannerCarousel
+            images={
+              topBanners.length > 0
+                ? topBanners.map((b) => b.imageUrl || Logo1)
+                : [Logo1, Logo1, Logo1]
+            }
+          />
         </Box>
       </Box>
 
@@ -108,10 +149,8 @@ const Home = () => {
           {/* Cột trái: 3 showcase */}
           <Grid size={{ xs: 12, md: 3 }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              {/* Showcase 1: Sách mới */}
               <ProductShowcase title="SÁCH MỚI LÊN KỆ" books={booksNew} />
 
-              {/* Showcase 2 */}
               {categoryShowcase1 && (
                 <ProductShowcase
                   title={categoryShowcase1.type.name}
@@ -119,7 +158,6 @@ const Home = () => {
                 />
               )}
 
-              {/* Showcase 3 */}
               {categoryShowcase2 && (
                 <ProductShowcase
                   title={categoryShowcase2.type.name}
@@ -131,14 +169,20 @@ const Home = () => {
 
           {/* Cột phải */}
           <Grid size={{ xs: 12, md: 9 }}>
-            {/* Promo trên cùng (2 promo) */}
+            {/* 2 ảnh đầu HOME_MIDDLE */}
             <Grid container spacing={3}>
-              <Grid size={{ xs: 6, md: 6 }}>
-                <PromoImage src={Logo1} alt="Promo" />
-              </Grid>
-              <Grid size={{ xs: 6, md: 6 }}>
-                <PromoImage src={Logo1} alt="Promo" />
-              </Grid>
+              {middleBanners
+                .slice(0, 2)
+                .concat(Array(2).fill(null))
+                .slice(0, 2)
+                .map((b, idx) => (
+                  <Grid size={{ xs: 6, md: 6 }} key={"mid-top-" + idx}>
+                    <PromoImage
+                      src={b?.imageUrl || Logo1}
+                      alt={b?.title || `Promo Top ${idx + 1}`}
+                    />
+                  </Grid>
+                ))}
             </Grid>
 
             {/* Top bán chạy */}
@@ -148,24 +192,30 @@ const Home = () => {
               <ProductCarousel title="TOP SÁCH BÁN CHẠY" books={booksTop} />
             </Box>
 
-            {/* 3 carousel đầu tiên */}
+            {/* Carousel 1 */}
             {firstCarouselGroup.map((g) => (
               <Box key={g.type._id} sx={{ mt: 3 }}>
                 <ProductCarousel title={g.type.name} books={g.books} />
               </Box>
             ))}
 
-            {/* 2 promo tiếp theo */}
+            {/* 3 ảnh tiếp theo HOME_MIDDLE */}
             <Grid container spacing={3} sx={{ mt: 3 }}>
-              <Grid size={{ xs: 6, md: 6 }}>
-                <PromoImage src={Logo1} alt="Promo" />
-              </Grid>
-              <Grid size={{ xs: 6, md: 6 }}>
-                <PromoImage src={Logo1} alt="Promo" />
-              </Grid>
+              {middleBanners
+                .slice(2, 5)
+                .concat(Array(3).fill(null))
+                .slice(0, 3)
+                .map((b, idx) => (
+                  <Grid size={{ xs: 4, md: 4 }} key={"mid-bottom-" + idx}>
+                    <PromoImage
+                      src={b?.imageUrl || Logo1}
+                      alt={b?.title || `Promo Bottom ${idx + 1}`}
+                    />
+                  </Grid>
+                ))}
             </Grid>
 
-            {/* 3 carousel tiếp theo */}
+            {/* Carousel 2 */}
             {secondCarouselGroup.map((g) => (
               <Box key={g.type._id} sx={{ mt: 3 }}>
                 <ProductCarousel title={g.type.name} books={g.books} />

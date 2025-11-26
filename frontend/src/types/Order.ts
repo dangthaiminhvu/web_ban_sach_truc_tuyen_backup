@@ -10,11 +10,8 @@ export interface Order {
   status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELED";
   shippingAddress: string;
   paymentMethod: "CASH" | "CREDIT_CARD" | "BANK_TRANSFER";
-
-  // timestamps
   createdAt?: string;
   updatedAt?: string;
 
-  // Mở rộng: chi tiết order
   orderDetails: OrderDetail[];
 }

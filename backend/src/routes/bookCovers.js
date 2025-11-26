@@ -1,5 +1,6 @@
 import express from "express";
 import BookCover from "../models/BookCover.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -17,14 +18,23 @@ router.get(
   async (req, res) => {
     try {
       const covers = await BookCover.find();
-
       res.status(200).json({
         success: true,
         count: covers.length,
         data: covers,
       });
+      await logService.info(
+        `User ${req.user.username} xem danh sách loại bìa`,
+        req.user._id,
+        { count: covers.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách loại bìa`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -44,8 +54,17 @@ router.get(
         return res.status(404).json({ message: "Không tìm thấy loại bìa" });
 
       res.json({ success: true, data: cover });
+      await logService.info(
+        `User ${req.user.username} xem chi tiết loại bìa ${cover._id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết loại bìa ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -68,8 +87,18 @@ router.post(
         message: "Tạo loại bìa thành công",
         data: newCover,
       });
+      await logService.info(
+        `User ${req.user.username} tạo loại bìa ${newCover._id}`,
+        req.user._id,
+        { title: newCover.title }
+      );
     } catch (err) {
       res.status(400).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo loại bìa`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -98,8 +127,18 @@ router.put(
         message: "Cập nhật thành công",
         data: updatedCover,
       });
+      await logService.info(
+        `User ${req.user.username} cập nhật loại bìa ${updatedCover._id}`,
+        req.user._id,
+        { changes: req.body }
+      );
     } catch (err) {
       res.status(400).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật loại bìa ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, changes: req.body }
+      );
     }
   }
 );
@@ -120,8 +159,17 @@ router.delete(
         return res.status(404).json({ message: "Không tìm thấy loại bìa" });
 
       res.json({ success: true, message: "Xóa loại bìa thành công" });
+      await logService.info(
+        `User ${req.user.username} xóa loại bìa ${deleted._id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa loại bìa ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

@@ -1,6 +1,7 @@
 import express from "express";
 import CartItem from "../models/CartItem.js";
 import Cart from "../models/Cart.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -21,8 +22,18 @@ router.get(
         .populate("cartId", "accountId")
         .populate("bookId", "title price");
       res.status(200).json({ success: true, count: items.length, data: items });
+      await logService.info(
+        `User ${req.user.username} xem danh sách CartItem`,
+        req.user._id,
+        { count: items.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách CartItem`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -53,8 +64,17 @@ router.get("/:id", verifyToken, async (req, res) => {
     }
 
     res.status(200).json({ success: true, data: item });
+    await logService.info(
+      `User ${req.user.username} xem chi tiết CartItem ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} xem chi tiết CartItem ${req.params.id}`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -89,21 +109,27 @@ router.post(
 
       const newItem = new CartItem({ cartId, bookId, quantity, price });
       await newItem.save();
-      res
-        .status(201)
-        .json({
-          success: true,
-          message: "Thêm sản phẩm thành công",
-          data: newItem,
-        });
+      res.status(201).json({
+        success: true,
+        message: "Thêm sản phẩm thành công",
+        data: newItem,
+      });
+      await logService.info(
+        `User ${req.user.username} thêm CartItem ${newItem._id}`,
+        req.user._id,
+        { cartId, bookId, quantity }
+      );
     } catch (err) {
-      res
-        .status(400)
-        .json({
-          success: false,
-          message: "Không thể thêm sản phẩm",
-          error: err.message,
-        });
+      res.status(400).json({
+        success: false,
+        message: "Không thể thêm sản phẩm",
+        error: err.message,
+      });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} thêm CartItem`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -153,21 +179,27 @@ router.put("/:id", verifyToken, async (req, res) => {
       req.body,
       { new: true }
     );
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Cập nhật thành công",
-        data: updatedItem,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Cập nhật thành công",
+      data: updatedItem,
+    });
+    await logService.info(
+      `User ${req.user.username} cập nhật CartItem ${req.params.id}`,
+      req.user._id,
+      { payload: req.body }
+    );
   } catch (err) {
-    res
-      .status(400)
-      .json({
-        success: false,
-        message: "Cập nhật thất bại",
-        error: err.message,
-      });
+    res.status(400).json({
+      success: false,
+      message: "Cập nhật thất bại",
+      error: err.message,
+    });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} cập nhật CartItem ${req.params.id}`,
+      req.user?._id,
+      { error: err.message, payload: req.body }
+    );
   }
 });
 
@@ -215,10 +247,19 @@ router.delete("/:id", verifyToken, async (req, res) => {
     res
       .status(200)
       .json({ success: true, message: "Xóa sản phẩm khỏi giỏ thành công" });
+    await logService.info(
+      `User ${req.user.username} xóa CartItem ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res
       .status(500)
       .json({ success: false, message: "Lỗi server", error: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} xóa CartItem ${req.params.id}`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 

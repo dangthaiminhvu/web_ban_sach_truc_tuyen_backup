@@ -1,6 +1,7 @@
 import express from "express";
 import mongoose from "mongoose";
 import Book from "../models/Book.js";
+import logService from "../services/logService.js";
 import BookType from "../models/BookType.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
@@ -31,8 +32,18 @@ router.get(
         count: books.length,
         data: books,
       });
+      await logService.info(
+        `User ${req.user.username} xem danh sách sách`,
+        req.user._id,
+        { count: books.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem danh sách sách`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -55,8 +66,17 @@ router.get(
       if (!book)
         return res.status(404).json({ message: "Không tìm thấy sách" });
       res.json(book);
+      await logService.info(
+        `User ${req.user.username} xem chi tiết sách ${book._id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem chi tiết sách ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -83,8 +103,18 @@ router.get(
         .populate("bookTypeId", "name");
 
       res.json({ success: true, data: books });
+      await logService.info(
+        `User ${req.user.username} xem sách theo thể loại ${req.params.typeId}`,
+        req.user._id,
+        { count: books.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem sách theo thể loại ${req.params.typeId}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -130,8 +160,18 @@ router.get(
       return res
         .status(200)
         .json({ success: true, count: books.length, data: books });
+      await logService.info(
+        `User ${req.user.username} xem sách theo loại cha ${req.params.parentTypeId}`,
+        req.user._id,
+        { count: books.length }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xem sách theo loại cha ${req.params.parentTypeId}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );
@@ -150,8 +190,18 @@ router.post(
       const newBook = new Book(req.body);
       await newBook.save();
       res.status(201).json({ message: "Tạo sách thành công", data: newBook });
+      await logService.info(
+        `User ${req.user.username} tạo sách ${newBook._id}`,
+        req.user._id,
+        { title: newBook.title }
+      );
     } catch (err) {
       res.status(400).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo sách`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -175,8 +225,18 @@ router.put(
       if (!updatedBook)
         return res.status(404).json({ message: "Không tìm thấy sách" });
       res.json({ message: "Cập nhật thành công", data: updatedBook });
+      await logService.info(
+        `User ${req.user.username} cập nhật sách ${updatedBook._id}`,
+        req.user._id,
+        { changes: req.body }
+      );
     } catch (err) {
       res.status(400).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật sách ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, changes: req.body }
+      );
     }
   }
 );
@@ -195,8 +255,17 @@ router.delete(
       if (!deletedBook)
         return res.status(404).json({ message: "Không tìm thấy sách" });
       res.json({ message: "Xóa sách thành công" });
+      await logService.info(
+        `User ${req.user.username} xóa sách ${deletedBook._id}`,
+        req.user._id
+      );
     } catch (err) {
       res.status(500).json({ error: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} xóa sách ${req.params.id}`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

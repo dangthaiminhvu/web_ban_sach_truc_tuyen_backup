@@ -1,4 +1,3 @@
-// src/types/Role.ts
 import type { Permission } from "./Permission";
 
 export interface Role {

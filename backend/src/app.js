@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import cors from "cors";
+import "././cron/bannerStatusUpdate.js";
 
 dotenv.config();
 const app = express();
@@ -31,6 +32,7 @@ import voucherRoutes from "./routes/vouchers.js";
 import authRoutes from "./routes/auth.js";
 import reviewRoutes from "./routes/reviews.js";
 import roleRoutes from "./routes/roles.js";
+import logRoutes from "./routes/logs.js";
 import cloudinaryAssetsRoutes from "./routes/cloudinaryAssets.js";
 
 // Routes
@@ -54,6 +56,7 @@ app.use("/api/vouchers", voucherRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/roles", roleRoutes);
+app.use("/api/logs", logRoutes);
 app.use("/api/cloudinary", cloudinaryAssetsRoutes);
 
 app.get("/", (req, res) => {

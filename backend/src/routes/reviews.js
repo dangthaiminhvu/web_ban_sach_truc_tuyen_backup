@@ -1,5 +1,6 @@
 import express from "express";
 import Review from "../models/Review.js";
+import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
@@ -18,8 +19,17 @@ router.get("/", async (req, res) => {
     res
       .status(200)
       .json({ success: true, count: reviews.length, data: reviews });
+    await logService.info(
+      `User ${req.user?.username || "Guest"} xem danh sách đánh giá`,
+      req.user?._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username || "Guest"} xem danh sách đánh giá`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -38,8 +48,21 @@ router.get("/:id", async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy đánh giá" });
     res.status(200).json({ success: true, data: review });
+    await logService.info(
+      `User ${req.user?.username || "Guest"} xem chi tiết đánh giá ${
+        req.params.id
+      }`,
+      req.user?._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username || "Guest"} xem chi tiết đánh giá ${
+        req.params.id
+      }`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 
@@ -69,15 +92,23 @@ router.post(
         comment,
       });
       await newReview.save();
-      res
-        .status(201)
-        .json({
-          success: true,
-          message: "Tạo đánh giá thành công",
-          data: newReview,
-        });
+      res.status(201).json({
+        success: true,
+        message: "Tạo đánh giá thành công",
+        data: newReview,
+      });
+      await logService.info(
+        `User ${req.user.username} tạo đánh giá ${newReview._id} cho sách ${bookId}`,
+        req.user._id,
+        { payload: req.body }
+      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} tạo đánh giá cho sách ${bookId}`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
     }
   }
 );
@@ -104,27 +135,33 @@ router.put("/:id", verifyToken, async (req, res) => {
         (p) => p.resource === "reviews"
       )?.update;
       if (!canUpdate)
-        return res
-          .status(403)
-          .json({
-            success: false,
-            message: "Không có quyền cập nhật đánh giá này",
-          });
+        return res.status(403).json({
+          success: false,
+          message: "Không có quyền cập nhật đánh giá này",
+        });
     }
 
     review.rating = req.body.rating ?? review.rating;
     review.comment = req.body.comment ?? review.comment;
     await review.save();
 
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Cập nhật đánh giá thành công",
-        data: review,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Cập nhật đánh giá thành công",
+      data: review,
+    });
+    await logService.info(
+      `User ${req.user.username} cập nhật đánh giá ${req.params.id}`,
+      req.user._id,
+      { payload: req.body }
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} cập nhật đánh giá ${req.params.id}`,
+      req.user?._id,
+      { error: err.message, payload: req.body }
+    );
   }
 });
 
@@ -156,8 +193,17 @@ router.delete("/:id", verifyToken, async (req, res) => {
 
     await review.deleteOne();
     res.status(200).json({ success: true, message: "Xóa đánh giá thành công" });
+    await logService.info(
+      `User ${req.user.username} xóa đánh giá ${req.params.id}`,
+      req.user._id
+    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username} xóa đánh giá ${req.params.id}`,
+      req.user?._id,
+      { error: err.message }
+    );
   }
 });
 

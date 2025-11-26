@@ -12,6 +12,7 @@ import {
   Grid,
   TextField,
   MenuItem,
+  CircularProgress,
 } from "@mui/material";
 import type { Voucher } from "../../../../types/Voucher";
 import { voucherService } from "../../../../services/voucherService";
@@ -347,7 +348,13 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading ? "Đang lưu..." : editData ? "Lưu thay đổi" : "Thêm voucher"}
+          {loading ? (
+            <CircularProgress size={24} />
+          ) : editData ? (
+            "Lưu thay đổi"
+          ) : (
+            "Thêm voucher"
+          )}
         </Button>
       </DialogActions>
     </Dialog>
