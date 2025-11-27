@@ -22,11 +22,15 @@ const Books: React.FC = () => {
   const [editData, setEditData] = useState<Book | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  /** 🔹 Lấy danh sách sách */
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalCount, setTotalCount] = useState(0);
+
+  /** Lấy danh sách sách */
   const fetchBooks = async () => {
     setLoading(true);
     try {
-      const res = await bookService.getAll(); // trả về { success, data, message? }
+      const res = await bookService.getPaginated(page, pageSize);
       if (res.success) {
         const mappedBooks: Book[] = res.data.map((b: any) => ({
           ...b,
@@ -44,8 +48,9 @@ const Books: React.FC = () => {
             : undefined,
         }));
         setBooks(mappedBooks);
+        setTotalCount(res.totalCount);
       } else {
-        console.warn("Không tải được sách:", res.message);
+        console.warn("Không tải được sách:", res.data);
       }
     } catch (err) {
       console.error("Lỗi khi tải danh sách sách:", err);
@@ -56,21 +61,30 @@ const Books: React.FC = () => {
 
   useEffect(() => {
     fetchBooks();
-  }, []);
+  }, [page, pageSize]);
 
-  /** 🔹 Mở modal thêm mới */
+  /** Mở modal thêm mới */
   const handleAdd = () => {
     setEditData(null);
     setOpenModal(true);
   };
 
-  /** 🔹 Mở modal chỉnh sửa */
+  /** Mở modal chỉnh sửa */
   const handleEdit = (row: Book) => {
     setEditData(row);
     setOpenModal(true);
   };
 
-  /** 🔹 Xóa sách */
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+  };
+
+  const handlePageSizeChange = (newPageSize: number) => {
+    setPageSize(newPageSize);
+    setPage(0); // reset về trang đầu khi đổi pageSize
+  };
+
+  /** Xóa sách */
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     if (!window.confirm("Bạn có chắc muốn xóa các sách đã chọn?")) return;
@@ -86,7 +100,7 @@ const Books: React.FC = () => {
     }
   };
 
-  /** 🔹 Cấu hình cột */
+  /** Cấu hình cột */
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       {
@@ -206,7 +220,7 @@ const Books: React.FC = () => {
 
   return (
     <Box>
-      {/* 🔹 Tiêu đề + nút thêm */}
+      {/* Tiêu đề + nút thêm */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -245,7 +259,7 @@ const Books: React.FC = () => {
         </Box>
       </Box>
 
-      {/* 🔹 Bảng dữ liệu */}
+      {/* Bảng dữ liệu */}
       {loading ? (
         <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
       ) : (
@@ -255,10 +269,15 @@ const Books: React.FC = () => {
           isLoading={loading}
           getRowId={(row) => row._id}
           onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
         />
       )}
 
-      {/* 🔹 Modal thêm/sửa sách */}
+      {/* Modal thêm/sửa sách */}
       <BookAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}

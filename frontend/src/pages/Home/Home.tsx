@@ -16,6 +16,8 @@ import PromoImage from "../../components/common/PromoImage/PromoImage";
 import PostCard from "../../components/common/PostCard/PostCard";
 
 import Logo1 from "../../assets/LOGO_DHXD.png";
+import type { Post } from "../../types/Post";
+import { postService } from "../../services/postService";
 
 const Home = () => {
   const [booksNew, setBooksNew] = useState<Book[]>([]);
@@ -31,6 +33,7 @@ const Home = () => {
   const [carouselGroups, setCarouselGroups] = useState<
     { type: BookType; books: Book[] }[]
   >([]);
+  const [posts, setPosts] = useState<Post[]>([]);
 
   const [topBanners, setTopBanners] = useState<Banner[]>([]);
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
@@ -66,6 +69,14 @@ const Home = () => {
                 books: res?.success && Array.isArray(res?.data) ? res.data : [],
               };
             })
+          );
+
+          // Lấy bài viết mới nhất
+          const resPosts = await postService.getAll();
+          setPosts(
+            resPosts?.success && Array.isArray(resPosts.data)
+              ? resPosts.data.slice(0, 4)
+              : []
           );
 
           const [firstGroup, secondGroup, ...restGroups] = groups;
@@ -181,14 +192,14 @@ const Home = () => {
 
           {/* Cột phải */}
           <Grid size={{ xs: 12, md: 9 }}>
-            {/* 2 ảnh đầu HOME_MIDDLE */}
+            {/* 3 ảnh đầu HOME_MIDDLE */}
             <Grid container spacing={3}>
               {middleBanners
-                .slice(0, 2)
-                .concat(Array(2).fill(null))
-                .slice(0, 2)
+                .slice(0, 3) // lấy 3 cái đầu
+                .concat(Array(3).fill(null)) // thêm null nếu thiếu
+                .slice(0, 3)
                 .map((b, idx) => (
-                  <Grid size={{ xs: 6, md: 6 }} key={"mid-top-" + idx}>
+                  <Grid size={{ xs: 4, md: 4 }} key={"mid-top-" + idx}>
                     <PromoImage
                       src={b?.imageUrl || Logo1}
                       alt={b?.title || `Promo Top ${idx + 1}`}
@@ -211,14 +222,14 @@ const Home = () => {
               </Box>
             ))}
 
-            {/* 3 ảnh tiếp theo HOME_MIDDLE */}
+            {/* 2 ảnh tiếp theo HOME_MIDDLE */}
             <Grid container spacing={3} sx={{ mt: 3 }}>
               {middleBanners
-                .slice(2, 5)
-                .concat(Array(3).fill(null))
-                .slice(0, 3)
+                .slice(3, 5) // lấy 2 cái tiếp theo
+                .concat(Array(2).fill(null)) // thêm null nếu thiếu
+                .slice(0, 2)
                 .map((b, idx) => (
-                  <Grid size={{ xs: 4, md: 4 }} key={"mid-bottom-" + idx}>
+                  <Grid size={{ xs: 6, md: 6 }} key={"mid-bottom-" + idx}>
                     <PromoImage
                       src={b?.imageUrl || Logo1}
                       alt={b?.title || `Promo Bottom ${idx + 1}`}
@@ -234,16 +245,20 @@ const Home = () => {
               </Box>
             ))}
 
-            {/* Demo PostCard - dưới cùng */}
+            {/* PostCard */}
             <Grid container spacing={2} marginTop={4}>
-              {[...Array(4)].map((_, idx) => (
-                <Grid size={{ xs: 3 }} key={idx}>
+              {posts.map((p) => (
+                <Grid size={{ xs: 3 }} key={p._id}>
                   <PostCard
-                    imageUrl="https://example.com/image.jpg"
-                    title="Tiêu đề bài đăng mẫu"
-                    author="Người đăng mẫu"
-                    content="Nội dung bài đăng mẫu, có thể dài một chút để test cắt dòng... Nội dung tiếp theo sẽ bị cắt sau 3 dòng."
-                    date="20/09/2025"
+                    imageUrl={p.thumbnailUrl || Logo1}
+                    title={p.title}
+                    author={`${p.authorId?.firstName || ""} ${
+                      p.authorId?.lastName || ""
+                    }`}
+                    content={p.content || ""}
+                    date={new Date(p.createdAt ?? "").toLocaleDateString(
+                      "vi-VN"
+                    )}
                   />
                 </Grid>
               ))}

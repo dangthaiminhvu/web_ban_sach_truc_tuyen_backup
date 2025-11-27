@@ -87,14 +87,6 @@ const BannerAddModal: React.FC<Props> = ({
     const start = formData.startDate ? dayjs(formData.startDate) : null;
     const end = formData.endDate ? dayjs(formData.endDate) : null;
 
-    if (!start || !start.isValid()) {
-      newErrors.startDate = "Vui lòng chọn ngày bắt đầu hợp lệ";
-    }
-
-    if (!end || !end.isValid()) {
-      newErrors.endDate = "Vui lòng chọn ngày kết thúc hợp lệ";
-    }
-
     if (start && end && end.isBefore(start, "day")) {
       newErrors.endDate = "Ngày kết thúc không được trước ngày bắt đầu";
     }
@@ -362,9 +354,9 @@ const BannerAddModal: React.FC<Props> = ({
               onClick={handleSubmit}
               variant="contained"
               color="primary"
-              disabled={loading}
+              disabled={loading || uploading}
             >
-              {loading ? <CircularProgress size={24} /> : "Lưu"}
+              {loading || uploading ? <CircularProgress size={24} /> : "Lưu"}
             </Button>
           </Box>
         </DialogContent>

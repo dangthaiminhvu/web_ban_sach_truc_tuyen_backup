@@ -16,20 +16,31 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
+    // Lấy page & pageSize từ query, mặc định page=0, pageSize=10
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Đếm tổng số sách
+    const totalCount = await Book.countDocuments();
+
+    // Lấy sách theo page
     const books = await Book.find()
+      .skip(page * pageSize)
+      .limit(pageSize)
       .populate("authorId", "firstName lastName")
       .populate("publisherId", "name")
       .populate("bookTypeId", "name");
 
     res.status(200).json({
       success: true,
-      count: books.length,
-      data: books,
+      totalCount, // tổng số sách
+      data: books, // chỉ page hiện tại
     });
+
     await logService.info(
       `${req.user?.username ?? "Guest"} xem danh sách sách`,
       req.user?._id ?? null,
-      { count: books.length }
+      { page, pageSize, count: books.length }
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
