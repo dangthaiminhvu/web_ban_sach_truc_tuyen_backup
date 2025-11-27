@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import AccountSidebar from "./components/AccountSidebar";
+import LogoutButton from "../../components/common/LogoutButton/LogoutButton";
 import {
   Box,
   Typography,
@@ -69,7 +70,7 @@ const mockOrders = [
 ];
 
 export default function AccountOrders() {
-  const { isLoggedIn, loading, logout } = useAuth();
+  const { isLoggedIn, loading } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -108,22 +109,8 @@ export default function AccountOrders() {
               <Typography variant="h5" sx={{ fontWeight: 600 }}>
                 DANH SÁCH ĐƠN HÀNG CỦA TÔI
               </Typography>
-              <Typography
-                onClick={() => {
-                  logout();
-                  navigate("/login");
-                }}
-                sx={{
-                  fontSize: "0.8rem",
-                  cursor: "pointer",
-                  textDecoration: "underline",
-                  "&:hover": {
-                    color: "primary.dark",
-                  },
-                }}
-              >
-                Đăng xuất
-              </Typography>
+              <LogoutButton variant="text" />
+              
             </Box>
 
             <Divider sx={{ mb: 2 }} />
