@@ -11,36 +11,30 @@ const router = express.Router();
  * @desc    Lấy danh sách tất cả distributor
  * @access  Phụ thuộc permission "read" của resource "distributors"
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("distributors", "read"),
-  async (req, res) => {
-    try {
-      const distributors = await Distributor.find().populate(
-        "companyId",
-        "name"
-      );
-      res.status(200).json({
-        success: true,
-        count: distributors.length,
-        data: distributors,
-      });
-      await logService.info(
-        `User ${req.user.username} xem danh sách distributors`,
-        req.user._id,
-        { count: distributors.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách distributors`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+router.get("/", async (req, res) => {
+  try {
+    const distributors = await Distributor.find().populate("companyId", "name");
+    res.status(200).json({
+      success: true,
+      count: distributors.length,
+      data: distributors,
+    });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem danh sách distributors`,
+      req.user?._id ?? null,
+      { count: distributors.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${
+        req.user?.username ?? "Guest"
+      } xem danh sách distributors`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/distributors/:id

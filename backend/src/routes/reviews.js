@@ -21,13 +21,13 @@ router.get("/", async (req, res) => {
       .json({ success: true, count: reviews.length, data: reviews });
     await logService.info(
       `User ${req.user?.username || "Guest"} xem danh sách đánh giá`,
-      req.user?._id
+      req.user?._id ?? null
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
     await logService.error(
       `Lỗi khi User ${req.user?.username || "Guest"} xem danh sách đánh giá`,
-      req.user?._id,
+      req.user?._id ?? null,
       { error: err.message }
     );
   }
@@ -52,7 +52,7 @@ router.get("/:id", async (req, res) => {
       `User ${req.user?.username || "Guest"} xem chi tiết đánh giá ${
         req.params.id
       }`,
-      req.user?._id
+      req.user?._id ?? null
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -60,7 +60,7 @@ router.get("/:id", async (req, res) => {
       `Lỗi khi User ${req.user?.username || "Guest"} xem chi tiết đánh giá ${
         req.params.id
       }`,
-      req.user?._id,
+      req.user?._id ?? null,
       { error: err.message }
     );
   }

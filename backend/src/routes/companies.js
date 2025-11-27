@@ -11,31 +11,26 @@ const router = express.Router();
  * @desc    Lấy danh sách tất cả công ty
  * @access  Phụ thuộc permission "read" của resource "companies"
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("companies", "read"),
-  async (req, res) => {
-    try {
-      const companies = await Company.find();
-      res
-        .status(200)
-        .json({ success: true, count: companies.length, data: companies });
-      await logService.info(
-        `User ${req.user.username} xem danh sách công ty`,
-        req.user._id,
-        { count: companies.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách công ty`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+router.get("/", async (req, res) => {
+  try {
+    const companies = await Company.find();
+    res
+      .status(200)
+      .json({ success: true, count: companies.length, data: companies });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem danh sách công ty`,
+      req.user?._id ?? null,
+      { count: companies.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách công ty`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/companies/:id

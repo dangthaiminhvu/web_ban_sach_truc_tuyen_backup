@@ -9,65 +9,59 @@ const router = express.Router();
 /**
  * @route   GET /api/book-covers
  * @desc    Lấy danh sách tất cả loại bìa sách
- * @access  Permission: read (resource: bookCovers)
+ * @access  Tất cả mọi người đều có quyền xem
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("books", "read"),
-  async (req, res) => {
-    try {
-      const covers = await BookCover.find();
-      res.status(200).json({
-        success: true,
-        count: covers.length,
-        data: covers,
-      });
-      await logService.info(
-        `User ${req.user.username} xem danh sách loại bìa`,
-        req.user._id,
-        { count: covers.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách loại bìa`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+router.get("/", async (req, res) => {
+  try {
+    const covers = await BookCover.find();
+    res.status(200).json({
+      success: true,
+      count: covers.length,
+      data: covers,
+    });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem danh sách loại bìa`,
+      req.user?._id ?? null,
+      { count: covers.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách loại bìa`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/book-covers/:id
  * @desc    Lấy chi tiết 1 loại bìa
  */
-router.get(
-  "/:id",
-  verifyToken,
-  checkPermission("books", "read"),
-  async (req, res) => {
-    try {
-      const cover = await BookCover.findById(req.params.id);
-      if (!cover)
-        return res.status(404).json({ message: "Không tìm thấy loại bìa" });
+router.get("/:id", async (req, res) => {
+  try {
+    const cover = await BookCover.findById(req.params.id);
+    if (!cover)
+      return res.status(404).json({ message: "Không tìm thấy loại bìa" });
 
-      res.json({ success: true, data: cover });
-      await logService.info(
-        `User ${req.user.username} xem chi tiết loại bìa ${cover._id}`,
-        req.user._id
-      );
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem chi tiết loại bìa ${req.params.id}`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+    res.json({ success: true, data: cover });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem chi tiết loại bìa ${
+        cover._id
+      }`,
+      req.user?._id ?? null
+    );
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem chi tiết loại bìa ${
+        req.params.id
+      }`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   POST /api/book-covers

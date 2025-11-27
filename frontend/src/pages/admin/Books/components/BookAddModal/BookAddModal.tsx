@@ -677,6 +677,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 name="description"
                 fullWidth
                 multiline
+                required
                 rows={4}
                 value={formData.description}
                 onChange={handleChange}
@@ -716,9 +717,9 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           variant="contained"
           color="success"
           onClick={handleSubmit}
-          disabled={loading}
+          disabled={loading || uploading}
         >
-          {loading ? (
+          {loading || uploading ? (
             <CircularProgress size={24} />
           ) : editData ? (
             "Lưu thay đổi"

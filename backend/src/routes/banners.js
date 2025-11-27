@@ -11,62 +11,54 @@ const router = express.Router();
  * @desc    Lấy danh sách tất cả banner
  * @access  Có thể kiểm soát bằng permission
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("banners", "read"),
-  async (req, res) => {
-    try {
-      const banners = await Banner.find();
-      res
-        .status(200)
-        .json({ success: true, count: banners.length, data: banners });
-      await logService.info(
-        `User ${req.user.username} xem danh sách banner`,
-        req.user._id,
-        { count: banners.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách banner`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+router.get("/", async (req, res) => {
+  try {
+    const banners = await Banner.find();
+    res
+      .status(200)
+      .json({ success: true, count: banners.length, data: banners });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem danh sách banner`,
+      req.user?._id ?? null,
+      { count: banners.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách banner`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/banners/:id
  * @desc    Lấy chi tiết 1 banner
  */
-router.get(
-  "/:id",
-  verifyToken,
-  checkPermission("banners", "read"),
-  async (req, res) => {
-    try {
-      const banner = await Banner.findById(req.params.id);
-      if (!banner)
-        return res
-          .status(404)
-          .json({ success: false, message: "Không tìm thấy banner" });
-      res.status(200).json({ success: true, data: banner });
-      await logService.info(
-        `User ${req.user.username} xem chi tiết banner ${banner._id}`,
-        req.user._id
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem chi tiết banner ${req.params.id}`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+router.get("/:id", async (req, res) => {
+  try {
+    const banner = await Banner.findById(req.params.id);
+    if (!banner)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy banner" });
+    res.status(200).json({ success: true, data: banner });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem chi tiết banner ${banner._id}`,
+      req.user?._id ?? null
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem chi tiết banner ${
+        req.params.id
+      }`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   POST /api/banners

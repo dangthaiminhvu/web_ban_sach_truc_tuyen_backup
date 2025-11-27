@@ -92,57 +92,136 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
             WebkitBoxOrient: "vertical",
             overflow: "hidden",
             textOverflow: "ellipsis",
-            minHeight: 36,
+            minHeight: 38,
+            lineHeight: 1.3,
           }}
         >
           {book.title}
         </Typography>
 
+        {/* --- Thông tin giá --- */}
         <Box
           sx={{
             mt: 0.5,
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between", // chia đều 3 phần
+            justifyContent: "space-between",
           }}
         >
-          {/* Giá cũ */}
-          {book.oldPrice && book.oldPrice > book.price && (
-            <Typography
-              sx={{
-                fontSize: 13,
-                color: "text.secondary",
-                textDecoration: "line-through",
-              }}
-            >
-              {book.oldPrice.toLocaleString()}₫
-            </Typography>
-          )}
+          {(() => {
+            const oldPrice = book.oldPrice ?? 0;
+            const discount = book.discount ?? 0;
+            const hasOldPrice = oldPrice > book.price && oldPrice > 0;
+            const hasDiscount = discount > 0;
 
-          {/* Giá hiện tại luôn hiển thị ở giữa */}
-          <Typography
-            sx={{
-              fontSize: 15,
-              fontWeight: 700,
-              color: "primary.main",
-            }}
-          >
-            {book.price.toLocaleString()}₫
-          </Typography>
-
-          {/* Chip giảm giá */}
-          {book.discount && book.discount > 0 && (
-            <Chip
-              label={`${book.discount}%`}
-              size="small"
-              sx={{
-                color: "#fff",
-                backgroundColor: "#d32f2f",
-                fontSize: 11,
-                height: 18,
-              }}
-            />
-          )}
+            if (hasOldPrice && hasDiscount) {
+              // Có đủ 3: oldPrice - price - discount với space-between
+              return (
+                <>
+                  <Typography
+                    sx={{
+                      fontSize: 13,
+                      color: "text.secondary",
+                      textDecoration: "line-through",
+                    }}
+                  >
+                    {oldPrice.toLocaleString()}₫
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: "primary.main",
+                    }}
+                  >
+                    {book.price > 0
+                      ? `${book.price.toLocaleString()}₫`
+                      : "Miễn phí"}
+                  </Typography>
+                  <Chip
+                    label={`${discount}%`}
+                    size="small"
+                    sx={{
+                      color: "#fff",
+                      backgroundColor: "#d32f2f",
+                      fontSize: 11,
+                      height: 18,
+                    }}
+                  />
+                </>
+              );
+            } else if (hasOldPrice) {
+              // Chỉ có oldPrice và price: oldPrice left - price right
+              return (
+                <>
+                  <Typography
+                    sx={{
+                      fontSize: 13,
+                      color: "text.secondary",
+                      textDecoration: "line-through",
+                    }}
+                  >
+                    {oldPrice.toLocaleString()}₫
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: "primary.main",
+                    }}
+                  >
+                    {book.price > 0
+                      ? `${book.price.toLocaleString()}₫`
+                      : "Miễn phí"}
+                  </Typography>
+                </>
+              );
+            } else if (hasDiscount) {
+              // Chỉ có price và discount: price left - discount right
+              return (
+                <>
+                  <Typography
+                    sx={{
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: "primary.main",
+                    }}
+                  >
+                    {book.price > 0
+                      ? `${book.price.toLocaleString()}₫`
+                      : "Miễn phí"}
+                  </Typography>
+                  <Chip
+                    label={`${discount}%`}
+                    size="small"
+                    sx={{
+                      color: "#fff",
+                      backgroundColor: "#d32f2f",
+                      fontSize: 11,
+                      height: 18,
+                    }}
+                  />
+                </>
+              );
+            } else {
+              // Chỉ có price: căn giữa
+              return (
+                <Typography
+                  sx={{
+                    fontSize: 15,
+                    fontWeight: 700,
+                    color: "primary.main",
+                    width: "100%",
+                    textAlign: "center",
+                  }}
+                >
+                  {book.price > 0
+                    ? `${book.price.toLocaleString()}₫`
+                    : "Miễn phí"}
+                </Typography>
+              );
+            }
+          })()}
         </Box>
       </Box>
     </Card>

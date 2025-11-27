@@ -11,32 +11,27 @@ const router = express.Router();
  * @desc    Lấy danh sách tất cả tác giả
  * @access  Public / hoặc kiểm soát bằng permission nếu muốn
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("authors", "read"),
-  async (req, res) => {
-    try {
-      const authors = await Author.find();
-      res
-        .status(200)
-        .json({ success: true, count: authors.length, data: authors });
+router.get("/", async (req, res) => {
+  try {
+    const authors = await Author.find();
+    res
+      .status(200)
+      .json({ success: true, count: authors.length, data: authors });
 
-      await logService.info(
-        `User ${req.user.username} xem danh sách tác giả`,
-        req.user._id,
-        { count: authors.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách tác giả`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem danh sách tác giả`,
+      req.user?._id ?? null,
+      { count: authors.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách tác giả`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/authors/:id
@@ -55,14 +50,18 @@ router.get(
           .json({ success: false, message: "Không tìm thấy tác giả" });
       res.status(200).json({ success: true, data: author });
       await logService.info(
-        `User ${req.user.username} xem chi tiết tác giả ${author._id}`,
-        req.user._id
+        `User ${req.user.username ?? "Guest"} xem chi tiết tác giả ${
+          author._id
+        }`,
+        req.user?._id ?? null
       );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(
-        `Lỗi khi User ${req.user?.username} xem chi tiết tác giả ${req.params.id}`,
-        req.user?._id,
+        `Lỗi khi User ${req.user?.username ?? "Guest"} xem chi tiết tác giả ${
+          req.params.id
+        }`,
+        req.user?._id ?? null,
         { error: err.message }
       );
     }

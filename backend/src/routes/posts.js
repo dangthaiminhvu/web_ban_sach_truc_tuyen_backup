@@ -9,7 +9,7 @@ const router = express.Router();
 /**
  * @route GET /api/posts
  * @desc Lấy tất cả bài viết
- * @access Public, hoặc dựa trên permission "read"
+ * @access Public
  */
 router.get("/", async (req, res) => {
   try {
@@ -19,13 +19,13 @@ router.get("/", async (req, res) => {
     res.status(200).json({ success: true, count: posts.length, data: posts });
     await logService.info(
       `User ${req.user?.username || "Guest"} xem danh sách bài viết`,
-      req.user?._id
+      req.user?._id ?? null
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
     await logService.error(
       `Lỗi khi User ${req.user?.username || "Guest"} xem danh sách bài viết`,
-      req.user?._id,
+      req.user?._id ?? null,
       { error: err.message }
     );
   }
@@ -34,7 +34,7 @@ router.get("/", async (req, res) => {
 /**
  * @route GET /api/posts/:id
  * @desc Lấy chi tiết 1 bài viết
- * @access Public, hoặc dựa trên permission "read"
+ * @access Public
  */
 router.get("/:id", async (req, res) => {
   try {
@@ -51,7 +51,7 @@ router.get("/:id", async (req, res) => {
       `User ${req.user?.username || "Guest"} xem chi tiết bài viết ${
         req.params.id
       }`,
-      req.user?._id
+      req.user?._id ?? null
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -59,7 +59,7 @@ router.get("/:id", async (req, res) => {
       `Lỗi khi User ${req.user?.username || "Guest"} xem chi tiết bài viết ${
         req.params.id
       }`,
-      req.user?._id,
+      req.user?._id ?? null,
       { error: err.message }
     );
   }
