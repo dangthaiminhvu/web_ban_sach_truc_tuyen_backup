@@ -5,8 +5,6 @@ import logService from "../services/logService.js";
 import BookType from "../models/BookType.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
-
-// ⭐ Thêm middleware discount
 import applyBookDiscount from "../middlewares/applyBookDiscount.js";
 
 const router = express.Router();
@@ -16,165 +14,152 @@ const router = express.Router();
  * @desc    Lấy danh sách tất cả sách
  * @access  Phụ thuộc permission "read" của resource "books"
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("books", "read"),
-  async (req, res) => {
-    try {
-      const books = await Book.find()
-        .populate("authorId", "firstName lastName")
-        .populate("publisherId", "name")
-        .populate("bookTypeId", "name");
+router.get("/", async (req, res) => {
+  try {
+    const books = await Book.find()
+      .populate("authorId", "firstName lastName")
+      .populate("publisherId", "name")
+      .populate("bookTypeId", "name");
 
-      res.status(200).json({
-        success: true,
-        count: books.length,
-        data: books,
-      });
-      await logService.info(
-        `User ${req.user.username} xem danh sách sách`,
-        req.user._id,
-        { count: books.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách sách`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+    res.status(200).json({
+      success: true,
+      count: books.length,
+      data: books,
+    });
+    await logService.info(
+      `${req.user?.username ?? "Guest"} xem danh sách sách`,
+      req.user?._id ?? null,
+      { count: books.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách sách`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/books/:id
  * @desc    Lấy chi tiết 1 sách
  */
-router.get(
-  "/:id",
-  verifyToken,
-  checkPermission("books", "read"),
-  async (req, res) => {
-    try {
-      const book = await Book.findById(req.params.id)
-        .populate("authorId", "firstName lastName")
-        .populate("publisherId", "name")
-        .populate("bookTypeId", "name");
+router.get("/:id", async (req, res) => {
+  try {
+    const book = await Book.findById(req.params.id)
+      .populate("authorId", "firstName lastName")
+      .populate("publisherId", "name")
+      .populate("bookTypeId", "name");
 
-      if (!book)
-        return res.status(404).json({ message: "Không tìm thấy sách" });
-      res.json(book);
-      await logService.info(
-        `User ${req.user.username} xem chi tiết sách ${book._id}`,
-        req.user._id
-      );
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem chi tiết sách ${req.params.id}`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+    if (!book) return res.status(404).json({ message: "Không tìm thấy sách" });
+    res.json(book);
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem chi tiết sách ${book._id}`,
+      req.user?._id ?? null
+    );
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem chi tiết sách ${
+        req.params.id
+      }`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   // GET /api/books/by-type/:typeId
  * @desc    Lấy sách theo thể loại
  */
-router.get(
-  "/by-type/:typeId",
-  verifyToken,
-  checkPermission("books", "read"),
-  async (req, res) => {
-    try {
-      const { typeId } = req.params;
-      const limit = parseInt(req.query.limit) || 10;
+router.get("/by-type/:typeId", async (req, res) => {
+  try {
+    const { typeId } = req.params;
+    const limit = parseInt(req.query.limit) || 10;
 
-      // sort mặc định: latest, top có thể thêm sau
-      const books = await Book.find({ bookTypeId: typeId })
-        .sort({ createdAt: -1 }) // Mới nhất → cũ nhất
-        .limit(limit)
-        .populate("authorId", "firstName lastName")
-        .populate("publisherId", "name")
-        .populate("bookTypeId", "name");
+    const books = await Book.find({ bookTypeId: typeId })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate("authorId", "firstName lastName")
+      .populate("publisherId", "name")
+      .populate("bookTypeId", "name");
 
-      res.json({ success: true, data: books });
-      await logService.info(
-        `User ${req.user.username} xem sách theo thể loại ${req.params.typeId}`,
-        req.user._id,
-        { count: books.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem sách theo thể loại ${req.params.typeId}`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+    res.json({ success: true, data: books });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem sách theo thể loại ${
+        req.params.typeId ?? null
+      }`,
+      req.user?._id ?? null,
+      { count: books.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem sách theo thể loại ${
+        req.params.typeId ?? null
+      }`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/books/by-parent-type/:parentTypeId?limit=12
  * @desc    Lấy sách theo loại cha: tìm loại con rồi lấy sách có bookTypeId ∈ childTypeIds
  */
-router.get(
-  "/by-parent-type/:parentTypeId",
-  verifyToken,
-  checkPermission("books", "read"),
-  async (req, res) => {
-    try {
-      const { parentTypeId } = req.params;
-      const limit = Number(req.query.limit ?? 12);
+router.get("/by-parent-type/:parentTypeId", async (req, res) => {
+  try {
+    const { parentTypeId } = req.params;
+    const limit = Number(req.query.limit ?? 12);
 
-      // Lấy các loại con theo ObjectId cha
-      const childTypes = await BookType.find({
-        parent: new mongoose.Types.ObjectId(parentTypeId),
-      })
-        .select("_id name")
-        .lean();
+    // Lấy các loại con theo ObjectId cha
+    const childTypes = await BookType.find({
+      parent: new mongoose.Types.ObjectId(parentTypeId),
+    })
+      .select("_id name")
+      .lean();
 
-      const childTypeIds = childTypes.map((t) => t._id); // ObjectId[]
+    const childTypeIds = childTypes.map((t) => t._id); // ObjectId[]
 
-      if (childTypeIds.length === 0) {
-        return res.status(200).json({
-          success: true,
-          message: "Không có loại con nào thuộc cha này",
-          data: [],
-        });
-      }
-
-      const books = await Book.find({ bookTypeId: { $in: childTypeIds } })
-        .sort({ createdAt: -1 })
-        .limit(limit)
-        .populate("authorId", "firstName lastName")
-        .populate("publisherId", "name")
-        .populate("bookTypeId", "name")
-        .lean();
-
-      return res
-        .status(200)
-        .json({ success: true, count: books.length, data: books });
-      await logService.info(
-        `User ${req.user.username} xem sách theo loại cha ${req.params.parentTypeId}`,
-        req.user._id,
-        { count: books.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem sách theo loại cha ${req.params.parentTypeId}`,
-        req.user?._id,
-        { error: err.message }
-      );
+    if (childTypeIds.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: "Không có loại con nào thuộc cha này",
+        data: [],
+      });
     }
+
+    const books = await Book.find({ bookTypeId: { $in: childTypeIds } })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate("authorId", "firstName lastName")
+      .populate("publisherId", "name")
+      .populate("bookTypeId", "name")
+      .lean();
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem sách theo loại cha ${
+        req.params.parentTypeId ?? null
+      }`,
+      req.user?._id ?? null,
+      { count: books.length }
+    );
+    return res
+      .status(200)
+      .json({ success: true, count: books.length, data: books });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem sách theo loại cha ${
+        req.params.parentTypeId
+      }`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   POST /api/books

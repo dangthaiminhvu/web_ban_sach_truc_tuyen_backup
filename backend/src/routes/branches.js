@@ -11,34 +11,26 @@ const router = express.Router();
  * @desc    Lấy danh sách tất cả chi nhánh
  * @access  Phụ thuộc permission "read" của resource "branches"
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("branches", "read"),
-  async (req, res) => {
-    try {
-      const branches = await Branch.find().populate(
-        "companyId",
-        "name taxCode"
-      );
-      res
-        .status(200)
-        .json({ success: true, count: branches.length, data: branches });
-      await logService.info(
-        `User ${req.user.username} xem danh sách chi nhánh`,
-        req.user._id,
-        { count: branches.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách chi nhánh`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
+router.get("/", async (req, res) => {
+  try {
+    const branches = await Branch.find().populate("companyId", "name taxCode");
+    res
+      .status(200)
+      .json({ success: true, count: branches.length, data: branches });
+    await logService.info(
+      `User ${req.user?.username ?? "Guest"} xem danh sách chi nhánh`,
+      req.user._id ?? null,
+      { count: branches.length }
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(
+      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách chi nhánh`,
+      req.user?._id ?? null,
+      { error: err.message }
+    );
   }
-);
+});
 
 /**
  * @route   GET /api/branches/:id

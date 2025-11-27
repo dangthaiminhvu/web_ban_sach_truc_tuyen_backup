@@ -19,7 +19,7 @@ router.get("/", async (req, res) => {
       .json({ success: true, count: publishers.length, data: publishers });
     await logService.info(
       `User ${req.user?.username || "Guest"} xem danh sách nhà xuất bản`,
-      req.user?._id
+      req.user?._id ?? null
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -27,7 +27,7 @@ router.get("/", async (req, res) => {
       `Lỗi khi User ${
         req.user?.username || "Guest"
       } xem danh sách nhà xuất bản`,
-      req.user?._id,
+      req.user?._id ?? null,
       { error: err.message }
     );
   }
@@ -50,7 +50,7 @@ router.get("/:id", async (req, res) => {
       `User ${req.user?.username || "Guest"} xem chi tiết nhà xuất bản ${
         req.params.id
       }`,
-      req.user?._id
+      req.user?._id ?? null
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -58,7 +58,7 @@ router.get("/:id", async (req, res) => {
       `Lỗi khi User ${
         req.user?.username || "Guest"
       } xem chi tiết nhà xuất bản ${req.params.id}`,
-      req.user?._id,
+      req.user?._id ?? null,
       { error: err.message }
     );
   }
