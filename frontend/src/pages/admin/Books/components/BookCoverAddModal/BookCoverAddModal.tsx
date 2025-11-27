@@ -241,9 +241,9 @@ const BookCoverModal: React.FC<Props> = ({
             variant="contained"
             color="success"
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || uploading}
           >
-            {loading ? (
+            {loading || uploading ? (
               <CircularProgress size={24} />
             ) : editData ? (
               "Lưu thay đổi"

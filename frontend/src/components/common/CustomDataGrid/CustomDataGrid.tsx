@@ -27,6 +27,11 @@ interface CustomDataGridProps {
   onSelectionChange?: (ids: string[]) => void;
   isLoading?: boolean;
   getRowId?: (row: any) => string;
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
+  onPageChange?: (newPage: number) => void;
+  onPageSizeChange?: (newPageSize: number) => void;
   sx?: any;
 }
 
@@ -36,6 +41,12 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
   onSelectionChange,
   isLoading = false,
   getRowId,
+  page,
+  pageSize,
+  totalCount,
+  onPageChange,
+  onPageSizeChange,
+
   sx,
 }) => {
   const gridColumns: GridColDef[] = columns.map((col) => ({
@@ -100,6 +111,14 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
           }}
           loading={isLoading}
           pagination
+          paginationMode="server"
+          rowCount={totalCount ?? 0}
+          paginationModel={{ page: page ?? 0, pageSize: pageSize ?? 10 }}
+          onPaginationModelChange={(model) => {
+            if (onPageChange) onPageChange(model.page);
+            if (onPageSizeChange && model.pageSize !== pageSize)
+              onPageSizeChange(model.pageSize);
+          }}
           pageSizeOptions={[10, 20, 50, 100]}
           initialState={{
             pagination: { paginationModel: { pageSize: 10, page: 0 } },

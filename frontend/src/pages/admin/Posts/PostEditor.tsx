@@ -441,9 +441,9 @@ const PostEditor: React.FC = () => {
               type="submit"
               variant="contained"
               color="success"
-              disabled={loading}
+              disabled={loading || uploading}
             >
-              {loading ? (
+              {loading || uploading ? (
                 <CircularProgress size={24} />
               ) : isEdit ? (
                 "Cập nhật bài viết"

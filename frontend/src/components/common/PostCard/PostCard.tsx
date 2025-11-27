@@ -94,8 +94,16 @@ const PostCard: React.FC<PostCardProps> = ({
   const actualDividerColor = dividerColor ?? theme.palette.divider ?? "#e0e0e0";
   const actualTitleColor = titleColor ?? theme.palette.text.primary;
   const actualAuthorColor = authorColor ?? theme.palette.text.secondary;
-  const actualContentColor = contentColor ?? theme.palette.text.primary;
+  const actualContentColor = contentColor ?? "#6e6e6e";
   const actualDateColor = dateColor ?? theme.palette.primary.main;
+
+  const sanitizedContent = removeEmptyLines(content);
+  function removeEmptyLines(html: string) {
+    return html
+      .split(/\n/) // tách theo dòng
+      .filter((line) => line.trim() !== "") // giữ những dòng có chữ
+      .join("\n");
+  }
 
   return (
     <HoverCardContainer
@@ -170,20 +178,32 @@ const PostCard: React.FC<PostCardProps> = ({
             }}
           />
 
-          <Typography
-            variant="body1"
+          <Box
             sx={{
+              color: actualContentColor,
               display: "-webkit-box",
               WebkitLineClamp: 3,
               WebkitBoxOrient: "vertical",
               overflow: "hidden",
               textOverflow: "ellipsis",
               lineHeight: 1.4,
-              color: actualContentColor,
+              "& *": {
+                fontSize: "0.95rem !important",
+                lineHeight: "1.4 !important",
+                color: actualContentColor + " !important",
+                fontWeight: "normal !important",
+                fontStyle: "normal !important",
+                textDecoration: "none !important",
+                textTransform: "none !important",
+                margin: 0,
+                padding: 0,
+              },
+              "& img": {
+                display: "none !important",
+              },
             }}
-          >
-            {content}
-          </Typography>
+            dangerouslySetInnerHTML={{ __html: sanitizedContent }}
+          />
 
           <Box
             sx={{
