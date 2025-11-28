@@ -8,7 +8,7 @@ interface LogoutButtonProps {
   showIcon?: boolean;
   fontSize?: string;
 }
-
+ 
 export default function LogoutButton({
   variant = "link",
   showIcon = true,
