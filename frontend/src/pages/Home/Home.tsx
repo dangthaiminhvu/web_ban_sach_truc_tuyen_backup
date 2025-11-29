@@ -136,34 +136,16 @@ const Home = () => {
       <Container
         maxWidth="xl"
         sx={{
-          px: { xs: 2, md: 3 },
-          mx: "auto",
-          m: 0,
-          p: 0,
+          width: "100%", // full chiều ngang
+          backgroundColor: "#fff", // màu nền toàn bộ section banner
+          display: "flex",
+          justifyContent: "center", // banner căn giữa
+          py: 4,
         }}
       >
-        <Box
-          sx={{
-            position: "relative",
-            width: "100%",
-            display: "flex",
-            justifyContent: "center",
-          }}
-        >
-          <Box
-            sx={{
-              width: "100%",
-              maxWidth: "1200px",
-            }}
-          >
-            <BannerCarousel
-              images={
-                topBanners.length > 0
-                  ? topBanners.map((b) => b.imageUrl || Logo1)
-                  : [Logo1, Logo1, Logo1]
-              }
-            />
-          </Box>
+        {/* BannerCarousel có chiều rộng giới hạn maxWidth nếu muốn */}
+        <Box sx={{ width: { xs: "100%", md: "1200px" } }}>
+          <BannerCarousel images={bannerImages} />
         </Box>
       </Container>
 

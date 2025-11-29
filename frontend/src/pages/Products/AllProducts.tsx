@@ -13,6 +13,7 @@ type CategoryConfig = {
   subCategories?: Record<string, { label: string }>;
 };
 
+// Sẽ lấy từ API sau
 const categories: Record<string, CategoryConfig> = {
   skills: {
     label: "Sách kỹ năng",
@@ -153,7 +154,8 @@ export default function AllProducts() {
 
       <Grid container spacing={3}>
         {/* Danh mục sản phẩm */}
-        <Grid size={{ xs: 12, md: 3 }}>
+        <Grid size={{ xs: 12, md: 3 }}> 
+          {/* md: là 3 cột gì */}
           <ProductSidebar categories={categories} sidebarMenuItems={sidebarMenuItems} />
         </Grid>
 
@@ -162,7 +164,7 @@ export default function AllProducts() {
           {/* Tiêu đề trang sản phẩm */}
           <Box sx={{ mb: "5px", backgroundColor: "#DFDFDF", borderRadius: "6px", p: "13px" }}>
             <Typography variant="h5"
-              sx={{ fontWeight: 600, color: "primary.main", fontSize: 20 }}>
+              sx={{ fontWeight: 600, color: "primary.main", fontSize: 16 }}>
               TẤT CẢ SẢN PHẨM
             </Typography>
           </Box>
@@ -178,11 +180,11 @@ export default function AllProducts() {
                   p: "13px",
                   backgroundColor: "#DFDFDF",
                   borderRadius: "6px 6px 0 0",
+                  gap: 1,
                 }}
               >
                 {/* Tiêu đề category */}
                 <Typography
-                  variant="h6"
                   sx={{
                     fontWeight: 600,
                     fontSize: 16,

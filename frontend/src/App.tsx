@@ -27,10 +27,10 @@ import ForgotPassword from "./pages/auth/ForgotPassword/ForgotPassword.tsx"; // 
 
 // Account & User
 import Account from "./pages/Account/Account.tsx"; // Tài khoản người dùng
+import AccountOrders from "./pages/Account/AccountOrders.tsx"; // Đơn hàng của tôi
 import Notifications from "./pages/Notifications/Notifications.tsx"; // Thông báo
 import AddedBooks from "./pages/AddedBooks/AddedBooks.tsx"; // Sách đã đăng bán
 import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã giảm giá
-import SearchOrders from "./pages/SearchOrders/SearchOrders.tsx"; // Tra cứu đơn hàng
 
 // Info & Policies
 import Contact from "./pages/Contact/Contact.tsx"; // Liên hệ
@@ -142,17 +142,14 @@ const App = () => {
           {/* Products */}
           <Route path="/products" element={<AllProducts />} />
           <Route path="/products/:category" element={<ProductCategoryPage />} />
-          <Route
-            path="/products/:category/:subCategory"
-            element={<ProductCategoryPage />}
-          />
+          <Route path="/products/:category/:subCategory" element={<ProductCategoryPage />} />
 
           {/* Account & User */}
           <Route path="/account" element={<Account />} />
+          <Route path="/account/orders" element={<AccountOrders />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/added-Books" element={<AddedBooks />} />
           <Route path="/coupons" element={<Coupons />} />
-          <Route path="/search-orders" element={<SearchOrders />} />
 
           {/* Info & Policies */}
           <Route path="/contact" element={<Contact />} />
