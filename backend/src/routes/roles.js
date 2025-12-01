@@ -19,19 +19,77 @@ const adminOnly = [verifyToken, checkPermission("roles", "update")];
  */
 router.get("/", ...adminOnly, async (req, res) => {
   try {
-    const roles = await Role.find();
-    res.status(200).json({ success: true, data: roles });
-    await logService.info(
-      `User ${req.user.username} xem danh sách roles`,
-      req.user._id
-    );
+    const { search, name, resource } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { "permissions.resource": { $regex: search, $options: "i" } },
+      ];
+    }
+    if (name) matchStage.name = { $regex: name, $options: "i" };
+    if (resource)
+      matchStage["permissions.resource"] = { $regex: resource, $options: "i" };
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [
+          { name: { $regex: search, $options: "i" } },
+          { "permissions.resource": { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    // column filters
+    if (name) {
+      filters.push({
+        name: { $regex: name, $options: "i" },
+      });
+    }
+    if (resource) {
+      filters.push({
+        "permissions.resource": { $regex: resource, $options: "i" },
+      });
+    }
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await Role.aggregate([
+      { $match: matchStage },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user.username} xem danh sách roles`,
-      req.user._id,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách roles`, null, {
+      error: err.message,
+    });
   }
 });
 

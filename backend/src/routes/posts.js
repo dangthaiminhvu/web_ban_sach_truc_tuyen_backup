@@ -13,21 +13,118 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const posts = await Post.find()
-      .populate("authorId", "firstName lastName email")
-      .sort({ createdAt: -1 });
-    res.status(200).json({ success: true, count: posts.length, data: posts });
-    await logService.info(
-      `User ${req.user?.username || "Guest"} xem danh sách bài viết`,
-      req.user?._id ?? null
-    );
+    const {
+      search,
+      title,
+      slug,
+      status,
+      authorName,
+      minCreatedAt,
+      maxCreatedAt,
+      minUpdatedAt,
+      maxUpdatedAt,
+    } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [
+        { title: { $regex: search, $options: "i" } },
+        { content: { $regex: search, $options: "i" } },
+      ];
+    }
+    if (slug) matchStage.slug = { $regex: slug, $options: "i" };
+    if (status) matchStage.status = status.toUpperCase();
+
+    // Range filters helper
+    const addRangeFilter = (field, min, max) => {
+      if (min || max) {
+        matchStage[field] = {};
+        if (min) matchStage[field].$gte = new Date(min);
+        if (max) matchStage[field].$lte = new Date(max);
+      }
+    };
+
+    addRangeFilter("createdAt", minCreatedAt, maxCreatedAt);
+    addRangeFilter("updatedAt", minUpdatedAt, maxUpdatedAt);
+
+    // Lookup stages
+    const lookups = [
+      {
+        from: "accounts",
+        localField: "authorId",
+        foreignField: "_id",
+        as: "author",
+      },
+    ];
+
+    const lookupStages = lookups.flatMap((l) => [
+      { $lookup: l },
+      { $unwind: { path: `$${l.as}`, preserveNullAndEmptyArrays: true } },
+    ]);
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [
+          { title: { $regex: search, $options: "i" } },
+          { content: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    // column filters
+    if (authorName)
+      filters.push({
+        $or: [
+          { "author.firstName": { $regex: authorName, $options: "i" } },
+          { "author.lastName": { $regex: authorName, $options: "i" } },
+        ],
+      });
+
+    if (title) {
+      filters.push({
+        title: { $regex: title, $options: "i" },
+      });
+    }
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await Post.aggregate([
+      ...lookupStages,
+      { $match: matchStage },
+      { $sort: { createdAt: -1 } },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username || "Guest"} xem danh sách bài viết`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách bài viết`, null, {
+      error: err.message,
+    });
   }
 });
 

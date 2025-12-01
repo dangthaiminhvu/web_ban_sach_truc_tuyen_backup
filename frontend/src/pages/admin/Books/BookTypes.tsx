@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
 
 import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import type { ColumnDef } from "../../../components/common/CustomDataGrid/CustomDataGrid";
@@ -7,7 +16,7 @@ import type { BookType } from "../../../types/BookType";
 import { bookTypeService } from "../../../services/bookTypeService";
 import BookTypeAddModal from "./components/BookTypeAddModal/BookTypeAddModal";
 import { usePermissions } from "../../../hooks/usePermissions";
-import { Pencil } from "lucide-react";
+import { Filter, Pencil, Plus, X } from "lucide-react";
 import theme from "../../../themes/theme";
 
 const BookTypes: React.FC = () => {
@@ -18,15 +27,30 @@ const BookTypes: React.FC = () => {
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalCount, setTotalCount] = useState(0);
+
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState(searchValue);
+
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<BookType | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [parentNameFilter, setParentNameFilter] = useState("");
 
   const fetchBookTypes = async () => {
     setLoading(true);
     try {
-      const res = await bookTypeService.getAll();
-      if (res.success) setBookTypes(res.data);
+      const res = await bookTypeService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        parentName: parentNameFilter || undefined,
+      });
+      if (res.success) {
+        setBookTypes(res.data);
+        setTotalCount(res.totalCount);
+      }
     } catch (err) {
       console.error("Lỗi tải thể loại:", err);
     } finally {
@@ -35,8 +59,19 @@ const BookTypes: React.FC = () => {
   };
 
   useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [debouncedSearch, parentNameFilter, pageSize]);
+
+  useEffect(() => {
     fetchBookTypes();
-  }, []);
+  }, [page, pageSize, debouncedSearch, parentNameFilter]);
 
   const handleAdd = () => {
     setEditData(null);
@@ -63,6 +98,28 @@ const BookTypes: React.FC = () => {
       alert("Xóa thất bại!");
     }
   };
+
+  const handleRemoveFilter = (key: string) => {
+    if (key === "search") setSearchValue("");
+    if (key === "parent") setParentNameFilter("");
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setParentNameFilter("");
+  };
+
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (parentNameFilter)
+      filters.push({
+        key: "parent",
+        label: `Thể loại cha: ${parentNameFilter}`,
+      });
+    return filters;
+  }, [searchValue, parentNameFilter]);
 
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
@@ -95,7 +152,7 @@ const BookTypes: React.FC = () => {
             style={{
               cursor: "pointer",
               marginRight: 8,
-              color: theme.palette.primary.main, // Lấy màu từ theme
+              color: theme.palette.primary.main,
             }}
           />
         ),
@@ -105,15 +162,9 @@ const BookTypes: React.FC = () => {
     return baseColumns;
   }, [can]);
 
-  if (loading)
-    return (
-      <Box sx={{ textAlign: "center", mt: 10 }}>
-        <CircularProgress />
-      </Box>
-    );
-
   return (
-    <Box sx={{ p: 2 }}>
+    <Box>
+      {/* Header + buttons */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -130,9 +181,9 @@ const BookTypes: React.FC = () => {
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus size={20} />}
             >
-              + Thêm thể loại sách
+              Thêm thể loại
             </Button>
           )}
           {can("book-types", "delete") && (
@@ -141,22 +192,125 @@ const BookTypes: React.FC = () => {
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa thể loại sách đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
-      <CustomDataGrid
-        isLoading={loading}
-        rows={bookTypes}
-        columns={columns}
-        getRowId={(row) => row._id}
-        onSelectionChange={(ids) => setSelectedIds(ids || [])}
-      />
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
 
+      {/* Table */}
+      {loading ? (
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
+      ) : (
+        <CustomDataGrid
+          rows={bookTypes}
+          columns={columns}
+          getRowId={(row) => row._id}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
+      )}
+
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 380, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X size={20} />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm theo tên thể loại"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={bookTypes.map((bt) => bt.name)}
+            value={parentNameFilter}
+            onChange={(_, v) => setParentNameFilter(v ?? "")}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Thể loại cha"
+                placeholder="Chọn hoặc gõ..."
+              />
+            )}
+            freeSolo
+            sx={{ mt: 2 }}
+          />
+
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modal */}
       <BookTypeAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}

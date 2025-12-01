@@ -13,24 +13,73 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const covers = await BookCover.find();
+    const { search, name, description } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { description: { $regex: search, $options: "i" } },
+      ];
+    }
+    if (description)
+      matchStage.description = { $regex: description, $options: "i" };
+
+    // No range filters
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [
+          { name: { $regex: search, $options: "i" } },
+          { description: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    // column filters
+    if (name) {
+      filters.push({
+        name: { $regex: name, $options: "i" },
+      });
+    }
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await BookCover.aggregate([
+      { $match: matchStage },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
     res.status(200).json({
       success: true,
-      count: covers.length,
-      data: covers,
+      totalCount: total,
+      data: result[0].data,
     });
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách loại bìa`,
-      req.user?._id ?? null,
-      { count: covers.length }
-    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách loại bìa`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách loại bìa`, null, {
+      error: err.message,
+    });
   }
 });
 

@@ -1,5 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { Filter, Plus, X } from "lucide-react";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 import type { Order } from "../../../types/Order";
 import CustomDataGrid, {
@@ -7,46 +22,99 @@ import CustomDataGrid, {
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import { orderService } from "../../../services/orderService";
 import OrderAddModal from "./components/OrderAddModal/OrderAddModal";
+import OrderDetailViewModal from "./components/OrderDetailViewModal/OrderDetailViewModal";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Eye, Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
-import OrderDetailViewModal from "./components/OrderDetailViewModal/OrderDetailViewModal";
 
 const Orders: React.FC = () => {
   const storedUser = localStorage.getItem("user");
   const currentUser = storedUser ? JSON.parse(storedUser) : null;
   const { can } = usePermissions(currentUser);
-  console.log("Current user:", currentUser);
 
+  // Data & pagination
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
+  // Search & debounce
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  // Filters
+  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
+  const [accountNameFilter, setAccountNameFilter] = useState<string>("");
+  const [shippingAddressFilter, setShippingAddressFilter] =
+    useState<string>("");
+  const [minOrderDate, setMinOrderDate] = useState("");
+  const [maxOrderDate, setMaxOrderDate] = useState("");
+  const [minTotalAmount, setMinTotalAmount] = useState("");
+  const [maxTotalAmount, setMaxTotalAmount] = useState("");
+
+  // UI states
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Order | null>(null);
   const [openDetailModal, setOpenDetailModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
-  // Lấy danh sách đơn hàng
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchValue), 400);
+    return () => clearTimeout(timer);
+  }, [searchValue]);
+
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [
+    debouncedSearch,
+    statusFilter,
+    paymentMethodFilter,
+    accountNameFilter,
+    shippingAddressFilter,
+    minOrderDate,
+    maxOrderDate,
+    minTotalAmount,
+    maxTotalAmount,
+    pageSize,
+  ]);
+
+  // Fetch orders
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const res = await orderService.getAll();
+      const res = await orderService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        status: statusFilter || undefined,
+        paymentMethod: paymentMethodFilter || undefined,
+        shippingAddress: shippingAddressFilter || undefined,
+        accountName: accountNameFilter || undefined,
+        minOrderDate: minOrderDate || undefined,
+        maxOrderDate: maxOrderDate || undefined,
+        minTotalAmount: minTotalAmount ? Number(minTotalAmount) : undefined,
+        maxTotalAmount: maxTotalAmount ? Number(maxTotalAmount) : undefined,
+      });
+
       if (res.success) {
         const mapped = res.data.map((o: any) => ({
           ...o,
-          customer: o.accountId
+          customer: o.account
             ? {
-                id: o.accountId._id,
-                name: `${o.accountId.firstName} ${o.accountId.lastName}`,
+                id: o.account._id,
+                name: `${o.account.username} (${o.account.firstName} ${o.account.lastName})`,
               }
-            : undefined,
+            : { name: "Khách lẻ" },
         }));
         setOrders(mapped);
+        setTotalCount(res.totalCount);
       }
-      console.log(res.data);
     } catch (err) {
-      console.error("❌ Lỗi khi tải đơn hàng:", err);
+      console.error("Lỗi khi tải đơn hàng:", err);
     } finally {
       setLoading(false);
     }
@@ -54,7 +122,19 @@ const Orders: React.FC = () => {
 
   useEffect(() => {
     fetchOrders();
-  }, []);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    statusFilter,
+    paymentMethodFilter,
+    accountNameFilter,
+    shippingAddressFilter,
+    minOrderDate,
+    maxOrderDate,
+    minTotalAmount,
+    maxTotalAmount,
+  ]);
 
   const handleAdd = () => {
     setEditData(null);
@@ -66,20 +146,126 @@ const Orders: React.FC = () => {
     setOpenModal(true);
   };
 
-  const handleDeleteSelected = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm("Bạn có chắc muốn xóa các đơn hàng đã chọn?")) return;
+  const handleViewDetail = (row: Order) => {
+    setSelectedOrder(row);
+    setOpenDetailModal(true);
+  };
 
+  const handleDeleteSelected = async () => {
+    if (!selectedIds.length || !window.confirm("Xóa các đơn hàng đã chọn?"))
+      return;
     try {
-      for (const id of selectedIds) {
-        await orderService.delete(id);
-      }
+      for (const id of selectedIds) await orderService.delete(id);
       setOrders((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
       setSelectedIds([]);
+      setTotalCount((prev) => prev - selectedIds.length);
     } catch (err) {
-      console.error(err);
       alert("Xóa thất bại!");
     }
+  };
+
+  // Active filters chips
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (statusFilter)
+      filters.push({
+        key: "status",
+        label: `Trạng thái: ${
+          {
+            PENDING: "CHỜ XỬ LÝ",
+            PAID: "ĐÃ THANH TOÁN",
+            SHIPPED: "ĐÃ GIAO HÀNG",
+            COMPLETED: "HOÀN THÀNH",
+            CANCELED: "ĐÃ HỦY",
+          }[statusFilter] || statusFilter
+        }`,
+      });
+    if (paymentMethodFilter)
+      filters.push({
+        key: "paymentMethod",
+        label: `PTTT: ${
+          {
+            CASH: "Tiền mặt",
+            CREDIT_CARD: "Thẻ tín dụng",
+            BANK_TRANSFER: "Chuyển khoản",
+          }[paymentMethodFilter] || paymentMethodFilter
+        }`,
+      });
+    if (accountNameFilter)
+      filters.push({
+        key: "accountName",
+        label: `Khách: ${accountNameFilter}`,
+      });
+    if (shippingAddressFilter)
+      filters.push({
+        key: "shippingAddress",
+        label: `Địa chỉ: ${shippingAddressFilter}`,
+      });
+    if (minOrderDate || maxOrderDate)
+      filters.push({
+        key: "orderDate",
+        label: `Ngày đặt: ${minOrderDate || "..."} → ${maxOrderDate || "..."}`,
+      });
+    if (minTotalAmount || maxTotalAmount)
+      filters.push({
+        key: "totalAmount",
+        label: `Tổng tiền: ${minTotalAmount || "..."} → ${
+          maxTotalAmount || "..."
+        } VNĐ`,
+      });
+    return filters;
+  }, [
+    searchValue,
+    statusFilter,
+    paymentMethodFilter,
+    accountNameFilter,
+    shippingAddressFilter,
+    minOrderDate,
+    maxOrderDate,
+    minTotalAmount,
+    maxTotalAmount,
+  ]);
+
+  const handleRemoveFilter = (key: string) => {
+    switch (key) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "status":
+        setStatusFilter("");
+        break;
+      case "paymentMethod":
+        setPaymentMethodFilter("");
+        break;
+      case "accountName":
+        setAccountNameFilter("");
+        break;
+      case "shippingAddress":
+        setShippingAddressFilter("");
+        break;
+      case "orderDate":
+        setMinOrderDate("");
+        setMaxOrderDate("");
+        break;
+      case "totalAmount":
+        setMinTotalAmount("");
+        setMaxTotalAmount("");
+        break;
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setStatusFilter("");
+    setPaymentMethodFilter("");
+    setAccountNameFilter("");
+    setShippingAddressFilter("");
+    setMinOrderDate("");
+    setMaxOrderDate("");
+    setMinTotalAmount("");
+    setMaxTotalAmount("");
   };
 
   const columns: ColumnDef[] = useMemo(() => {
@@ -87,73 +273,61 @@ const Orders: React.FC = () => {
       {
         id: "stt",
         label: "",
-        filterable: false,
-        renderCell: (params: any) => {
-          return (
-            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
-          );
-        },
+        renderCell: (p) =>
+          p.api.getRowIndexRelativeToVisibleRows(p.row._id) + 1,
       },
       {
         id: "customer",
         label: "Khách hàng",
         flex: 1,
-        renderCell: (params: any) => <span>{params.row.customer?.name}</span>,
+        renderCell: (p) => <span>{p.row.customer?.name || "Khách lẻ"}</span>,
       },
       {
         id: "orderDate",
         label: "Ngày đặt",
         flex: 1,
-        renderCell: (params: any) =>
-          new Date(params.row.orderDate).toLocaleString("vi-VN"),
+        renderCell: (p) => dayjs(p.row.orderDate).format("DD/MM/YYYY HH:mm"),
       },
       {
         id: "totalAmount",
         label: "Tổng tiền (VNĐ)",
         flex: 1,
-        renderCell: (params: any) => `${params.row.totalAmount}`,
+        renderCell: (p) =>
+          new Intl.NumberFormat("vi-VN").format(p.row.totalAmount),
       },
       {
         id: "status",
         label: "Trạng thái",
         flex: 1,
-        renderCell: (params: any) => {
-          let color:
-            | "default"
-            | "primary"
-            | "secondary"
-            | "error"
-            | "info"
-            | "success"
-            | "warning" = "default";
-          let statusLabel = params.row.status; // Giữ nguyên để fallback nếu không match
-          switch (params.row.status) {
+        renderCell: (p) => {
+          let color: any = "default";
+          let label = p.row.status;
+          switch (p.row.status) {
             case "PENDING":
               color = "warning";
-              statusLabel = "CHỜ XỬ LÝ";
+              label = "CHỜ XỬ LÝ";
               break;
             case "PAID":
               color = "info";
-              statusLabel = "ĐÃ THANH TOÁN";
+              label = "ĐÃ THANH TOÁN";
               break;
             case "SHIPPED":
               color = "primary";
-              statusLabel = "ĐÃ GIAO HÀNG";
+              label = "ĐÃ GIAO HÀNG";
               break;
             case "COMPLETED":
               color = "success";
-              statusLabel = "HOÀN THÀNH";
+              label = "HOÀN THÀNH";
               break;
             case "CANCELED":
               color = "error";
-              statusLabel = "ĐÃ HỦY";
+              label = "ĐÃ HỦY";
               break;
           }
           return (
             <Chip
-              label={statusLabel}
+              label={label}
               color={color}
-              variant="filled"
               size="small"
               sx={{ minWidth: 100 }}
             />
@@ -162,80 +336,46 @@ const Orders: React.FC = () => {
       },
       {
         id: "paymentMethod",
-        label: "Phương thức thanh toán",
-        flex: 2,
-        renderCell: (params: any) => {
-          let methodLabel = params.row.paymentMethod;
-          switch (params.row.paymentMethod) {
+        label: "Thanh toán",
+        flex: 1,
+        renderCell: (p) => {
+          switch (p.row.paymentMethod) {
             case "CASH":
-              methodLabel = "Tiền mặt";
-              break;
+              return "Tiền mặt";
             case "CREDIT_CARD":
-              methodLabel = "Thẻ tín dụng";
-              break;
+              return "Thẻ tín dụng";
             case "BANK_TRANSFER":
-              methodLabel = "Chuyển khoản ngân hàng";
-              break;
+              return "Chuyển khoản";
+            default:
+              return p.row.paymentMethod;
           }
-          return methodLabel;
         },
       },
-      {
-        id: "shippingAddress",
-        label: "Địa chỉ giao hàng",
-        flex: 1.5,
-      },
-      {
-        id: "createdAt",
-        label: "Tạo lúc",
-        flex: 2,
-        renderCell: (params: any) =>
-          params.row.createdAt
-            ? new Date(params.row.createdAt).toLocaleString("vi-VN")
-            : "-",
-      },
-      {
-        id: "updatedAt",
-        label: "Cập nhật lúc",
-        flex: 2,
-        renderCell: (params: any) =>
-          params.row.updatedAt
-            ? new Date(params.row.updatedAt).toLocaleString("vi-VN")
-            : "-",
-      },
+      { id: "shippingAddress", label: "Địa chỉ giao", flex: 1.5 },
     ];
 
     if (can("orders", "update")) {
       baseColumns.push({
-        id: "actions",
+        id: "edit",
         label: "Sửa",
-        renderCell: (params) => (
+        renderCell: (p) => (
           <Pencil
-            onClick={() => handleEdit(params.row)}
-            style={{
-              cursor: "pointer",
-              marginRight: 8,
-              color: theme.palette.primary.main, // Lấy màu từ theme
-            }}
+            onClick={() => handleEdit(p.row)}
+            style={{ cursor: "pointer", color: theme.palette.primary.main }}
           />
         ),
       });
     }
+
     if (can("orders", "read")) {
       baseColumns.push({
-        id: "viewDetails",
-        label: "Xem chi tiết",
-        renderCell: (params) => (
-          <div
-            onClick={(event) => {
-              event.stopPropagation();
-              setSelectedOrder(params.row);
-              setOpenDetailModal(true);
-            }}
-            style={{ cursor: "pointer", display: "flex", alignItems: "center" }}
-          >
-            <Eye color={theme.palette.primary.main} />
-          </div>
+        id: "view",
+        label: "Xem",
+        renderCell: (p) => (
+          <Eye
+            onClick={() => handleViewDetail(p.row)}
+            style={{ cursor: "pointer", color: theme.palette.primary.main }}
+          />
         ),
       });
     }
@@ -245,6 +385,7 @@ const Orders: React.FC = () => {
 
   return (
     <Box>
+      {/* Header */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -254,54 +395,232 @@ const Orders: React.FC = () => {
         <Typography variant="h5" fontWeight="bold">
           Danh sách đơn hàng
         </Typography>
-
         <Box display="flex" gap={2}>
           {can("orders", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus />}
             >
-              + Thêm đơn hàng
+              Thêm đơn hàng
             </Button>
           )}
           {can("orders", "delete") && (
             <Button
               variant="outlined"
               color="error"
-              disabled={selectedIds.length === 0}
+              disabled={!selectedIds.length}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa đơn hàng đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
+
+      {/* Table */}
       {loading ? (
-        <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
       ) : (
         <CustomDataGrid
-          isLoading={loading}
           rows={orders}
           columns={columns}
-          getRowId={(row) => row._id}
-          onSelectionChange={(ids) => setSelectedIds(ids || [])}
+          getRowId={(r) => r._id}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
         />
       )}
 
-      <OrderDetailViewModal
-        open={openDetailModal}
-        onClose={() => {
-          setOpenDetailModal(false);
-          setSelectedOrder(null);
-        }}
-        order={selectedOrder}
-        onSuccess={() => fetchOrders()}
-      />
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 400, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc đơn hàng
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X />
+            </Button>
+          </Box>
 
+          <TextField
+            label="Tìm kiếm (mã đơn, khách hàng, địa chỉ...)"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={
+              ["PENDING", "PAID", "SHIPPED", "COMPLETED", "CANCELED"] as const
+            }
+            getOptionLabel={(option) => {
+              const labels: Record<string, string> = {
+                PENDING: "CHỜ XỬ LÝ",
+                PAID: "ĐÃ THANH TOÁN",
+                SHIPPED: "ĐÃ GIAO HÀNG",
+                COMPLETED: "HOÀN THÀNH",
+                CANCELED: "ĐÃ HỦY",
+              };
+              return labels[option] || option;
+            }}
+            value={statusFilter}
+            onChange={(_, v) => setStatusFilter(v ?? "")}
+            renderInput={(params) => (
+              <TextField {...params} label="Trạng thái" />
+            )}
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={["CASH", "CREDIT_CARD", "BANK_TRANSFER"] as const}
+            getOptionLabel={(option) => {
+              const labels: Record<string, string> = {
+                CASH: "Tiền mặt",
+                CREDIT_CARD: "Thẻ tín dụng",
+                BANK_TRANSFER: "Chuyển khoản ngân hàng",
+              };
+              return labels[option] || option;
+            }}
+            value={paymentMethodFilter}
+            onChange={(_, v) => setPaymentMethodFilter(v ?? "")}
+            renderInput={(params) => (
+              <TextField {...params} label="Phương thức thanh toán" />
+            )}
+            sx={{ mb: 2 }}
+          />
+
+          <TextField
+            label="Tên khách hàng"
+            value={accountNameFilter}
+            onChange={(e) => setAccountNameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <TextField
+            label="Địa chỉ giao hàng"
+            value={shippingAddressFilter}
+            onChange={(e) => setShippingAddressFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Typography variant="subtitle2" fontWeight={600} mt={3} mb={1}>
+            Ngày đặt hàng
+          </Typography>
+          <Box display="flex" gap={1} mb={2}>
+            <TextField
+              type="date"
+              label="Từ ngày"
+              size="small"
+              value={minOrderDate}
+              onChange={(e) => setMinOrderDate(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="date"
+              label="Đến ngày"
+              size="small"
+              value={maxOrderDate}
+              onChange={(e) => setMaxOrderDate(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight={600} mt={3} mb={1}>
+            Tổng tiền (VNĐ)
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              type="number"
+              label="Từ"
+              size="small"
+              value={minTotalAmount}
+              onChange={(e) => setMinTotalAmount(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="number"
+              label="Đến"
+              size="small"
+              value={maxTotalAmount}
+              onChange={(e) => setMaxTotalAmount(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Box display="flex" gap={2} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modals */}
       <OrderAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}
@@ -310,6 +629,16 @@ const Orders: React.FC = () => {
           fetchOrders();
           setOpenModal(false);
         }}
+      />
+
+      <OrderDetailViewModal
+        open={openDetailModal}
+        onClose={() => {
+          setOpenDetailModal(false);
+          setSelectedOrder(null);
+        }}
+        order={selectedOrder}
+        onSuccess={fetchOrders}
       />
     </Box>
   );

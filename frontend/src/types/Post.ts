@@ -6,9 +6,7 @@ export interface Post {
   thumbnailUrl?: string;
   authorId: {
     _id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
+    userName: string;
   };
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   createdAt?: string;

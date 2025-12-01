@@ -89,35 +89,27 @@ const Home = () => {
         const normalize = (v?: string) => (v || "").trim().toUpperCase();
 
         // Lấy banner HOME_TOP (lọc lại theo position)
-        const resTopBanners = await bannerService.getAll(
-          1,
-          20,
-          "HOME_TOP",
-          true
-        );
-        const rawTop =
-          resTopBanners?.success && Array.isArray(resTopBanners.data)
-            ? resTopBanners.data
-            : [];
-        const safeTop = rawTop.filter(
-          (b: Banner) => normalize(b.position) === "HOME_TOP"
-        );
+        const resTopBanners = await bannerService.get(0, 20, {
+          position: "HOME_TOP",
+          isActive: true,
+        });
+        const safeTop = Array.isArray(resTopBanners.data)
+          ? resTopBanners.data.filter(
+              (b: Banner) => normalize(b.position) === "HOME_TOP"
+            )
+          : [];
         setTopBanners(safeTop);
 
         // Lấy banner HOME_MIDDLE (lọc lại theo position)
-        const resMiddleBanners = await bannerService.getAll(
-          1,
-          20,
-          "HOME_MIDDLE",
-          true
-        );
-        const rawMiddle =
-          resMiddleBanners?.success && Array.isArray(resMiddleBanners.data)
-            ? resMiddleBanners.data
-            : [];
-        const safeMiddle = rawMiddle.filter(
-          (b: Banner) => normalize(b.position) === "HOME_MIDDLE"
-        );
+        const resMiddleBanners = await bannerService.get(0, 20, {
+          position: "HOME_MIDDLE",
+          isActive: true,
+        });
+        const safeMiddle = Array.isArray(resMiddleBanners.data)
+          ? resMiddleBanners.data.filter(
+              (b: Banner) => normalize(b.position) === "HOME_MIDDLE"
+            )
+          : [];
         setMiddleBanners(safeMiddle);
       } catch (err) {
         console.error("Lỗi tải dữ liệu home:", err);
@@ -136,16 +128,32 @@ const Home = () => {
       <Container
         maxWidth="xl"
         sx={{
-          width: "100%", // full chiều ngang
-          backgroundColor: "#fff", // màu nền toàn bộ section banner
-          display: "flex",
-          justifyContent: "center", // banner căn giữa
-          py: 4,
+          px: { xs: 2, md: 3 },
+          mx: "auto",
         }}
       >
-        {/* BannerCarousel có chiều rộng giới hạn maxWidth nếu muốn */}
-        <Box sx={{ width: { xs: "100%", md: "1200px" } }}>
-          <BannerCarousel images={bannerImages} />
+        <Box
+          sx={{
+            position: "relative",
+            width: "100%",
+            display: "flex",
+            justifyContent: "center",
+          }}
+        >
+          <Box
+            sx={{
+              width: "100%",
+              maxWidth: "1200px",
+            }}
+          >
+            <BannerCarousel
+              images={
+                topBanners.length > 0
+                  ? topBanners.map((b) => b.imageUrl || Logo1)
+                  : [Logo1, Logo1, Logo1]
+              }
+            />
+          </Box>
         </Box>
       </Container>
 
@@ -234,9 +242,7 @@ const Home = () => {
                   <PostCard
                     imageUrl={p.thumbnailUrl || Logo1}
                     title={p.title}
-                    author={`${p.authorId?.firstName || ""} ${
-                      p.authorId?.lastName || ""
-                    }`}
+                    author={`${p.authorId?.userName || ""}`}
                     content={p.content || ""}
                     date={new Date(p.createdAt ?? "").toLocaleDateString(
                       "vi-VN"

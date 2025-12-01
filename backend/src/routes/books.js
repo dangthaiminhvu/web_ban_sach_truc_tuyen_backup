@@ -11,45 +11,176 @@ const router = express.Router();
 
 /**
  * @route   GET /api/books
- * @desc    Lấy danh sách tất cả sách
- * @access  Phụ thuộc permission "read" của resource "books"
+ * @desc    Lấy danh sách tất cả sách, có hỗ trợ phân trang và filter/search
+ * @access  Tất cả đều lấy được
  */
 router.get("/", async (req, res) => {
   try {
-    // Lấy page & pageSize từ query, mặc định page=0, pageSize=10
+    const {
+      search,
+      authorName,
+      publisherName,
+      bookTypeName,
+      bookCoverName,
+      language,
+      translator,
+      size,
+      minPageNumber,
+      maxPageNumber,
+      minWeight,
+      maxWeight,
+      minPrice,
+      maxPrice,
+      minOldPrice,
+      maxOldPrice,
+      minDiscount,
+      maxDiscount,
+      minAverageRating,
+      maxAverageRating,
+      minQuantity,
+      maxQuantity,
+      minSoldCount,
+      maxSoldCount,
+    } = req.query;
+
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Đếm tổng số sách
-    const totalCount = await Book.countDocuments();
+    // Build dynamic match
+    const matchStage = {};
 
-    // Lấy sách theo page
-    const books = await Book.find()
-      .skip(page * pageSize)
-      .limit(pageSize)
-      .populate("authorId", "firstName lastName")
-      .populate("publisherId", "name")
-      .populate("bookTypeId", "name");
+    // Search text fields
+    if (search) {
+      matchStage.$or = [
+        { title: { $regex: search, $options: "i" } },
+        { tags: { $regex: search, $options: "i" } },
+      ];
+    }
+    if (language) matchStage.language = { $regex: language, $options: "i" };
+    if (translator)
+      matchStage.translator = { $regex: translator, $options: "i" };
+    if (size) matchStage.size = { $regex: size, $options: "i" };
+
+    // Range numeric filters helper
+    const addRangeFilter = (field, min, max) => {
+      if (min || max) {
+        matchStage[field] = {};
+        if (min) matchStage[field].$gte = parseFloat(min);
+        if (max) matchStage[field].$lte = parseFloat(max);
+      }
+    };
+
+    addRangeFilter("pageNumber", minPageNumber, maxPageNumber);
+    addRangeFilter("weight", minWeight, maxWeight);
+    addRangeFilter("price", minPrice, maxPrice);
+    addRangeFilter("oldPrice", minOldPrice, maxOldPrice);
+    addRangeFilter("discount", minDiscount, maxDiscount);
+    addRangeFilter("averageRating", minAverageRating, maxAverageRating);
+    addRangeFilter("quantity", minQuantity, maxQuantity);
+    addRangeFilter("soldCount", minSoldCount, maxSoldCount);
+
+    // Lookup stages
+    const lookups = [
+      {
+        from: "authors",
+        localField: "authorId",
+        foreignField: "_id",
+        as: "author",
+      },
+      {
+        from: "publishers",
+        localField: "publisherId",
+        foreignField: "_id",
+        as: "publisher",
+      },
+      {
+        from: "booktypes",
+        localField: "bookTypeId",
+        foreignField: "_id",
+        as: "bookType",
+      },
+      {
+        from: "bookcovers",
+        localField: "bookCoverId",
+        foreignField: "_id",
+        as: "bookCover",
+      },
+    ];
+
+    const lookupStages = lookups.flatMap((l) => [
+      { $lookup: l },
+      { $unwind: { path: `$${l.as}`, preserveNullAndEmptyArrays: true } },
+    ]);
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [
+          { title: { $regex: search, $options: "i" } },
+          { tags: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    // column filters
+    if (authorName) {
+      filters.push({
+        $or: [
+          { "author.firstName": { $regex: authorName, $options: "i" } },
+          { "author.lastName": { $regex: authorName, $options: "i" } },
+        ],
+      });
+    }
+    if (publisherName)
+      filters.push({
+        "publisher.name": { $regex: publisherName, $options: "i" },
+      });
+    if (bookTypeName)
+      filters.push({
+        "bookType.name": { $regex: bookTypeName, $options: "i" },
+      });
+    if (bookCoverName)
+      filters.push({
+        "bookCover.name": { $regex: bookCoverName, $options: "i" },
+      });
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await Book.aggregate([
+      ...lookupStages,
+      { $match: matchStage },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
 
     res.status(200).json({
       success: true,
-      totalCount, // tổng số sách
-      data: books, // chỉ page hiện tại
+      totalCount: total,
+      data: result[0].data,
     });
-
-    await logService.info(
-      `${req.user?.username ?? "Guest"} xem danh sách sách`,
-      req.user?._id ?? null,
-      { page, pageSize, count: books.length }
-    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách sách`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách sách`, null, {
+      error: err.message,
+    });
   }
+});
+
+router.get("/list-filter", async (req, res) => {
+  const books = await Book.find().select("_id title").lean();
+  res.json({ success: true, data: books });
 });
 
 /**

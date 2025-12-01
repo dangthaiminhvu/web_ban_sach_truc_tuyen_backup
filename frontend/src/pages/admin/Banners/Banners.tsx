@@ -1,5 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { Filter, Plus, X } from "lucide-react";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
 import type { Banner } from "../../../types/Banner";
 import CustomDataGrid, {
   type ColumnDef,
@@ -9,11 +25,6 @@ import { bannerService } from "../../../services/bannerService";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import timezone from "dayjs/plugin/timezone";
-dayjs.extend(utc);
-dayjs.extend(timezone);
 
 const BannerPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -22,23 +33,72 @@ const BannerPage: React.FC = () => {
 
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [titleFilter, setTitleFilter] = useState("");
+  const [linkUrlFilter, setLinkUrlFilter] = useState("");
+  const [positionFilter, setPositionFilter] = useState("");
+  const [isActiveFilter, setIsActiveFilter] = useState<"true" | "false" | "">(
+    ""
+  );
+  const [minStartDate, setMinStartDate] = useState("");
+  const [maxStartDate, setMaxStartDate] = useState("");
+  const [minEndDate, setMinEndDate] = useState("");
+  const [maxEndDate, setMaxEndDate] = useState("");
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Banner | null>(null);
 
-  /** 🔹 Lấy danh sách banner */
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchValue), 400);
+    return () => clearTimeout(timer);
+  }, [searchValue]);
+
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [
+    debouncedSearch,
+    titleFilter,
+    linkUrlFilter,
+    positionFilter,
+    isActiveFilter,
+    minStartDate,
+    maxStartDate,
+    minEndDate,
+    maxEndDate,
+    pageSize,
+  ]);
+
+  // Fetch banners
   const fetchBanners = async () => {
     setLoading(true);
     try {
-      const res = await bannerService.getAll(); // { success, data }
+      const res = await bannerService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        title: titleFilter || undefined,
+        linkUrl: linkUrlFilter || undefined,
+        position: positionFilter || undefined,
+        isActive: isActiveFilter === "" ? undefined : isActiveFilter === "true",
+        minStartDate: minStartDate || undefined,
+        maxStartDate: maxStartDate || undefined,
+        minEndDate: minEndDate || undefined,
+        maxEndDate: maxEndDate || undefined,
+      });
+
       if (res.success) {
         setBanners(res.data);
-      } else {
-        console.warn("Không tải được danh sách banner");
+        setTotalCount(res.totalCount);
       }
     } catch (err) {
-      console.error("Lỗi khi tải danh sách banner:", err);
+      console.error("Lỗi tải banner:", err);
     } finally {
       setLoading(false);
     }
@@ -46,132 +106,201 @@ const BannerPage: React.FC = () => {
 
   useEffect(() => {
     fetchBanners();
-  }, []);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    titleFilter,
+    linkUrlFilter,
+    positionFilter,
+    isActiveFilter,
+    minStartDate,
+    maxStartDate,
+    minEndDate,
+    maxEndDate,
+  ]);
 
-  /** 🔹 Mở modal thêm mới */
   const handleAdd = () => {
     setEditData(null);
     setOpenModal(true);
   };
 
-  /** 🔹 Mở modal chỉnh sửa */
   const handleEdit = (row: Banner) => {
     setEditData(row);
     setOpenModal(true);
   };
 
-  /** 🔹 Xóa banner */
   const handleDeleteSelected = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm("Bạn có chắc muốn xóa các banner đã chọn?")) return;
-
+    if (!selectedIds.length || !window.confirm("Xóa các banner đã chọn?"))
+      return;
     try {
-      for (const id of selectedIds) {
-        await bannerService.delete(id);
-      }
-      setBanners((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
+      for (const id of selectedIds) await bannerService.delete(id);
+      setBanners((prev) => prev.filter((b) => !selectedIds.includes(b._id)));
       setSelectedIds([]);
     } catch (err) {
-      console.error(err);
       alert("Xóa thất bại!");
     }
   };
 
-  /** 🔹 Cấu hình cột */
+  const handleRemoveFilter = (key: string) => {
+    switch (key) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "title":
+        setTitleFilter("");
+        break;
+      case "linkUrl":
+        setLinkUrlFilter("");
+        break;
+      case "position":
+        setPositionFilter("");
+        break;
+      case "isActive":
+        setIsActiveFilter("");
+        break;
+      case "startDate":
+        setMinStartDate("");
+        setMaxStartDate("");
+        break;
+      case "endDate":
+        setMinEndDate("");
+        setMaxEndDate("");
+        break;
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setTitleFilter("");
+    setLinkUrlFilter("");
+    setPositionFilter("");
+    setIsActiveFilter("");
+    setMinStartDate("");
+    setMaxStartDate("");
+    setMinEndDate("");
+    setMaxEndDate("");
+  };
+
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (titleFilter)
+      filters.push({ key: "title", label: `Tiêu đề: ${titleFilter}` });
+    if (linkUrlFilter)
+      filters.push({ key: "linkUrl", label: `Link: ${linkUrlFilter}` });
+    if (positionFilter)
+      filters.push({ key: "position", label: `Vị trí: ${positionFilter}` });
+    if (isActiveFilter !== "") {
+      filters.push({
+        key: "isActive",
+        label: isActiveFilter === "true" ? "ĐANG HIỂN THỊ" : "ĐANG ẨN",
+      });
+    }
+    if (minStartDate || maxStartDate)
+      filters.push({
+        key: "startDate",
+        label: `Bắt đầu: ${minStartDate || "..."} → ${maxStartDate || "..."}`,
+      });
+    if (minEndDate || maxEndDate)
+      filters.push({
+        key: "endDate",
+        label: `Kết thúc: ${minEndDate || "..."} → ${maxEndDate || "..."}`,
+      });
+    return filters;
+  }, [
+    searchValue,
+    titleFilter,
+    linkUrlFilter,
+    positionFilter,
+    isActiveFilter,
+    minStartDate,
+    maxStartDate,
+    minEndDate,
+    maxEndDate,
+  ]);
+
   const columns: ColumnDef[] = useMemo(() => {
-    const baseColumns: ColumnDef[] = [
+    const cols: ColumnDef[] = [
+      {
+        id: "stt",
+        label: "",
+        renderCell: (p) =>
+          p.api.getRowIndexRelativeToVisibleRows(p.row._id) + 1,
+      },
       { id: "title", label: "Tiêu đề", flex: 1 },
       {
         id: "imageUrl",
         label: "Ảnh",
-        flex: 1,
-        renderCell: (params: any) =>
-          params.row.imageUrl ? (
-            <img src={params.row.imageUrl} alt="banner" style={{ width: 80 }} />
+        renderCell: (p) =>
+          p.row.imageUrl ? (
+            <img
+              src={p.row.imageUrl}
+              alt=""
+              style={{ height: 60, borderRadius: 4 }}
+            />
           ) : (
-            "—"
+            "-"
           ),
       },
       { id: "linkUrl", label: "Liên kết", flex: 1 },
       { id: "position", label: "Vị trí", flex: 1 },
       {
         id: "startDate",
-        label: "Ngày bắt đầu",
-        renderCell: (params: any) =>
-          params.row.startDate
+        label: "Bắt đầu",
+        renderCell: (p) =>
+          p.row.startDate
             ? dayjs
-                .utc(params.row.startDate)
+                .utc(p.row.startDate)
                 .tz("Asia/Ho_Chi_Minh")
                 .format("DD/MM/YYYY")
-            : "",
+            : "-",
       },
       {
         id: "endDate",
-        label: "Ngày kết thúc",
-        renderCell: (params: any) =>
-          params.row.endDate
+        label: "Kết thúc",
+        renderCell: (p) =>
+          p.row.endDate
             ? dayjs
-                .utc(params.row.endDate)
+                .utc(p.row.endDate)
                 .tz("Asia/Ho_Chi_Minh")
                 .format("DD/MM/YYYY")
-            : "",
-      },
-      {
-        id: "createdAt",
-        label: "Tạo lúc",
-        flex: 1,
-        renderCell: (params: any) =>
-          new Date(params.row.createdAt).toLocaleString("vi-VN"),
-      },
-      {
-        id: "updatedAt",
-        label: "Cập nhật lần cuối",
-        flex: 1,
-        renderCell: (params: any) =>
-          new Date(params.row.updatedAt).toLocaleString("vi-VN"),
+            : "-",
       },
       {
         id: "isActive",
         label: "Trạng thái",
-        flex: 1,
-        renderCell: (params: any) => (
+        renderCell: (p) => (
           <Chip
-            label={params.row.isActive ? "ĐANG HIỂN THỊ" : "ĐANG ẨN"}
-            color={params.row.isActive ? "success" : "default"}
+            label={p.row.isActive ? "ĐANG HIỂN THỊ" : "ĐANG ẨN"}
+            color={p.row.isActive ? "success" : "default"}
             size="small"
-            variant="filled"
-            sx={{
-              fontWeight: 500,
-              minWidth: 100,
-            }}
+            sx={{ fontWeight: 600, minWidth: 110 }}
           />
         ),
       },
     ];
 
-    if (can("books", "update")) {
-      baseColumns.push({
+    if (can("banners", "update")) {
+      cols.push({
         id: "actions",
         label: "Sửa",
-        renderCell: (params: any) => (
+        renderCell: (p) => (
           <Pencil
-            onClick={() => handleEdit(params.row)}
-            style={{
-              cursor: "pointer",
-              marginRight: 8,
-              color: theme.palette.primary.main,
-            }}
+            onClick={() => handleEdit(p.row)}
+            style={{ cursor: "pointer", color: theme.palette.primary.main }}
           />
         ),
       });
     }
 
-    return baseColumns;
+    return cols;
   }, [can]);
 
   return (
     <Box>
-      {/* 🔹 Tiêu đề + nút thêm */}
+      {/* Header */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -181,47 +310,208 @@ const BannerPage: React.FC = () => {
         <Typography variant="h5" fontWeight="bold">
           Danh sách banner
         </Typography>
-
         <Box display="flex" gap={2}>
           {can("banners", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus size={20} />}
             >
-              + Thêm banner
+              Thêm banner
             </Button>
           )}
-
           {can("banners", "delete") && (
             <Button
               variant="outlined"
               color="error"
-              disabled={selectedIds.length === 0}
+              disabled={!selectedIds.length}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa banner đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
-      {/* 🔹 Bảng dữ liệu */}
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
+
+      {/* Table */}
       {loading ? (
-        <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
       ) : (
         <CustomDataGrid
-          isLoading={loading}
           rows={banners}
           columns={columns}
-          getRowId={(row) => row._id}
-          onSelectionChange={(ids) => setSelectedIds(ids || [])}
+          getRowId={(r) => r._id}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
         />
       )}
 
-      {/* 🔹 Modal thêm/sửa Banner */}
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 400, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc banner
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X size={20} />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm kiếm (tiêu đề, link...)"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Tiêu đề"
+            value={titleFilter}
+            onChange={(e) => setTitleFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Link URL"
+            value={linkUrlFilter}
+            onChange={(e) => setLinkUrlFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Vị trí (VD: home-top)"
+            value={positionFilter}
+            onChange={(e) => setPositionFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete<"true" | "false" | "">
+            size="small"
+            options={["true", "false"] as const}
+            getOptionLabel={(o) => (o === "true" ? "ĐANG HIỂN THỊ" : "ĐANG ẨN")}
+            value={isActiveFilter}
+            onChange={(_, v) => setIsActiveFilter(v ?? "")}
+            renderInput={(p) => <TextField {...p} label="Trạng thái" />}
+            sx={{ mb: 2 }}
+          />
+
+          <Typography variant="subtitle2" fontWeight={600} mt={2} mb={2}>
+            Ngày bắt đầu
+          </Typography>
+          <Box display="flex" gap={1} mb={2}>
+            <TextField
+              type="date"
+              label="Từ"
+              size="small"
+              value={minStartDate}
+              onChange={(e) => setMinStartDate(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              type="date"
+              label="Đến"
+              size="small"
+              value={maxStartDate}
+              onChange={(e) => setMaxStartDate(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight={600} mt={2} mb={2}>
+            Ngày kết thúc
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              type="date"
+              label="Từ"
+              size="small"
+              value={minEndDate}
+              onChange={(e) => setMinEndDate(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              type="date"
+              label="Đến"
+              size="small"
+              value={maxEndDate}
+              onChange={(e) => setMaxEndDate(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+          </Box>
+
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modal */}
       <BannerAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}

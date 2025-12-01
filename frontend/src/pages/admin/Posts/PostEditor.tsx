@@ -4,13 +4,10 @@ import {
   Button,
   Grid,
   TextField,
-  MenuItem,
   Typography,
   CircularProgress,
   IconButton,
-  Select,
-  InputLabel,
-  FormControl,
+  Autocomplete,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useParams, useNavigate } from "react-router-dom";
@@ -19,7 +16,7 @@ import "react-quill-new/dist/quill.snow.css";
 
 import { postService } from "../../../services/postService";
 import { uploadFile } from "../../../services/uploadService";
-import { accountService } from "../../../services/accountService"; // Import hàm getAccounts từ accountService
+import { accountService } from "../../../services/accountService";
 import type { Post } from "../../../types/Post";
 import type { Account } from "../../../types/Account";
 
@@ -34,7 +31,6 @@ const PostEditor: React.FC = () => {
     return stored ? JSON.parse(stored) : null;
   });
 
-  const [authors, setAuthors] = useState<Account[]>([]);
   const [formData, setFormData] = useState({
     title: "",
     slug: "",
@@ -46,6 +42,9 @@ const PostEditor: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Post, string>>>({});
+  const [authorOptions, setAuthorOptions] = useState<
+    { _id: string; username: string }[]
+  >([]);
 
   const validate = () => {
     const newErrors: Partial<Record<keyof Post, string>> = {};
@@ -83,22 +82,11 @@ const PostEditor: React.FC = () => {
   useEffect(() => {
     const fetchAuthors = async () => {
       try {
-        const res = await accountService.getAll(1, 100);
-        if (res.success && res.data) {
-          // Tạo hàm kiểm tra quyền cho một account
-          const canAccountUpdatePost = (account: Account) => {
-            if (!account?.role?.permissions) return false;
-            return account.role.permissions.some(
-              (p) => p.resource === "posts" && p.update === true
-            );
-          };
-
-          // Lọc ra những người có quyền update post
-          const filtered = res.data.filter(canAccountUpdatePost);
-          setAuthors(filtered);
-        }
+        const list = await accountService.getListForFilter();
+        // list: { _id, name }[]
+        setAuthorOptions(list.map((u) => ({ _id: u._id, username: u.name })));
       } catch (err) {
-        console.error("❌ Lỗi khi tải danh sách tác giả:", err);
+        console.error(err);
       }
     };
     fetchAuthors();
@@ -109,12 +97,12 @@ const PostEditor: React.FC = () => {
     if (
       !isEdit &&
       currentUser?._id &&
-      authors.length > 0 &&
+      authorOptions.length > 0 &&
       !formData.authorId
     ) {
       setFormData((prev) => ({ ...prev, authorId: currentUser._id }));
     }
-  }, [isEdit, currentUser, authors, formData.authorId]);
+  }, [isEdit, currentUser, authorOptions, formData.authorId]);
 
   /** Nếu edit, load dữ liệu bài viết */
   useEffect(() => {
@@ -206,16 +194,14 @@ const PostEditor: React.FC = () => {
     setLoading(true);
     try {
       const selectedAuthor =
-        authors.find((a) => a._id === formData.authorId) || currentUser;
+        authorOptions.find((a) => a._id === formData.authorId) || currentUser;
 
       const payload: Partial<Post> = {
         ...formData,
         authorId: selectedAuthor
           ? {
               _id: selectedAuthor._id,
-              firstName: selectedAuthor.firstName || "",
-              lastName: selectedAuthor.lastName || "",
-              email: selectedAuthor.email || "",
+              userName: selectedAuthor.username || "",
             }
           : undefined,
         status: formData.status as "DRAFT" | "PUBLISHED" | "ARCHIVED",
@@ -288,56 +274,55 @@ const PostEditor: React.FC = () => {
 
           {/* Trạng thái */}
           <Grid size={6}>
-            <TextField
-              select
-              label="Trạng thái"
-              name="status"
-              fullWidth
-              required
-              value={formData.status}
-              onChange={handleChange}
-              error={!!errors.status}
-              helperText={errors.status}
-            >
-              <MenuItem value="">== Chọn trạng thái ==</MenuItem>
-              <MenuItem value="DRAFT">BẢN NHÁP</MenuItem>
-              <MenuItem value="PUBLISHED">CÔNG KHAI</MenuItem>
-              <MenuItem value="ARCHIVED">LƯU TRỮ</MenuItem>
-            </TextField>
+            <Autocomplete
+              size="small"
+              options={["DRAFT", "PUBLISHED", "ARCHIVED"]}
+              getOptionLabel={(option) =>
+                option === "DRAFT"
+                  ? "BẢN NHÁP"
+                  : option === "PUBLISHED"
+                  ? "CÔNG KHAI"
+                  : "LƯU TRỮ"
+              }
+              value={formData.status || null}
+              onChange={(_, selected) =>
+                setFormData((prev) => ({ ...prev, status: selected || "" }))
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Trạng thái"
+                  required
+                  error={!!errors.status}
+                  size="small"
+                />
+              )}
+            />
           </Grid>
 
           <Grid size={6}>
-            <FormControl fullWidth variant="outlined">
-              <InputLabel id="author-label" required>
-                Tác giả
-              </InputLabel>
-              <Select
-                labelId="author-label"
-                name="authorId"
-                value={
-                  authors.some((a) => a._id === formData.authorId)
-                    ? formData.authorId
-                    : ""
-                }
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, authorId: e.target.value }))
-                }
-                label="Tác giả"
-                error={!!errors.authorId}
-              >
-                <MenuItem value="">== Chọn tác giả ==</MenuItem>
-                {authors.map((author) => (
-                  <MenuItem key={author._id} value={author._id}>
-                    {author.firstName} {author.lastName}
-                  </MenuItem>
-                ))}
-                {errors.authorId && (
-                  <Typography variant="caption" color="error">
-                    {errors.authorId}
-                  </Typography>
-                )}
-              </Select>
-            </FormControl>
+            <Autocomplete
+              size="small"
+              options={authorOptions}
+              getOptionLabel={(option) => option.username} // hiển thị tên
+              value={
+                authorOptions.find((a) => a._id === formData.authorId) || null
+              }
+              onChange={(_, selected) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  authorId: selected?._id || "",
+                }));
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Tác giả"
+                  required
+                  error={!!errors.authorId}
+                />
+              )}
+            />
           </Grid>
 
           {/* Thumbnail */}
@@ -400,7 +385,7 @@ const PostEditor: React.FC = () => {
               size="small"
               component="label"
               disabled={uploading}
-              sx={{ mb: 1 }}
+              sx={{ mb: 2 }}
             >
               {uploading ? (
                 <CircularProgress size={16} />
@@ -422,13 +407,17 @@ const PostEditor: React.FC = () => {
                 onChange={(value) =>
                   setFormData((prev) => ({ ...prev, content: value }))
                 }
-                style={{
-                  height: 400,
-                  borderRadius: 4,
-                  backgroundColor: "#fefefe",
-                }}
                 placeholder="Nhập nội dung bài viết tại đây..."
+                style={{ height: 400, borderRadius: 4 }} // chỉ container
               />
+              <style>{`
+    .quill-wrapper .ql-editor {
+      min-height: 400px;           /* đảm bảo đủ chiều cao */
+      background-color: #fefefe;   /* màu trắng cho toàn bộ editor */
+      border-radius: 4px;
+      padding: 10px;               /* padding bên trong editor */
+    }
+  `}</style>
             </div>
           </Grid>
 

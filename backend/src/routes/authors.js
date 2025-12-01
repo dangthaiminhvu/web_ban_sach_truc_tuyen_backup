@@ -13,23 +13,97 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const authors = await Author.find();
-    res
-      .status(200)
-      .json({ success: true, count: authors.length, data: authors });
+    const {
+      search,
+      firstName,
+      lastName,
+      email,
+      address,
+      gender,
+      minDateOfBirth,
+      maxDateOfBirth,
+    } = req.query;
 
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách tác giả`,
-      req.user?._id ?? null,
-      { count: authors.length }
-    );
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [
+        { firstName: { $regex: search, $options: "i" } },
+        { lastName: { $regex: search, $options: "i" } },
+      ];
+    }
+    if (email) matchStage.email = { $regex: email, $options: "i" };
+    if (address) matchStage.address = { $regex: address, $options: "i" };
+    if (gender) matchStage.gender = gender.toUpperCase();
+
+    // Range filters helper
+    const addRangeFilter = (field, min, max) => {
+      if (min || max) {
+        matchStage[field] = {};
+        if (min) matchStage[field].$gte = new Date(min);
+        if (max) matchStage[field].$lte = new Date(max);
+      }
+    };
+
+    addRangeFilter("dateOfBirth", minDateOfBirth, maxDateOfBirth);
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [
+          { firstName: { $regex: search, $options: "i" } },
+          { lastName: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    // column filters
+    if (firstName) {
+      filters.push({
+        firstName: { $regex: firstName, $options: "i" },
+      });
+    }
+    if (lastName) {
+      filters.push({
+        lastName: { $regex: lastName, $options: "i" },
+      });
+    }
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await Author.aggregate([
+      { $match: matchStage },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách tác giả`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách tác giả`, null, {
+      error: err.message,
+    });
   }
 });
 

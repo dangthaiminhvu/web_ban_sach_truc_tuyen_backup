@@ -2,15 +2,37 @@ import { AppConfig } from "../config/appConfig";
 import type { Order } from "../types/Order";
 
 export const orderService = {
-  getAll: async (): Promise<{
-    success: boolean;
-    data: Order[];
-    message?: string;
-  }> => {
-    const res = await AppConfig.api.get(AppConfig.routes.orders);
+  get: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      status?: string;
+      paymentMethod?: string;
+      shippingAddress?: string;
+      accountName?: string;
+      minOrderDate?: string;
+      maxOrderDate?: string;
+      minTotalAmount?: number;
+      maxTotalAmount?: number;
+    }
+  ): Promise<{ success: boolean; data: Order[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
+
+    const res = await AppConfig.api.get(`${AppConfig.routes.orders}${query}`);
+
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 
