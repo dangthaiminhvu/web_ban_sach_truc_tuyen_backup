@@ -12,6 +12,7 @@ import {
   CircularProgress,
   Typography,
   Box,
+  Autocomplete,
 } from "@mui/material";
 import { Delete } from "@mui/icons-material";
 import type { Order } from "../../../../../types/Order";
@@ -112,7 +113,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     const fetchData = async () => {
       try {
         const [userRes, bookRes] = await Promise.all([
-          accountService.getAll(1, 100, undefined, "ACTIVE"), // không truyền role, backend tự filter theo quyền
+          accountService.getAll(0, 100, undefined, "ACTIVE"), // không truyền role, backend tự filter theo quyền
           bookService.getAll(),
         ]);
 
@@ -296,25 +297,29 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       <DialogContent dividers>
         <Grid container spacing={2}>
           <Grid size={6}>
-            <TextField
-              select
-              label="Khách hàng"
-              name="accountId"
-              fullWidth
-              value={formData.accountId}
-              error={!!errors.accountId}
-              helperText={errors.accountId}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, accountId: e.target.value }))
+            <Autocomplete
+              options={users}
+              getOptionLabel={(user) =>
+                `${user.username} (${user.firstName} ${user.lastName})`
               }
-            >
-              <MenuItem value="">== Chọn khách hàng ==</MenuItem>
-              {users.map((user) => (
-                <MenuItem key={user._id} value={user._id}>
-                  {user.username} ({user.firstName} {user.lastName})
-                </MenuItem>
-              ))}
-            </TextField>
+              value={users.find((u) => u._id === formData.accountId) || null}
+              onChange={(_, newValue) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  accountId: newValue?._id || "",
+                }));
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Khách hàng"
+                  error={!!errors.accountId}
+                  helperText={errors.accountId}
+                  fullWidth
+                />
+              )}
+              isOptionEqualToValue={(option, value) => option._id === value._id}
+            />
           </Grid>
           <Grid size={6}>
             <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">

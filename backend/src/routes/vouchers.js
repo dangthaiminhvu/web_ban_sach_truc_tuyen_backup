@@ -86,8 +86,6 @@ router.get("/", async (req, res) => {
     addDateRangeFilter("startDate", minStartDate, maxStartDate);
     addDateRangeFilter("endDate", minEndDate, maxEndDate);
 
-    // No lookups needed for Voucher
-
     // Kết hợp search + column filters
     const filters = [];
 
@@ -102,14 +100,13 @@ router.get("/", async (req, res) => {
     }
 
     // column filters
-    // No additional column filters needed beyond what's in matchStage
-
     if (filters.length > 0) {
       matchStage.$and = filters;
     }
 
     const result = await Voucher.aggregate([
       { $match: matchStage },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -213,7 +210,7 @@ router.put("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy voucher" });
 
     // Nếu không phải ADMIN, kiểm tra permission update
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "vouchers"
       )?.update;
@@ -263,7 +260,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy voucher" });
 
     // Nếu không phải ADMIN, kiểm tra permission delete
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
         (p) => p.resource === "vouchers"
       )?.delete;

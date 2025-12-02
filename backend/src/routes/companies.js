@@ -75,6 +75,7 @@ router.get("/", async (req, res) => {
 
     const result = await Company.aggregate([
       { $match: matchStage },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -183,7 +184,7 @@ router.put("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy công ty" });
 
     // Nếu không phải ADMIN, kiểm tra permission update
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "companies"
       )?.update;
@@ -236,7 +237,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy công ty" });
 
     // Nếu không phải ADMIN, kiểm tra permission delete
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
         (p) => p.resource === "companies"
       )?.delete;

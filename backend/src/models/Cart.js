@@ -6,6 +6,7 @@ const CartSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Account",
       required: true,
+      unique: true,
     },
     totalAmount: { type: Number, default: 0 },
   },

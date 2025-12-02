@@ -94,6 +94,7 @@ router.get("/", async (req, res) => {
       ...(Object.keys(postLookupMatch).length > 0
         ? [{ $match: postLookupMatch }]
         : []),
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],

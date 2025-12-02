@@ -72,7 +72,7 @@ const Home = () => {
           );
 
           // Lấy bài viết mới nhất
-          const resPosts = await postService.getAll();
+          const resPosts = await postService.get();
           setPosts(
             resPosts?.success && Array.isArray(resPosts.data)
               ? resPosts.data.slice(0, 4)
@@ -216,7 +216,7 @@ const Home = () => {
             <Grid container spacing={3} sx={{ mt: 3 }}>
               {middleBanners
                 .slice(3, 5) // lấy 2 cái tiếp theo
-                .concat(Array(2).fill(null)) // thêm null nếu thiếu
+                .concat(Array(2).fill(null))
                 .slice(0, 2)
                 .map((b, idx) => (
                   <Grid size={{ xs: 6, md: 6 }} key={"mid-bottom-" + idx}>
@@ -242,7 +242,7 @@ const Home = () => {
                   <PostCard
                     imageUrl={p.thumbnailUrl || Logo1}
                     title={p.title}
-                    author={`${p.authorId?.userName || ""}`}
+                    author={`${p.author.firstName} ${p.author.lastName}`}
                     content={p.content || ""}
                     date={new Date(p.createdAt ?? "").toLocaleDateString(
                       "vi-VN"

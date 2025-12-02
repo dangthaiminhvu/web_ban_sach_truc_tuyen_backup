@@ -10,7 +10,7 @@ import {
   Snackbar,
   Alert,
   Grid,
-  MenuItem,
+  Autocomplete,
 } from "@mui/material";
 import type { BookType } from "../../../../../types/BookType";
 import { bookTypeService } from "../../../../../services/bookTypeService";
@@ -34,6 +34,7 @@ const BookTypeAddModal: React.FC<Props> = ({
   });
   const [loading, setLoading] = useState(false);
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
+  const parentOptions = bookTypes.filter((t) => t._id !== editData?._id);
   const [snackbar, setSnackbar] = useState<{
     open: boolean;
     message: string;
@@ -142,25 +143,35 @@ const BookTypeAddModal: React.FC<Props> = ({
               />
             </Grid>
 
-            <TextField
-              select
-              label="Thể loại cha"
-              name="parent"
-              fullWidth
-              value={formData.parent || ""}
-              onChange={handleChange}
-              error={!!errors.parent}
-              helperText={errors.parent}
-            >
-              <MenuItem value="">== Chọn thể loại cha ==</MenuItem>
-              {bookTypes
-                .filter((t) => t._id !== editData?._id)
-                .map((t) => (
-                  <MenuItem key={t._id} value={t._id}>
-                    {t.name}
-                  </MenuItem>
-                ))}
-            </TextField>
+            <Grid size={12}>
+              <Autocomplete
+                options={parentOptions}
+                getOptionLabel={(option) => option.name}
+                value={
+                  parentOptions.find((t) => t._id === formData.parent) || null
+                }
+                onChange={(_, newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    parent: newValue?._id || "",
+                  }))
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Thể loại cha"
+                    name="parent"
+                    fullWidth
+                    error={!!errors.parent}
+                    helperText={errors.parent}
+                    placeholder="== Chọn thể loại cha =="
+                  />
+                )}
+                isOptionEqualToValue={(option, value) =>
+                  option._id === value._id
+                }
+              />
+            </Grid>
           </Grid>
         </DialogContent>
         <DialogActions>

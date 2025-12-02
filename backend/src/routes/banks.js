@@ -99,6 +99,7 @@ router.get(
       const result = await Bank.aggregate([
         ...lookupStages,
         { $match: matchStage },
+        { $sort: { orderDate: -1 } },
         {
           $facet: {
             metadata: [{ $count: "total" }],

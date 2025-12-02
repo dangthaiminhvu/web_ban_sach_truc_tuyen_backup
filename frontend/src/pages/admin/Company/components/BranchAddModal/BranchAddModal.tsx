@@ -9,6 +9,7 @@ import {
   TextField,
   MenuItem,
   CircularProgress,
+  Autocomplete,
 } from "@mui/material";
 import type { Branch } from "../../../../../types/Branch";
 import type { Company } from "../../../../../types/Company";
@@ -150,24 +151,34 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
           <Grid container spacing={2} sx={{ mt: 1 }}>
             {/* Công ty */}
             <Grid size={12}>
-              <TextField
-                select
-                label="Công ty"
-                name="companyId"
-                fullWidth
-                required
-                value={formData.companyId}
-                onChange={handleChange}
-                error={!!errors.companyId}
-                helperText={errors.companyId}
-              >
-                <MenuItem value="">== Chọn công ty ==</MenuItem>
-                {companies.map((c) => (
-                  <MenuItem key={c._id} value={c._id}>
-                    {c.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Autocomplete
+                options={companies} // danh sách công ty
+                getOptionLabel={(option) => option.name}
+                value={
+                  companies.find((c) => c._id === formData.companyId) || null
+                }
+                onChange={(_, newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    companyId: newValue?._id || "",
+                  }))
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Công ty"
+                    name="companyId"
+                    fullWidth
+                    required
+                    error={!!errors.companyId}
+                    helperText={errors.companyId}
+                    placeholder="== Chọn công ty =="
+                  />
+                )}
+                isOptionEqualToValue={(option, value) =>
+                  option._id === value._id
+                }
+              />
             </Grid>
 
             {/* Tên chi nhánh */}

@@ -69,6 +69,7 @@ router.get("/", ...adminOnly, async (req, res) => {
 
     const result = await Role.aggregate([
       { $match: matchStage },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],

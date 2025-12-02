@@ -6,7 +6,6 @@ import {
   DialogTitle,
   DialogContent,
   TextField,
-  MenuItem,
   FormControlLabel,
   Switch,
   CircularProgress,
@@ -14,6 +13,7 @@ import {
   Alert,
   Grid,
   Stack,
+  Autocomplete,
 } from "@mui/material";
 import type { Banner } from "../../../../../types/Banner";
 import { bannerService } from "../../../../../services/bannerService";
@@ -214,22 +214,25 @@ const BannerAddModal: React.FC<Props> = ({
               onChange={(e) => handleChange("linkUrl", e.target.value)}
               fullWidth
             />
-            <TextField
-              select
-              label="Vị trí"
-              value={formData.position || "HOME_TOP"}
-              onChange={(e) => handleChange("position", e.target.value)}
-              fullWidth
-              error={!!errors.position}
-              helperText={errors.position}
-            >
-              <MenuItem value="">== Chọn vị trí hiển thị banner ==</MenuItem>
-              {positions.map((pos) => (
-                <MenuItem key={pos} value={pos}>
-                  {pos}
-                </MenuItem>
-              ))}
-            </TextField>
+            <Autocomplete
+              options={positions} // danh sách vị trí
+              getOptionLabel={(option) => option}
+              value={formData.position || null}
+              onChange={(_, newValue) =>
+                handleChange("position", newValue || "")
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Vị trí"
+                  fullWidth
+                  error={!!errors.position}
+                  helperText={errors.position}
+                  placeholder="== Chọn vị trí hiển thị banner =="
+                />
+              )}
+              isOptionEqualToValue={(option, value) => option === value}
+            />
 
             <FormControlLabel
               control={

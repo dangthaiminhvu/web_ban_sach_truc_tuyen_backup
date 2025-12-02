@@ -107,6 +107,7 @@ router.get("/", async (req, res) => {
       { $match: matchStage },
       ...lookupStages,
       { $match: postLookupMatch },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -218,7 +219,7 @@ router.put("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy distributor" });
 
     // Nếu không phải ADMIN, kiểm tra permission update
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "distributors"
       )?.update;
@@ -271,7 +272,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy distributor" });
 
     // Nếu không phải ADMIN, kiểm tra permission delete
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
         (p) => p.resource === "distributors"
       )?.delete;

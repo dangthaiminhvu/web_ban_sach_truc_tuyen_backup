@@ -1,5 +1,6 @@
 import express from "express";
 import Account from "../models/Account.js";
+import Cart from "../models/Cart.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
@@ -87,6 +88,9 @@ router.get(
       }
       if (roleName)
         filters.push({ "role.name": { $regex: roleName, $options: "i" } });
+      if (req.query.status) {
+        filters.push({ status: req.query.status });
+      }
 
       if (filters.length > 0) {
         if (matchStage.$or) {
@@ -184,10 +188,9 @@ router.get("/:id", verifyToken, async (req, res) => {
     );
   }
 });
-
 /**
  * @route   POST /api/accounts
- * @desc    Tạo tài khoản mới
+ * @desc    Tạo tài khoản mới (và tạo cart gắn với user)
  * @access  Người dùng có quyền create accounts
  */
 router.post(
@@ -203,8 +206,17 @@ router.post(
           .json({ success: false, message: "Thiếu thông tin bắt buộc" });
       }
 
+      // tạo account mới
       const newAccount = new Account(req.body);
       await newAccount.save();
+
+      // --- TẠO CART NGAY SAU KHI TẠO ACCOUNT ---
+      const existingCart = await Cart.findOne({ accountId: newAccount._id });
+      if (!existingCart) {
+        const newCart = new Cart({ accountId: newAccount._id });
+        await newCart.save();
+      }
+
       res.status(201).json({
         success: true,
         message: "Tạo tài khoản thành công",
@@ -212,7 +224,7 @@ router.post(
       });
 
       await logService.info(
-        `User ${req.user.username} tạo account ${newAccount.username}`,
+        `User ${req.user.username} tạo account ${newAccount.username} (và cart)`,
         req.user._id,
         {
           accountId: newAccount._id,

@@ -60,6 +60,7 @@ router.get("/", async (req, res) => {
 
     const result = await Publisher.aggregate([
       { $match: matchStage },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -174,7 +175,7 @@ router.put("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy nhà xuất bản" });
 
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "publishers"
       )?.update;
@@ -222,7 +223,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy nhà xuất bản" });
 
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
         (p) => p.resource === "publishers"
       )?.delete;

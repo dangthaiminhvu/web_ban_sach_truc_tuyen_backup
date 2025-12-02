@@ -13,139 +13,135 @@ const router = express.Router();
  * @access  Phụ thuộc permission "read" của resource "orders"
  *          Nếu có "admin_panel" read=true, lấy tất cả; ngược lại chỉ xem đơn của họ
  */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("orders", "read"),
-  async (req, res) => {
-    try {
-      const {
-        search,
-        status,
-        paymentMethod,
-        shippingAddress,
-        accountName,
-        minOrderDate,
-        maxOrderDate,
-        minTotalAmount,
-        maxTotalAmount,
-      } = req.query;
+router.get("/", verifyToken, async (req, res) => {
+  try {
+    const {
+      search,
+      status,
+      paymentMethod,
+      shippingAddress,
+      accountName,
+      minOrderDate,
+      maxOrderDate,
+      minTotalAmount,
+      maxTotalAmount,
+    } = req.query;
 
-      const page = parseInt(req.query.page) || 0;
-      const pageSize = parseInt(req.query.pageSize) || 10;
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
 
-      const hasAdminAccess =
-        req.user.role.permissions.find((p) => p.resource === "admin_panel")
-          ?.read || false;
+    const hasAdminAccess =
+      req.user.role.permissions.find((p) => p.resource === "admin_panel")
+        ?.read || false;
 
-      // 1. Match ban đầu trên orders
-      const matchStage = hasAdminAccess
-        ? {}
-        : { accountId: new mongoose.Types.ObjectId(req.user._id) };
+    // 1. Match ban đầu trên orders
+    const matchStage = hasAdminAccess
+      ? {}
+      : { accountId: new mongoose.Types.ObjectId(req.user._id) };
 
-      // search text trên orders
-      if (search) {
-        matchStage.$or = [
-          { shippingAddress: { $regex: search, $options: "i" } },
-          { status: { $regex: search, $options: "i" } },
-          { paymentMethod: { $regex: search, $options: "i" } },
-        ];
-      }
-
-      if (shippingAddress)
-        matchStage.shippingAddress = { $regex: shippingAddress, $options: "i" };
-      if (status) matchStage.status = status.toUpperCase();
-      if (paymentMethod) matchStage.paymentMethod = paymentMethod.toUpperCase();
-
-      // range filters
-      const addRangeFilter = (field, min, max) => {
-        if (min || max) {
-          matchStage[field] = {};
-          if (min)
-            matchStage[field].$gte =
-              field === "orderDate" ? new Date(min) : parseFloat(min);
-          if (max)
-            matchStage[field].$lte =
-              field === "orderDate" ? new Date(max) : parseFloat(max);
-        }
-      };
-      addRangeFilter("orderDate", minOrderDate, maxOrderDate);
-      addRangeFilter("totalAmount", minTotalAmount, maxTotalAmount);
-
-      // 2. Lookup accounts và orderDetails
-      const lookupStages = [
-        {
-          $lookup: {
-            from: "accounts",
-            localField: "accountId",
-            foreignField: "_id",
-            as: "account",
-          },
-        },
-        { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
-
-        {
-          $lookup: {
-            from: "orderdetails",
-            localField: "_id",
-            foreignField: "orderId",
-            as: "orderDetails",
-            pipeline: [
-              {
-                $lookup: {
-                  from: "books",
-                  localField: "bookId",
-                  foreignField: "_id",
-                  as: "book",
-                },
-              },
-              { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
-            ],
-          },
-        },
+    // search text trên orders
+    if (search) {
+      matchStage.$or = [
+        { shippingAddress: { $regex: search, $options: "i" } },
+        { status: { $regex: search, $options: "i" } },
+        { paymentMethod: { $regex: search, $options: "i" } },
       ];
-
-      // 3. Match sau lookup cho accountName
-      const postLookupMatch = {};
-      if (accountName) {
-        postLookupMatch.$or = [
-          { "account.firstName": { $regex: accountName, $options: "i" } },
-          { "account.lastName": { $regex: accountName, $options: "i" } },
-          { "account.username": { $regex: accountName, $options: "i" } },
-        ];
-      }
-
-      const pipeline = [
-        { $match: matchStage },
-        ...lookupStages,
-        ...(Object.keys(postLookupMatch).length > 0
-          ? [{ $match: postLookupMatch }]
-          : []),
-        {
-          $facet: {
-            metadata: [{ $count: "total" }],
-            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
-          },
-        },
-      ];
-
-      const result = await Order.aggregate(pipeline);
-      const total =
-        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
-
-      res.status(200).json({
-        success: true,
-        totalCount: total,
-        data: result[0].data,
-      });
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(`Lỗi khi xem danh sách đơn hàng`, null, {
-        error: err.message,
-      });
     }
+
+    if (shippingAddress)
+      matchStage.shippingAddress = { $regex: shippingAddress, $options: "i" };
+    if (status) matchStage.status = status.toUpperCase();
+    if (paymentMethod) matchStage.paymentMethod = paymentMethod.toUpperCase();
+
+    // range filters
+    const addRangeFilter = (field, min, max) => {
+      if (min || max) {
+        matchStage[field] = {};
+        if (min)
+          matchStage[field].$gte =
+            field === "orderDate" ? new Date(min) : parseFloat(min);
+        if (max)
+          matchStage[field].$lte =
+            field === "orderDate" ? new Date(max) : parseFloat(max);
+      }
+    };
+    addRangeFilter("orderDate", minOrderDate, maxOrderDate);
+    addRangeFilter("totalAmount", minTotalAmount, maxTotalAmount);
+
+    // 2. Lookup accounts và orderDetails
+    const lookupStages = [
+      {
+        $lookup: {
+          from: "accounts",
+          localField: "accountId",
+          foreignField: "_id",
+          as: "account",
+        },
+      },
+      { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
+
+      {
+        $lookup: {
+          from: "orderdetails",
+          localField: "_id",
+          foreignField: "orderId",
+          as: "orderDetails",
+          pipeline: [
+            {
+              $lookup: {
+                from: "books",
+                localField: "bookId",
+                foreignField: "_id",
+                as: "book",
+              },
+            },
+            { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
+          ],
+        },
+      },
+    ];
+
+    // 3. Match sau lookup cho accountName
+    const postLookupMatch = {};
+    if (accountName) {
+      postLookupMatch.$or = [
+        { "account.firstName": { $regex: accountName, $options: "i" } },
+        { "account.lastName": { $regex: accountName, $options: "i" } },
+        { "account.username": { $regex: accountName, $options: "i" } },
+      ];
+    }
+
+    const pipeline = [
+      { $match: matchStage },
+      ...lookupStages,
+      ...(Object.keys(postLookupMatch).length > 0
+        ? [{ $match: postLookupMatch }]
+        : []),
+      { $sort: { orderDate: -1 } },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ];
+
+    const result = await Order.aggregate(pipeline);
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+    await logService.error(`Lỗi khi xem danh sách đơn hàng`, null, {
+      error: err.message,
+    });
   }
-);
+});
 
 /**
  * @route   GET /api/orders/:id

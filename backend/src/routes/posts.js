@@ -225,7 +225,7 @@ router.put("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy bài viết" });
 
     // Nếu không phải ADMIN, kiểm tra permission update
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "posts"
       )?.update;
@@ -271,7 +271,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy bài viết" });
 
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
         (p) => p.resource === "posts"
       )?.delete;

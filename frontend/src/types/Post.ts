@@ -1,3 +1,5 @@
+import type { Account } from "./Account";
+
 export interface Post {
   _id: string;
   title: string;
@@ -11,4 +13,6 @@ export interface Post {
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   createdAt?: string;
   updatedAt?: string;
+
+  author: Account;
 }

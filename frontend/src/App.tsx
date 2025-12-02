@@ -91,6 +91,7 @@ import AdminDistributor from "./pages/admin/Company/Distributor/Distributor.tsx"
 
 // Quản lý đơn hàng
 import AdminOrders from "./pages/admin/Orders/Orders.tsx"; // Danh sách đơn hàng
+import AdminCarts from "./pages/admin/Carts/Carts.tsx"; // Danh sách hàng xem trước
 
 // Quản lý thanh toán & khuyến mãi
 import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
@@ -142,7 +143,10 @@ const App = () => {
           {/* Products */}
           <Route path="/products" element={<AllProducts />} />
           <Route path="/products/:category" element={<ProductCategoryPage />} />
-          <Route path="/products/:category/:subCategory" element={<ProductCategoryPage />} />
+          <Route
+            path="/products/:category/:subCategory"
+            element={<ProductCategoryPage />}
+          />
 
           {/* Account & User */}
           <Route path="/account" element={<Account />} />
@@ -233,6 +237,7 @@ const App = () => {
 
           {/* Quản lý đơn hàng */}
           <Route path="orders" element={<AdminOrders />} />
+          <Route path="carts" element={<AdminCarts />} />
 
           {/* Quản lý thanh toán & khuyến mãi */}
           <Route path="payments" element={<AdminPayments />} />

@@ -46,6 +46,7 @@ router.get("/", async (req, res) => {
         },
       },
       { $unwind: { path: "$parent", preserveNullAndEmptyArrays: true } },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],
