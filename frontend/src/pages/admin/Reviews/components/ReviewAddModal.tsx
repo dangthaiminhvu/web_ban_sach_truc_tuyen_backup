@@ -7,16 +7,17 @@ import {
   Button,
   Grid,
   TextField,
-  MenuItem,
+  Autocomplete,
+  Rating,
+  Box,
   CircularProgress,
+  Typography,
 } from "@mui/material";
 import type { Review } from "../../../../types/Review";
-import type { Book } from "../../../../types/Book";
-import type { Account } from "../../../../types/Account";
 import { bookService } from "../../../../services/bookService";
 import { accountService } from "../../../../services/accountService";
 import { reviewService } from "../../../../services/reviewService";
-import { Star } from "lucide-react";
+import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 
 interface ReviewAddModalProps {
   open: boolean;
@@ -31,226 +32,259 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
   onSuccess,
   editData,
 }) => {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<keyof Review, string>>>(
-    {}
-  );
+  const [saving, setSaving] = useState(false);
 
-  const validate = () => {
-    const newErrors: Partial<Record<keyof Review, string>> = {};
+  // Dữ liệu cho autocomplete
+  const [bookOptions, setBookOptions] = useState<
+    { _id: string; title: string }[]
+  >([]);
+  const [accountOptions, setAccountOptions] = useState<
+    { _id: string; name: string }[]
+  >([]);
 
-    if (!formData.bookId) newErrors.bookId = "Vui lòng chọn sách";
-    if (!formData.accountId)
-      newErrors.accountId = "Vui lòng chọn người đánh giá";
-    if (!formData.rating || formData.rating < 1 || formData.rating > 5)
-      newErrors.rating = "Số sao phải từ 1 đến 5";
-    if (formData.comment && formData.comment.length > 500)
-      newErrors.comment = "Bình luận không được quá 500 ký tự";
-
-    return newErrors;
-  };
-
-  const [formData, setFormData] = useState<Partial<Review>>({
+  const [formData, setFormData] = useState({
     bookId: "",
     accountId: "",
     rating: 5,
     comment: "",
   });
 
-  // Load dữ liệu khi mở
+  const [errors, setErrors] = useState({
+    bookId: "",
+    accountId: "",
+    rating: "",
+    comment: "",
+  });
+
+  const notification = useNotification();
+
+  // Load dữ liệu khi mở modal
   useEffect(() => {
     if (!open) return;
-    const fetchData = async () => {
+
+    const loadData = async () => {
+      setLoading(true);
       try {
         const [booksRes, accountsRes] = await Promise.all([
-          bookService.getAll(),
-          accountService.getAll(1, 1000),
+          bookService.getListForFilter(),
+          accountService.getListForFilter(),
         ]);
 
-        setBooks(booksRes.data || []);
-        setAccounts(accountsRes.data || []);
+        setBookOptions(booksRes);
+        setAccountOptions(accountsRes);
 
-        setFormData({
-          bookId:
-            typeof editData?.bookId === "object"
-              ? (editData.bookId as any)?._id
-              : editData?.bookId || "",
-          accountId:
-            typeof editData?.accountId === "object"
-              ? (editData.accountId as any)?._id
-              : editData?.accountId || "",
-          rating: editData?.rating || 5,
-          comment: editData?.comment || "",
-        });
+        // Reset form khi thêm mới
+        if (!editData) {
+          setFormData({ bookId: "", accountId: "", rating: 5, comment: "" });
+        } else {
+          setFormData({
+            bookId:
+              typeof editData.bookId === "object"
+                ? editData.bookId._id
+                : editData.bookId || "",
+            accountId:
+              typeof editData.accountId === "object"
+                ? editData.accountId._id
+                : editData.accountId || "",
+            rating: editData.rating || 5,
+            comment: editData.comment || "",
+          });
+        }
       } catch (err) {
-        console.error("❌ Lỗi tải dữ liệu:", err);
+        console.error("Lỗi tải dữ liệu modal:", err);
+      } finally {
+        setLoading(false);
       }
     };
-    fetchData();
+
+    loadData();
   }, [open, editData]);
 
-  // Cập nhật input
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: name === "rating" ? Number(value) : value,
-    }));
+  const validate = () => {
+    const newErrors = { bookId: "", accountId: "", rating: "", comment: "" };
+
+    if (!formData.bookId) newErrors.bookId = "Vui lòng chọn sách";
+    if (!formData.accountId)
+      newErrors.accountId = "Vui lòng chọn người đánh giá";
+    if (!formData.rating || formData.rating < 1 || formData.rating > 5)
+      newErrors.rating = "Vui lòng chọn số sao";
+
+    setErrors(newErrors);
+    return Object.values(newErrors).every((e) => e === "");
   };
 
-  // Submit
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
+    if (!validate()) return;
 
-    const validationErrors = validate();
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
-
-    setErrors({});
-
-    setLoading(true);
-
+    setSaving(true);
     try {
+      let resData;
       if (editData) {
-        await reviewService.update(editData._id!, {
-          rating: formData.rating!,
-          comment: formData.comment!,
+        resData = await reviewService.update(editData._id!, {
+          rating: formData.rating,
+          comment: formData.comment,
         });
       } else {
-        await reviewService.create({
-          bookId: formData.bookId!,
-          accountId: formData.accountId!,
-          rating: formData.rating!,
+        resData = await reviewService.create({
+          bookId: formData.bookId,
+          accountId: formData.accountId,
+          rating: formData.rating,
           comment: formData.comment,
         });
       }
+
+      // Show success modal
+      notification.showModal(
+        "success",
+        resData.message || "Thành công!",
+        resData.message ||
+          (editData
+            ? "Cập nhật đánh giá thành công."
+            : "Tạo đánh giá thành công.")
+      );
       onSuccess?.();
-    } catch (err) {
-      console.error("❌ Lỗi lưu đánh giá:", err);
+      onClose();
+    } catch (err: any) {
+      const errorMessage =
+        err.message ||
+        (editData ? "Lỗi cập nhật đánh giá!" : "Lỗi tạo đánh giá!");
+      notification.showModal("error", "Lỗi!", errorMessage);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
+      <DialogTitle fontWeight="bold">
         {editData ? "Chỉnh sửa đánh giá" : "Thêm đánh giá mới"}
       </DialogTitle>
+
       <DialogContent dividers>
-        <form onSubmit={handleSubmit}>
-          <Grid container spacing={2} sx={{ mt: 1 }}>
+        {loading ? (
+          <Box display="flex" justifyContent="center" py={4}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <Grid container spacing={3} mt={1}>
+            {/* Sản phẩm */}
             <Grid size={12}>
-              <TextField
-                select
-                label="Sản phẩm"
-                name="bookId"
-                fullWidth
-                required
-                value={formData.bookId}
-                onChange={handleChange}
-                error={!!errors.bookId}
-                helperText={errors.bookId}
-              >
-                <MenuItem value="">== Chọn sản phẩm ==</MenuItem>
-                {books.map((b) => (
-                  <MenuItem key={b._id} value={b._id}>
-                    {b.title}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Autocomplete
+                options={bookOptions}
+                getOptionLabel={(option) => option.title || ""}
+                value={
+                  bookOptions.find((b) => b._id === formData.bookId) || null
+                }
+                onChange={(_, newValue) => {
+                  setFormData((prev) => ({
+                    ...prev,
+                    bookId: newValue?._id || "",
+                  }));
+                  setErrors((prev) => ({ ...prev, bookId: "" }));
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Sản phẩm"
+                    required
+                    error={!!errors.bookId}
+                    helperText={errors.bookId}
+                    placeholder="Tìm tên sách..."
+                  />
+                )}
+                loading={loading}
+                noOptionsText="Không tìm thấy sách"
+              />
             </Grid>
 
+            {/* Người đánh giá */}
             <Grid size={12}>
-              <TextField
-                select
-                label="Người đánh giá"
-                name="accountId"
-                fullWidth
-                required
-                value={formData.accountId}
-                onChange={handleChange}
-                error={!!errors.accountId}
-                helperText={errors.accountId}
-              >
-                <MenuItem value="">== Chọn người đánh giá ==</MenuItem>
-                {accounts.map((a) => (
-                  <MenuItem key={a._id} value={a._id}>
-                    {a.firstName + " " + a.lastName}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Autocomplete
+                options={accountOptions}
+                getOptionLabel={(option) => option.name || ""}
+                value={
+                  accountOptions.find((a) => a._id === formData.accountId) ||
+                  null
+                }
+                onChange={(_, newValue) => {
+                  setFormData((prev) => ({
+                    ...prev,
+                    accountId: newValue?._id || "",
+                  }));
+                  setErrors((prev) => ({ ...prev, accountId: "" }));
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Người đánh giá"
+                    required
+                    error={!!errors.accountId}
+                    helperText={errors.accountId}
+                    placeholder="Tìm tên người dùng..."
+                  />
+                )}
+                loading={loading}
+                noOptionsText="Không tìm thấy người dùng"
+              />
             </Grid>
 
+            {/* Số sao */}
             <Grid size={12}>
-              <TextField
-                select
-                label="Số sao"
-                name="rating"
-                fullWidth
-                required
-                value={formData.rating}
-                onChange={handleChange}
-                error={!!errors.rating}
-                helperText={errors.rating}
-              >
-                <MenuItem value="">== Chọn số sao ==</MenuItem>
-                {[1, 2, 3, 4, 5].map((v) => (
-                  <MenuItem key={v} value={v}>
-                    <span
-                      style={{
-                        display: "flex",
-                        justifyContent: "center",
-                        gap: 2,
-                      }}
-                    >
-                      {Array.from({ length: v }).map((_, idx) => (
-                        <Star key={idx} size={18} color="#ff9800" />
-                      ))}
-                    </span>
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Box>
+                <Box display="flex" alignItems="center" gap={1} mb={1}>
+                  <Typography color="text.primary">Số sao đánh giá</Typography>
+                </Box>
+                <Rating
+                  value={formData.rating}
+                  onChange={(_, newValue) => {
+                    setFormData((prev) => ({ ...prev, rating: newValue || 5 }));
+                    setErrors((prev) => ({ ...prev, rating: "" }));
+                  }}
+                  size="large"
+                  sx={{
+                    "& .MuiRating-iconFilled": { color: "#ff9800" },
+                    "& .MuiRating-iconHover": { color: "#ff6d00" },
+                  }}
+                />
+                {errors.rating && (
+                  <Typography color="error" fontSize="0.75rem" mt={0.5}>
+                    {errors.rating}
+                  </Typography>
+                )}
+              </Box>
             </Grid>
 
+            {/* Bình luận */}
             <Grid size={12}>
               <TextField
-                label="Bình luận"
-                name="comment"
-                fullWidth
+                label="Bình luận (tùy chọn)"
                 multiline
-                rows={3}
+                rows={4}
                 value={formData.comment}
-                onChange={handleChange}
-                error={!!errors.comment}
-                helperText={errors.comment}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, comment: e.target.value }))
+                }
+                placeholder="Viết nhận xét của bạn..."
+                fullWidth
               />
             </Grid>
           </Grid>
-        </form>
+        )}
       </DialogContent>
 
-      <DialogActions>
-        <Button onClick={onClose}>Hủy</Button>
+      <DialogActions sx={{ p: 3, pt: 2 }}>
+        <Button onClick={onClose} disabled={saving}>
+          Hủy
+        </Button>
         <Button
           variant="contained"
           color="success"
           onClick={handleSubmit}
-          disabled={loading}
+          disabled={saving || loading}
+          startIcon={saving ? <CircularProgress size={20} /> : null}
         >
-          {loading ? (
-            <CircularProgress size={24} />
-          ) : editData ? (
-            "Lưu thay đổi"
-          ) : (
-            "Thêm đánh giá"
-          )}
+          {saving ? "Đang lưu..." : editData ? "Lưu thay đổi" : "Thêm đánh giá"}
         </Button>
       </DialogActions>
     </Dialog>

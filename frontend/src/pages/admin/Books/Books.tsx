@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { Filter, Plus, X } from "lucide-react";
 import type { Book } from "../../../types/Book";
 import CustomDataGrid, {
   type ColumnDef,
@@ -9,6 +19,14 @@ import { bookService } from "../../../services/bookService";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
+import type { Author } from "../../../types/Author";
+import { authorService } from "../../../services/authorService";
+import { bookTypeService } from "../../../services/bookTypeService";
+import type { Publisher } from "../../../types/Publisher";
+import type { BookType } from "../../../types/BookType";
+import type { BookCover } from "../../../types/BookCover";
+import { publisherService } from "../../../services/publisherService";
+import { bookCoverService } from "../../../services/bookCoverService";
 
 const Books: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -17,36 +35,130 @@ const Books: React.FC = () => {
 
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-
   const [openModal, setOpenModal] = useState(false);
-  const [editData, setEditData] = useState<Book | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
 
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState(searchValue);
+
+  const [authorFilter, setAuthorFilter] = useState("");
+  const [publisherFilter, setPublisherFilter] = useState("");
+  const [bookTypeFilter, setBookTypeFilter] = useState("");
+  const [bookCoverFilter, setBookCoverFilter] = useState("");
+
+  // Text filters
+  const [languageFilter, setLanguageFilter] = useState("");
+  const [translatorFilter, setTranslatorFilter] = useState("");
+  const [sizeFilter, setSizeFilter] = useState("");
+
+  // Numeric / range filters
+  const [minPageNumber, setMinPageNumber] = useState<number | "">("");
+  const [maxPageNumber, setMaxPageNumber] = useState<number | "">("");
+
+  const [minWeight, setMinWeight] = useState<number | "">("");
+  const [maxWeight, setMaxWeight] = useState<number | "">("");
+
+  const [minPrice, setMinPrice] = useState<number | "">("");
+  const [maxPrice, setMaxPrice] = useState<number | "">("");
+
+  const [minOldPrice, setMinOldPrice] = useState<number | "">("");
+  const [maxOldPrice, setMaxOldPrice] = useState<number | "">("");
+
+  const [minDiscount, setMinDiscount] = useState<number | "">("");
+  const [maxDiscount, setMaxDiscount] = useState<number | "">("");
+
+  const [minAverageRating, setMinAverageRating] = useState<number | "">("");
+  const [maxAverageRating, setMaxAverageRating] = useState<number | "">("");
+
+  const [minQuantity, setMinQuantity] = useState<number | "">("");
+  const [maxQuantity, setMaxQuantity] = useState<number | "">("");
+
+  const [minSoldCount, setMinSoldCount] = useState<number | "">("");
+  const [maxSoldCount, setMaxSoldCount] = useState<number | "">("");
+
+  const [editData, setEditData] = useState<Book | null>(null);
+  const [authors, setAuthors] = useState<Author[]>([]);
+  const [publishers, setPublishers] = useState<Publisher[]>([]);
+  const [bookTypes, setBookTypes] = useState<BookType[]>([]);
+  const [bookCovers, setBookCovers] = useState<BookCover[]>([]);
+
+  useEffect(() => {
+    const fetchFiltersData = async () => {
+      try {
+        const [authorRes, publisherRes, bookTypeRes, bookCoverRes] =
+          await Promise.all([
+            authorService.getAll(),
+            publisherService.getAll(),
+            bookTypeService.getAll(),
+            bookCoverService.getAll(),
+          ]);
+
+        if (authorRes.success) setAuthors(authorRes.data);
+        if (publisherRes.success) setPublishers(publisherRes.data);
+        if (bookTypeRes.success) setBookTypes(bookTypeRes.data);
+        if (bookCoverRes.success) setBookCovers(bookCoverRes.data);
+      } catch (err) {
+        console.error("Lỗi khi tải filter data:", err);
+      }
+    };
+
+    fetchFiltersData();
+  }, []);
+
+  // debounce effect
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400); // 400ms sau khi user ngừng gõ
+
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
   /** Lấy danh sách sách */
   const fetchBooks = async () => {
     setLoading(true);
     try {
-      const res = await bookService.getPaginated(page, pageSize);
+      const res = await bookService.get(page, pageSize, {
+        search: debouncedSearch,
+        authorName: authorFilter,
+        publisherName: publisherFilter,
+        bookTypeName: bookTypeFilter,
+        bookCoverName: bookCoverFilter,
+        language: languageFilter,
+        translator: translatorFilter,
+        size: sizeFilter,
+        minPageNumber: minPageNumber || undefined,
+        maxPageNumber: maxPageNumber || undefined,
+        minWeight: minWeight || undefined,
+        maxWeight: maxWeight || undefined,
+        minPrice: minPrice || undefined,
+        maxPrice: maxPrice || undefined,
+        minOldPrice: minOldPrice || undefined,
+        maxOldPrice: maxOldPrice || undefined,
+        minDiscount: minDiscount || undefined,
+        maxDiscount: maxDiscount || undefined,
+        minAverageRating: minAverageRating || undefined,
+        maxAverageRating: maxAverageRating || undefined,
+        minQuantity: minQuantity || undefined,
+        maxQuantity: maxQuantity || undefined,
+        minSoldCount: minSoldCount || undefined,
+        maxSoldCount: maxSoldCount || undefined,
+      });
+
       if (res.success) {
-        const mappedBooks: Book[] = res.data.map((b: any) => ({
+        const mappedBooks: Book[] = res.data.map((b) => ({
           ...b,
-          bookType: b.bookTypeId
-            ? { id: b.bookTypeId._id, name: b.bookTypeId.name }
-            : undefined,
-          publisher: b.publisherId
-            ? { id: b.publisherId._id, name: b.publisherId.name }
-            : undefined,
-          author: b.authorId
-            ? {
-                id: b.authorId._id,
-                name: `${b.authorId.firstName} ${b.authorId.lastName}`,
-              }
-            : undefined,
+          bookType: b.bookType || undefined,
+          publisher: b.publisher || undefined,
+          author: b.author || undefined,
+          bookCover: b.bookCover || undefined,
         }));
+
         setBooks(mappedBooks);
         setTotalCount(res.totalCount);
       } else {
@@ -60,8 +172,65 @@ const Books: React.FC = () => {
   };
 
   useEffect(() => {
+    setPage(0); // reset về trang đầu khi filter thay đổi
+  }, [
+    pageSize,
+    debouncedSearch,
+    authorFilter,
+    publisherFilter,
+    bookTypeFilter,
+    bookCoverFilter,
+    languageFilter,
+    translatorFilter,
+    sizeFilter,
+    minPageNumber,
+    maxPageNumber,
+    minWeight,
+    maxWeight,
+    minPrice,
+    maxPrice,
+    minOldPrice,
+    maxOldPrice,
+    minDiscount,
+    maxDiscount,
+    minAverageRating,
+    maxAverageRating,
+    minQuantity,
+    maxQuantity,
+    minSoldCount,
+    maxSoldCount,
+  ]);
+
+  useEffect(() => {
     fetchBooks();
-  }, [page, pageSize]);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    authorFilter,
+    publisherFilter,
+    bookTypeFilter,
+    bookCoverFilter,
+    languageFilter,
+    translatorFilter,
+    sizeFilter,
+    minPageNumber,
+    maxPageNumber,
+    minWeight,
+    maxWeight,
+    minPrice,
+    maxPrice,
+    minOldPrice,
+    maxOldPrice,
+    minDiscount,
+    maxDiscount,
+    minAverageRating,
+    maxAverageRating,
+    minQuantity,
+    maxQuantity,
+    minSoldCount,
+    maxSoldCount,
+  ]);
 
   /** Mở modal thêm mới */
   const handleAdd = () => {
@@ -81,7 +250,6 @@ const Books: React.FC = () => {
 
   const handlePageSizeChange = (newPageSize: number) => {
     setPageSize(newPageSize);
-    setPage(0); // reset về trang đầu khi đổi pageSize
   };
 
   /** Xóa sách */
@@ -100,50 +268,269 @@ const Books: React.FC = () => {
     }
   };
 
-  /** Cấu hình cột */
+  /** Xóa một filter */
+  const handleRemoveFilter = (filterKey: string) => {
+    switch (filterKey) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "author":
+        setAuthorFilter("");
+        break;
+      case "publisher":
+        setPublisherFilter("");
+        break;
+      case "bookType":
+        setBookTypeFilter("");
+        break;
+      case "bookCover":
+        setBookCoverFilter("");
+        break;
+      case "language":
+        setLanguageFilter("");
+        break;
+      case "translator":
+        setTranslatorFilter("");
+        break;
+      case "size":
+        setSizeFilter("");
+        break;
+      case "pageNumber":
+        setMinPageNumber("");
+        setMaxPageNumber("");
+        break;
+      case "weight":
+        setMinWeight("");
+        setMaxWeight("");
+        break;
+      case "price":
+        setMinPrice("");
+        setMaxPrice("");
+        break;
+      case "oldPrice":
+        setMinOldPrice("");
+        setMaxOldPrice("");
+        break;
+      case "discount":
+        setMinDiscount("");
+        setMaxDiscount("");
+        break;
+      case "rating":
+        setMinAverageRating("");
+        setMaxAverageRating("");
+        break;
+      case "quantity":
+        setMinQuantity("");
+        setMaxQuantity("");
+        break;
+      case "soldCount":
+        setMinSoldCount("");
+        setMaxSoldCount("");
+        break;
+      default:
+        break;
+    }
+  };
+
+  /** Reset tất cả filters */
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setAuthorFilter("");
+    setPublisherFilter("");
+    setBookTypeFilter("");
+    setBookCoverFilter("");
+    setLanguageFilter("");
+    setTranslatorFilter("");
+    setSizeFilter("");
+    setMinPageNumber("");
+    setMaxPageNumber("");
+    setMinWeight("");
+    setMaxWeight("");
+    setMinPrice("");
+    setMaxPrice("");
+    setMinOldPrice("");
+    setMaxOldPrice("");
+    setMinDiscount("");
+    setMaxDiscount("");
+    setMinAverageRating("");
+    setMaxAverageRating("");
+    setMinQuantity("");
+    setMaxQuantity("");
+    setMinSoldCount("");
+    setMaxSoldCount("");
+  };
+
+  /** Lấy danh sách active filters để hiển thị Chips */
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (authorFilter)
+      filters.push({ key: "author", label: `Tác giả: ${authorFilter}` });
+    if (publisherFilter)
+      filters.push({ key: "publisher", label: `NXB: ${publisherFilter}` });
+    if (bookTypeFilter)
+      filters.push({ key: "bookType", label: `Thể loại: ${bookTypeFilter}` });
+    if (bookCoverFilter)
+      filters.push({ key: "bookCover", label: `Loại bìa: ${bookCoverFilter}` });
+    if (languageFilter)
+      filters.push({ key: "language", label: `Ngôn ngữ: ${languageFilter}` });
+    if (translatorFilter)
+      filters.push({
+        key: "translator",
+        label: `Dịch giả: ${translatorFilter}`,
+      });
+    if (sizeFilter)
+      filters.push({ key: "size", label: `Kích thước: ${sizeFilter}` });
+    if (minPageNumber || maxPageNumber) {
+      filters.push({
+        key: "pageNumber",
+        label: `Trang: ${minPageNumber || "0"}-${maxPageNumber || "∞"}`,
+      });
+    }
+    if (minWeight || maxWeight) {
+      filters.push({
+        key: "weight",
+        label: `Trọng lượng: ${minWeight || "0"}-${maxWeight || "∞"} g`,
+      });
+    }
+    if (minPrice || maxPrice) {
+      filters.push({
+        key: "price",
+        label: `Giá: ${minPrice || "0"}-${maxPrice || "∞"}₫`,
+      });
+    }
+    if (minOldPrice || maxOldPrice) {
+      filters.push({
+        key: "oldPrice",
+        label: `Giá gốc: ${minOldPrice || "0"}-${maxOldPrice || "∞"}₫`,
+      });
+    }
+    if (minDiscount || maxDiscount) {
+      filters.push({
+        key: "discount",
+        label: `Giảm: ${minDiscount || "0"}-${maxDiscount || "∞"}%`,
+      });
+    }
+    if (minAverageRating || maxAverageRating) {
+      filters.push({
+        key: "rating",
+        label: `Đánh giá: ${minAverageRating || "0"}-${
+          maxAverageRating || "5"
+        }★`,
+      });
+    }
+    if (minQuantity || maxQuantity) {
+      filters.push({
+        key: "quantity",
+        label: `SL: ${minQuantity || "0"}-${maxQuantity || "∞"}`,
+      });
+    }
+    if (minSoldCount || maxSoldCount) {
+      filters.push({
+        key: "soldCount",
+        label: `Đã bán: ${minSoldCount || "0"}-${maxSoldCount || "∞"}`,
+      });
+    }
+    return filters;
+  }, [
+    searchValue,
+    authorFilter,
+    publisherFilter,
+    bookTypeFilter,
+    bookCoverFilter,
+    languageFilter,
+    translatorFilter,
+    sizeFilter,
+    minPageNumber,
+    maxPageNumber,
+    minWeight,
+    maxWeight,
+    minPrice,
+    maxPrice,
+    minOldPrice,
+    maxOldPrice,
+    minDiscount,
+    maxDiscount,
+    minAverageRating,
+    maxAverageRating,
+    minQuantity,
+    maxQuantity,
+    minSoldCount,
+    maxSoldCount,
+  ]);
+
+  /** Cấu hình cột - highlight nếu đang filter */
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       {
         id: "stt",
         label: "",
         filterable: false,
-        renderCell: (params: any) =>
+        renderCell: (params) =>
           params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1,
       },
-      { id: "title", label: "Tiêu đề", flex: 1 },
-      { id: "language", label: "Ngôn ngữ", flex: 1 },
+      {
+        id: "title",
+        label: "Tiêu đề",
+        flex: 1,
+      },
+      {
+        id: "language",
+        label: "Ngôn ngữ",
+        flex: 1,
+      },
       {
         id: "author",
         label: "Tác giả",
         flex: 1,
-        renderCell: (params: any) => params.row.author?.name,
+        renderCell: (params) =>
+          params.row.author?.firstName + " " + params.row.author?.lastName,
       },
-      { id: "translator", label: "Dịch giả", flex: 1 },
+      {
+        id: "translator",
+        label: "Dịch giả",
+        flex: 1,
+      },
       {
         id: "publisher",
         label: "NXB",
         flex: 1,
-        renderCell: (params: any) => params.row.publisher?.name,
+        renderCell: (params) => params.row.publisher?.name,
       },
       {
         id: "bookType",
         label: "Thể loại",
         flex: 1,
-        renderCell: (params: any) => params.row.bookType?.name,
+        renderCell: (params) => params.row.bookType?.name,
       },
-      { id: "size", label: "Kích thước (cm x cm)", flex: 1 },
-      { id: "pageNumber", label: "Số trang", flex: 1, align: "right" as const },
+      {
+        id: "size",
+        label: "Kích thước (cm x cm)",
+        flex: 1,
+      },
+      {
+        id: "pageNumber",
+        label: "Số trang",
+        flex: 1,
+        align: "right" as const,
+      },
       {
         id: "weight",
         label: "Trọng lượng (g)",
         flex: 1,
         align: "right" as const,
       },
-      { id: "bookCover", label: "Loại bìa", flex: 1 },
+      {
+        id: "bookCover",
+        label: "Loại bìa",
+        flex: 1,
+        renderCell: (params) => params.row.bookCover?.name,
+      },
       {
         id: "coverImageUrl",
         label: "Ảnh bìa",
-        renderCell: (params: any) =>
+        renderCell: (params) =>
           params.row.coverImageUrl ? (
             <img
               src={params.row.coverImageUrl}
@@ -157,7 +544,7 @@ const Books: React.FC = () => {
       {
         id: "reviewImageUrls",
         label: "Ảnh review",
-        renderCell: (params: any) =>
+        renderCell: (params) =>
           params.row.reviewImageUrls?.length ? (
             <span>{params.row.reviewImageUrls.length} ảnh</span>
           ) : (
@@ -166,7 +553,12 @@ const Books: React.FC = () => {
         sortable: false,
       },
       { id: "description", label: "Mô tả", flex: 2 },
-      { id: "tag", label: "Tag", flex: 1 },
+      {
+        id: "tags",
+        label: "Tag",
+        flex: 1,
+        renderCell: (params) => params.row.tags?.join(" ") || "-",
+      },
       {
         id: "averageRating",
         label: "Đánh giá TB",
@@ -178,31 +570,36 @@ const Books: React.FC = () => {
         label: "Giá hiện tại (VNĐ)",
         flex: 1,
         align: "right" as const,
-        renderCell: (params: any) => params.row.price.toLocaleString(),
+        renderCell: (params) => params.row.price.toLocaleString() + "₫",
       },
       {
         id: "oldPrice",
         label: "Giá gốc (VNĐ)",
         flex: 1,
         align: "right" as const,
-        renderCell: (params: any) => params.row.oldPrice?.toLocaleString(),
+        renderCell: (params) => params.row.oldPrice?.toLocaleString() + "₫",
       },
       {
         id: "discount",
         label: "% Giảm giá",
         flex: 1,
         align: "right" as const,
-        renderCell: (params: any) =>
+        renderCell: (params) =>
           params.row.discount ? `${params.row.discount}%` : "-",
       },
-      { id: "quantity", label: "Số lượng", flex: 1, align: "right" as const },
+      {
+        id: "quantity",
+        label: "Số lượng",
+        flex: 1,
+        align: "right" as const,
+      },
     ];
 
     if (can("books", "update")) {
       baseColumns.push({
         id: "actions",
         label: "Sửa",
-        renderCell: (params: any) => (
+        renderCell: (params) => (
           <Pencil
             onClick={() => handleEdit(params.row)}
             style={{
@@ -216,7 +613,31 @@ const Books: React.FC = () => {
     }
 
     return baseColumns;
-  }, [can]);
+  }, [
+    can,
+    searchValue,
+    authorFilter,
+    publisherFilter,
+    bookTypeFilter,
+    bookCoverFilter,
+    languageFilter,
+    translatorFilter,
+    sizeFilter,
+    minPageNumber,
+    maxPageNumber,
+    minWeight,
+    maxWeight,
+    minPrice,
+    maxPrice,
+    minOldPrice,
+    maxOldPrice,
+    minDiscount,
+    maxDiscount,
+    minAverageRating,
+    maxAverageRating,
+    minQuantity,
+    maxQuantity,
+  ]);
 
   return (
     <Box>
@@ -238,9 +659,10 @@ const Books: React.FC = () => {
               variant="contained"
               color="success"
               onClick={handleAdd}
+              startIcon={<Plus size={20} />}
               sx={{ borderRadius: 2 }}
             >
-              + Thêm sách
+              Thêm sách
             </Button>
           )}
 
@@ -256,8 +678,89 @@ const Books: React.FC = () => {
               Xóa sách đã chọn
             </Button>
           )}
+
+          {/* Nút mở Drawer Filter */}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+            sx={{ borderRadius: 2 }}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
+
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box
+          display="flex"
+          gap={1}
+          mb={2}
+          sx={{ flexWrap: "wrap", alignItems: "center" }}
+        >
+          <Typography
+            variant="body2"
+            component="span"
+            sx={{
+              fontWeight: 500,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 1,
+              lineHeight: 1,
+            }}
+          >
+            <Filter fontSize="small" aria-hidden />
+          </Typography>
+
+          {activeFilters.map((filter) => (
+            <Chip
+              key={filter.key}
+              label={filter.label}
+              onDelete={() => handleRemoveFilter(filter.key)}
+              color="primary"
+              variant="outlined"
+              size="small"
+            />
+          ))}
+          <Button
+            size="small"
+            variant="text"
+            color="error"
+            onClick={handleResetFilters}
+            sx={{ ml: 1 }}
+          >
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box
+          display="flex"
+          gap={1}
+          mb={2}
+          sx={{ flexWrap: "wrap", alignItems: "center" }}
+        >
+          <Typography
+            variant="body2"
+            component="span"
+            sx={{
+              fontWeight: 500,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 1,
+              lineHeight: 1,
+            }}
+          >
+            <Filter fontSize="small" aria-hidden />
+          </Typography>
+          <Chip
+            label="Chưa lọc"
+            color="default"
+            variant="outlined"
+            size="small"
+          />
+        </Box>
+      )}
 
       {/* Bảng dữ liệu */}
       {loading ? (
@@ -276,6 +779,389 @@ const Books: React.FC = () => {
           onPageSizeChange={handlePageSizeChange}
         />
       )}
+
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box
+          sx={{
+            width: 400,
+            p: 3,
+            display: "flex",
+            flexDirection: "column",
+            gap: 2,
+          }}
+        >
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc
+            </Typography>
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => setFilterDrawerOpen(false)}
+              sx={{ minWidth: "auto" }}
+            >
+              <X size={20} />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm theo tiêu đề hoặc tag"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            placeholder="Nhập từ khóa..."
+          />
+
+          {/* Autocomplete Filters */}
+          <Autocomplete
+            size="small"
+            options={authors.map((a) => `${a.firstName} ${a.lastName}`)}
+            value={authorFilter}
+            onChange={(_, newValue) => setAuthorFilter(newValue ?? "")}
+            renderInput={(params) => <TextField {...params} label="Tác giả" />}
+            slotProps={{
+              paper: { sx: { overflow: "visible", maxHeight: "none" } },
+              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
+            }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={publishers.map((p) => p.name)}
+            value={publisherFilter}
+            onChange={(_, newValue) => setPublisherFilter(newValue ?? "")}
+            renderInput={(params) => (
+              <TextField {...params} label="Nhà xuất bản" />
+            )}
+            slotProps={{
+              paper: { sx: { overflow: "visible", maxHeight: "none" } },
+              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
+            }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={bookTypes.map((bt) => bt.name)}
+            value={bookTypeFilter}
+            onChange={(_, newValue) => setBookTypeFilter(newValue ?? "")}
+            renderInput={(params) => <TextField {...params} label="Thể loại" />}
+            slotProps={{
+              paper: { sx: { overflow: "visible", maxHeight: "none" } },
+              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
+            }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={bookCovers.map((p) => p.name)}
+            value={bookCoverFilter}
+            onChange={(_, newValue) => setBookCoverFilter(newValue ?? "")}
+            renderInput={(params) => <TextField {...params} label="Loại bìa" />}
+            slotProps={{
+              paper: { sx: { overflow: "visible", maxHeight: "none" } },
+              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
+            }}
+          />
+
+          {/* Text Filters: Language, Translator, Size */}
+          <TextField
+            label="Ngôn ngữ"
+            value={languageFilter}
+            onChange={(e) => setLanguageFilter(e.target.value)}
+            size="small"
+            placeholder="VD: Tiếng Việt, English"
+          />
+
+          <TextField
+            label="Dịch giả"
+            value={translatorFilter}
+            onChange={(e) => setTranslatorFilter(e.target.value)}
+            size="small"
+            placeholder="Nhập tên dịch giả"
+          />
+
+          <TextField
+            label="Kích thước"
+            value={sizeFilter}
+            onChange={(e) => setSizeFilter(e.target.value)}
+            size="small"
+            placeholder="VD: 20x30"
+          />
+
+          {/* Numeric Range Filters */}
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            Số trang
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              value={minPageNumber}
+              onChange={(e) =>
+                setMinPageNumber(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              value={maxPageNumber}
+              onChange={(e) =>
+                setMaxPageNumber(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            Trọng lượng (grams)
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              value={minWeight}
+              onChange={(e) =>
+                setMinWeight(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              value={maxWeight}
+              onChange={(e) =>
+                setMaxWeight(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            Giá hiện tại (VNĐ)
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              value={minPrice}
+              onChange={(e) =>
+                setMinPrice(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              value={maxPrice}
+              onChange={(e) =>
+                setMaxPrice(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            Giá gốc (VNĐ)
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              value={minOldPrice}
+              onChange={(e) =>
+                setMinOldPrice(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              value={maxOldPrice}
+              onChange={(e) =>
+                setMaxOldPrice(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            % Giảm giá
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              value={minDiscount}
+              onChange={(e) =>
+                setMinDiscount(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              value={maxDiscount}
+              onChange={(e) =>
+                setMaxDiscount(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            Đánh giá trung bình
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              inputProps={{ step: "0.1", min: "0", max: "5" }}
+              value={minAverageRating}
+              onChange={(e) =>
+                setMinAverageRating(
+                  e.target.value === "" ? "" : parseFloat(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              inputProps={{ step: "0.1", min: "0", max: "5" }}
+              value={maxAverageRating}
+              onChange={(e) =>
+                setMaxAverageRating(
+                  e.target.value === "" ? "" : parseFloat(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            Số lượng
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              value={minQuantity}
+              onChange={(e) =>
+                setMinQuantity(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              value={maxQuantity}
+              onChange={(e) =>
+                setMaxQuantity(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Typography variant="subtitle2" fontWeight="600" sx={{ mt: 2 }}>
+            Số lượng đã bán
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              label="Tối thiểu"
+              type="number"
+              value={minSoldCount}
+              onChange={(e) =>
+                setMinSoldCount(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Tối đa"
+              type="number"
+              value={maxSoldCount}
+              onChange={(e) =>
+                setMaxSoldCount(
+                  e.target.value === "" ? "" : parseInt(e.target.value)
+                )
+              }
+              size="small"
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          {/* Action Buttons */}
+          <Box display="flex" gap={1} sx={{ mt: 3 }}>
+            <Button
+              variant="contained"
+              color="primary"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button
+              variant="outlined"
+              color="secondary"
+              fullWidth
+              onClick={handleResetFilters}
+            >
+              Xóa tất cả
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
 
       {/* Modal thêm/sửa sách */}
       <BookAddModal

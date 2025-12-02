@@ -13,22 +13,89 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const companies = await Company.find();
-    res
-      .status(200)
-      .json({ success: true, count: companies.length, data: companies });
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách công ty`,
-      req.user?._id ?? null,
-      { count: companies.length }
-    );
+    const {
+      search,
+      name,
+      taxCode,
+      description,
+      storeAddress,
+      mainPhone,
+      mainEmail,
+      status,
+    } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { taxCode: { $regex: search, $options: "i" } },
+        { description: { $regex: search, $options: "i" } },
+        { storeAddress: { $regex: search, $options: "i" } },
+        { mainPhone: { $regex: search, $options: "i" } },
+        { mainEmail: { $regex: search, $options: "i" } },
+      ];
+    }
+    if (name) matchStage.name = { $regex: name, $options: "i" };
+    if (taxCode) matchStage.taxCode = { $regex: taxCode, $options: "i" };
+    if (description)
+      matchStage.description = { $regex: description, $options: "i" };
+    if (storeAddress)
+      matchStage.storeAddress = { $regex: storeAddress, $options: "i" };
+    if (mainPhone) matchStage.mainPhone = { $regex: mainPhone, $options: "i" };
+    if (mainEmail) matchStage.mainEmail = { $regex: mainEmail, $options: "i" };
+    if (status) matchStage.status = status.toUpperCase();
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [
+          { name: { $regex: search, $options: "i" } },
+          { taxCode: { $regex: search, $options: "i" } },
+          { description: { $regex: search, $options: "i" } },
+          { storeAddress: { $regex: search, $options: "i" } },
+          { mainPhone: { $regex: search, $options: "i" } },
+          { mainEmail: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    // column filters
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await Company.aggregate([
+      { $match: matchStage },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách công ty`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách công ty`, null, {
+      error: err.message,
+    });
   }
 });
 

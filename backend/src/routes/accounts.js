@@ -17,52 +17,127 @@ router.get(
   checkPermission("accounts", "read"),
   async (req, res) => {
     try {
-      const page = parseInt(req.query.page) || 1;
-      const limit = parseInt(req.query.limit) || 20;
-      const skip = (page - 1) * limit;
+      const {
+        search,
+        roleName,
+        username,
+        email,
+        firstName,
+        lastName,
+        phone,
+        address,
+        gender,
+        isVerified,
+        dateOfBirthFrom,
+        dateOfBirthTo,
+      } = req.query;
 
-      const filter = {};
-      if (req.query.role) filter.role = req.query.role;
-      if (req.query.status) filter.status = req.query.status;
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
 
-      const total = await Account.countDocuments(filter);
-      const accounts = await Account.find(filter)
-        .select("-password")
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .populate("role");
-
-      await logService.info(
-        `User ${req.user.username} xem danh sách accounts`,
-        req.user._id,
+      // --- Lookup stage cho role ---
+      const lookupStages = [
         {
-          page,
-          limit,
-          filter: req.query,
+          $lookup: {
+            from: "roles",
+            localField: "role",
+            foreignField: "_id",
+            as: "role",
+          },
+        },
+        { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
+      ];
+
+      // --- Build matchStage ---
+      const matchStage = {};
+
+      // Text search chung
+      if (search) {
+        matchStage.$or = [
+          { username: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+          { firstName: { $regex: search, $options: "i" } },
+          { lastName: { $regex: search, $options: "i" } },
+          { phone: { $regex: search, $options: "i" } },
+          { address: { $regex: search, $options: "i" } },
+        ];
+      }
+
+      // Column filters
+      const filters = [];
+
+      if (username)
+        filters.push({ username: { $regex: username, $options: "i" } });
+      if (email) filters.push({ email: { $regex: email, $options: "i" } });
+      if (firstName)
+        filters.push({ firstName: { $regex: firstName, $options: "i" } });
+      if (lastName)
+        filters.push({ lastName: { $regex: lastName, $options: "i" } });
+      if (phone) filters.push({ phone: { $regex: phone, $options: "i" } });
+      if (address)
+        filters.push({ address: { $regex: address, $options: "i" } });
+      if (gender) filters.push({ gender });
+      if (isVerified !== undefined)
+        filters.push({ isVerified: isVerified === "true" });
+      if (dateOfBirthFrom || dateOfBirthTo) {
+        const dobFilter = {};
+        if (dateOfBirthFrom) dobFilter.$gte = new Date(dateOfBirthFrom);
+        if (dateOfBirthTo) dobFilter.$lte = new Date(dateOfBirthTo);
+        filters.push({ dateOfBirth: dobFilter });
+      }
+      if (roleName)
+        filters.push({ "role.name": { $regex: roleName, $options: "i" } });
+
+      if (filters.length > 0) {
+        if (matchStage.$or) {
+          matchStage.$and = [{ $or: matchStage.$or }, ...filters];
+          delete matchStage.$or;
+        } else {
+          matchStage.$and = filters;
         }
-      );
+      }
+
+      // --- Aggregate query ---
+      const result = await Account.aggregate([
+        ...lookupStages,
+        { $match: matchStage },
+        { $sort: { createdAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ]);
+
+      const total = result[0].metadata[0]?.total || 0;
 
       res.status(200).json({
         success: true,
         page,
-        limit,
+        pageSize,
         total,
-        totalPages: Math.ceil(total / limit),
-        data: accounts,
+        totalPages: Math.ceil(total / pageSize),
+        data: result[0].data.map((a) => {
+          const { password, ...rest } = a;
+          return rest;
+        }),
       });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách account ${req.params.id}`,
-        req.user?._id,
-        {
-          error: err.message,
-        }
-      );
+      await logService.error(`Lỗi khi xem danh sách account`, null, {
+        error: err.message,
+      });
     }
   }
 );
+
+router.get("/list-filter", async (req, res) => {
+  const users = await Account.find()
+    .select("_id firstName lastName username")
+    .lean();
+  res.json({ success: true, data: users });
+});
 
 /**
  * @route   GET /api/accounts/:id

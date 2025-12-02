@@ -1,6 +1,7 @@
 import React from "react";
 import { Box, Paper } from "@mui/material";
-import { DataGrid } from "@mui/x-data-grid";
+import { DataGrid, GridToolbarColumnsButton } from "@mui/x-data-grid";
+
 import type {
   GridColDef,
   GridRenderCellParams,
@@ -88,6 +89,22 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
     },
   }));
 
+  function CustomToolbar() {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          padding: 1,
+          borderBottom: "1px solid #e0e0e0",
+        }}
+      >
+        <GridToolbarColumnsButton />
+      </Box>
+    );
+  }
+
   return (
     <Paper
       sx={{
@@ -99,9 +116,8 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
         <DataGrid
           rows={rows}
           columns={gridColumns}
-          autoHeight
           getRowHeight={() => "auto"}
-          density="compact"
+          density="standard"
           getRowId={(row) => (getRowId ? getRowId(row) : row._id ?? row.id)}
           disableRowSelectionOnClick
           checkboxSelection={true}
@@ -124,19 +140,11 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
             pagination: { paginationModel: { pageSize: 10, page: 0 } },
           }}
           showToolbar
-          slotProps={{
-            toolbar: {
-              showQuickFilter: true,
-              quickFilterProps: { debounceMs: 500 },
-            },
+          slots={{
+            toolbar: CustomToolbar,
           }}
           localeText={{
             toolbarColumns: "Cột",
-            toolbarFilters: "Bộ lọc",
-            toolbarDensity: "Mật độ",
-            toolbarExport: "Xuất dữ liệu",
-            toolbarExportCSV: "Xuất CSV",
-            toolbarExportPrint: "In",
           }}
           sx={[
             {
@@ -174,13 +182,13 @@ const CustomDataGrid: React.FC<CustomDataGridProps> = ({
                 fontSize: 16,
               },
               "& .MuiDataGrid-row:nth-of-type(odd)": {
-                backgroundColor: "#f0f9f0",
+                backgroundColor: "#ecf7ffff",
               },
               "& .MuiDataGrid-row:nth-of-type(even)": {
                 backgroundColor: "#ffffff",
               },
               "& .MuiDataGrid-row:hover": {
-                backgroundColor: "#ebfcebff",
+                backgroundColor: "#e9ffe9ff",
               },
             },
             sx,

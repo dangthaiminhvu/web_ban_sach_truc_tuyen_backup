@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
 import type { Review } from "../../../types/Review";
 import CustomDataGrid, {
   type ColumnDef,
@@ -7,8 +16,10 @@ import CustomDataGrid, {
 import ReviewAddModal from "./components/ReviewAddModal";
 import { reviewService } from "../../../services/reviewService";
 import { usePermissions } from "../../../hooks/usePermissions";
-import { Pencil, Star } from "lucide-react";
+import { Filter, Pencil, Plus, Star, X } from "lucide-react";
 import theme from "../../../themes/theme";
+import { bookService } from "../../../services/bookService";
+import { accountService } from "../../../services/accountService";
 
 const Reviews: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -17,41 +28,112 @@ const Reviews: React.FC = () => {
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [commentFilter, setCommentFilter] = useState("");
+  const [bookTitleFilter, setBookTitleFilter] = useState("");
+  const [accountNameFilter, setAccountNameFilter] = useState("");
+  const [minRating, setMinRating] = useState<number | "">("");
+  const [maxRating, setMaxRating] = useState<number | "">("");
+  const [minCreatedAt, setMinCreatedAt] = useState("");
+  const [maxCreatedAt, setMaxCreatedAt] = useState("");
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Review | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [bookOptions, setBookOptions] = useState<string[]>([]);
+  const [accountOptions, setAccountOptions] = useState<string[]>([]);
+
+  // Load sách và người dùng khi mở drawer (chỉ 1 lần)
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+
+    const loadFilterData = async () => {
+      try {
+        const [booksRes, accountsRes] = await Promise.all([
+          bookService.getListForFilter(),
+          accountService.getListForFilter(),
+        ]);
+
+        setBookOptions(booksRes.map((b) => b.title));
+        setAccountOptions(accountsRes.map((a) => a.name));
+      } catch (err) {
+        console.error("Lỗi load dữ liệu filter:", err);
+      }
+    };
+
+    loadFilterData();
+  }, [filterDrawerOpen]);
 
   /** Lấy danh sách đánh giá */
   const fetchReviews = async () => {
     setLoading(true);
     try {
-      const res = await reviewService.getAll(); // { success, data }
+      const res = await reviewService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        comment: commentFilter || undefined,
+        bookTitle: bookTitleFilter || undefined,
+        accountName: accountNameFilter || undefined,
+        minRating: minRating === "" ? undefined : Number(minRating),
+        maxRating: maxRating === "" ? undefined : Number(maxRating),
+        minCreatedAt: minCreatedAt || undefined,
+        maxCreatedAt: maxCreatedAt || undefined,
+      });
+
       if (res.success) {
-        const mapped = res.data.map((r: any) => ({
-          ...r,
-          book: r.bookId
-            ? { id: r.bookId._id, title: r.bookId.title }
-            : undefined,
-          account: r.accountId
-            ? {
-                id: r.accountId._id,
-                name: `${r.accountId.firstName} ${r.accountId.lastName}`,
-              }
-            : undefined,
-        }));
-        setReviews(mapped);
+        setReviews(res.data);
+        setTotalCount(res.totalCount);
       }
     } catch (err) {
-      console.error("❌ Lỗi khi tải đánh giá:", err);
+      console.error("Lỗi khi tải đánh giá:", err);
     } finally {
       setLoading(false);
     }
   };
 
+  // Debounce chuẩn
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [
+    debouncedSearch,
+    commentFilter,
+    bookTitleFilter,
+    accountNameFilter,
+    minRating,
+    maxRating,
+    minCreatedAt,
+    maxCreatedAt,
+    pageSize,
+  ]);
+
+  // Gọi API khi cần
   useEffect(() => {
     fetchReviews();
-  }, []);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    commentFilter,
+    bookTitleFilter,
+    accountNameFilter,
+    minRating,
+    maxRating,
+    minCreatedAt,
+    maxCreatedAt,
+  ]);
 
   /** Mở modal thêm */
   const handleAdd = () => {
@@ -82,15 +164,87 @@ const Reviews: React.FC = () => {
     }
   };
 
-  /** Cấu hình cột */
+  const handleRemoveFilter = (key: string) => {
+    switch (key) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "comment":
+        setCommentFilter("");
+        break;
+      case "book":
+        setBookTitleFilter("");
+        break;
+      case "account":
+        setAccountNameFilter("");
+        break;
+      case "rating":
+        setMinRating("");
+        setMaxRating("");
+        break;
+      case "date":
+        setMinCreatedAt("");
+        setMaxCreatedAt("");
+        break;
+    }
+  };
 
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setCommentFilter("");
+    setBookTitleFilter("");
+    setAccountNameFilter("");
+    setMinRating("");
+    setMaxRating("");
+    setMinCreatedAt("");
+    setMaxCreatedAt("");
+  };
+
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (commentFilter)
+      filters.push({ key: "comment", label: `Bình luận: ${commentFilter}` });
+    if (bookTitleFilter)
+      filters.push({ key: "book", label: `Sách: ${bookTitleFilter}` });
+    if (accountNameFilter)
+      filters.push({
+        key: "account",
+        label: `Người đánh giá: ${accountNameFilter}`,
+      });
+    if (minRating || maxRating) {
+      filters.push({
+        key: "rating",
+        label: `Sao: Từ ${minRating || "..."} đến ${maxRating || "..."}`,
+      });
+    }
+    if (minCreatedAt || maxCreatedAt) {
+      filters.push({
+        key: "date",
+        label: `Ngày: ${minCreatedAt || "..."} → ${maxCreatedAt || "..."}`,
+      });
+    }
+    return filters;
+  }, [
+    searchValue,
+    commentFilter,
+    bookTitleFilter,
+    accountNameFilter,
+    minRating,
+    maxRating,
+    minCreatedAt,
+    maxCreatedAt,
+  ]);
+
+  /** Cấu hình cột */
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       {
         id: "stt",
         label: "",
         filterable: false,
-        renderCell: (params: any) => {
+        renderCell: (params) => {
           return (
             params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
           );
@@ -100,19 +254,19 @@ const Reviews: React.FC = () => {
         id: "book",
         label: "Sách",
         flex: 1,
-        renderCell: (params: any) => <span>{params.row.book?.title}</span>,
+        renderCell: (params) => params.row.book?.title,
       },
       {
         id: "account",
         label: "Người đánh giá",
         flex: 1,
-        renderCell: (params: any) => <span>{params.row.account?.name}</span>,
+        renderCell: (params) => params.row.account?.username,
       },
       {
         id: "rating",
         label: "Đánh giá",
         align: "center" as const,
-        renderCell: (params: any) => {
+        renderCell: (params) => {
           const rating = params.row.rating || 0;
           return (
             <span style={{ display: "flex", justifyContent: "center", gap: 2 }}>
@@ -132,7 +286,7 @@ const Reviews: React.FC = () => {
         id: "createdAt",
         label: "Ngày tạo",
         flex: 1,
-        renderCell: (params: any) => {
+        renderCell: (params) => {
           const date = new Date(params.row.createdAt);
           return date.toLocaleString("vi-VN");
         },
@@ -161,7 +315,7 @@ const Reviews: React.FC = () => {
 
   return (
     <Box>
-      {/* Tiêu đề + nút thêm */}
+      {/* Header */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -171,16 +325,15 @@ const Reviews: React.FC = () => {
         <Typography variant="h5" fontWeight="bold">
           Danh sách đánh giá
         </Typography>
-
         <Box display="flex" gap={2}>
           {can("reviews", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus size={20} />}
             >
-              + Thêm đánh giá
+              Thêm đánh giá
             </Button>
           )}
           {can("reviews", "delete") && (
@@ -189,28 +342,237 @@ const Reviews: React.FC = () => {
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa đánh giá đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
-      {/* Bảng dữ liệu */}
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
+
+      {/* Table */}
       {loading ? (
-        <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
       ) : (
         <CustomDataGrid
-          isLoading={loading}
           rows={reviews}
           columns={columns}
           getRowId={(row) => row._id}
-          onSelectionChange={(ids) => setSelectedIds(ids || [])}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
         />
       )}
 
-      {/* Modal thêm/sửa */}
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 400, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc đánh giá
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X size={20} />
+            </Button>
+          </Box>
+          <TextField
+            label="Tìm kiếm tổng quát"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Nội dung bình luận"
+            value={commentFilter}
+            onChange={(e) => setCommentFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <Autocomplete
+            size="small"
+            options={bookOptions}
+            value={bookTitleFilter}
+            onChange={(_, newValue) => setBookTitleFilter(newValue ?? "")}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Tên sách"
+                placeholder="Chọn sách..."
+              />
+            )}
+            freeSolo
+            sx={{ mb: 2 }}
+          />
+          <Autocomplete
+            size="small"
+            options={accountOptions}
+            value={accountNameFilter}
+            onChange={(_, newValue) => setAccountNameFilter(newValue ?? "")}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Người đánh giá"
+                placeholder="Chọn người dùng..."
+              />
+            )}
+            freeSolo
+            sx={{ mb: 2 }}
+          />
+
+          <Typography
+            variant="subtitle2"
+            fontWeight="600"
+            sx={{ mt: 2, mb: 2 }}
+          >
+            Số sao đánh giá
+          </Typography>
+          <Box display="flex" gap={2} alignItems="center">
+            <TextField
+              label="Từ"
+              type="number"
+              size="small"
+              value={minRating}
+              onChange={(e) => {
+                const val = e.target.value;
+                setMinRating(
+                  val === "" ? "" : Math.max(1, Math.min(5, Number(val)))
+                );
+              }}
+              inputProps={{ min: 1, max: 5 }}
+              sx={{ width: 100 }}
+            />
+            <Box sx={{ color: "text.secondary", fontWeight: 500 }}>→</Box>
+            <TextField
+              label="Đến"
+              type="number"
+              size="small"
+              value={maxRating}
+              onChange={(e) => {
+                const val = e.target.value;
+                setMaxRating(
+                  val === "" ? "" : Math.max(1, Math.min(5, Number(val)))
+                );
+              }}
+              inputProps={{ min: 1, max: 5 }}
+              sx={{ width: 100 }}
+            />
+            <Box sx={{ ml: 1, display: "flex", gap: 0.5 }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Star
+                  key={star}
+                  size={20}
+                  fill={
+                    minRating &&
+                    maxRating &&
+                    star >= minRating &&
+                    star <= maxRating
+                      ? "#ff9800"
+                      : "none"
+                  }
+                  color="#ff9800"
+                  style={{
+                    opacity:
+                      minRating || maxRating
+                        ? star >= (minRating || 0) && star <= (maxRating || 5)
+                          ? 1
+                          : 0.3
+                        : 0.3,
+                  }}
+                />
+              ))}
+            </Box>
+          </Box>
+
+          <Typography
+            variant="subtitle2"
+            fontWeight={600}
+            sx={{ mt: 2, mb: 2 }}
+          >
+            Ngày tạo
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              type="date"
+              label="Từ"
+              value={minCreatedAt}
+              onChange={(e) => setMinCreatedAt(e.target.value)}
+              size="small"
+              InputLabelProps={{ shrink: true }}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="date"
+              label="Đến"
+              value={maxCreatedAt}
+              onChange={(e) => setMaxCreatedAt(e.target.value)}
+              size="small"
+              InputLabelProps={{ shrink: true }}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modal */}
       <ReviewAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}

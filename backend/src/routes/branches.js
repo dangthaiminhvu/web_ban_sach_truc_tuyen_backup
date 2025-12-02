@@ -8,27 +8,113 @@ const router = express.Router();
 
 /**
  * @route   GET /api/branches
- * @desc    Lấy danh sách tất cả chi nhánh
- * @access  Phụ thuộc permission "read" của resource "branches"
+ * @desc    Lấy danh sách tất cả chi nhánh kèm thông tin công ty.
+ *          API hỗ trợ tìm kiếm theo nhiều trường (name, email, phone, address),
+ *          lọc theo trạng thái (status), lọc theo tên công ty (companyName),
+ *          và tìm kiếm toàn diện (search).
+ *
+ *          Quá trình xử lý gồm:
+ *          1. Xây dựng điều kiện lọc ban đầu bằng khối lệnh `$match`
+ *             để lọc trực tiếp trên collection branches theo các trường
+ *             name/email/address/phone/status.
+ *
+ *          2. Thực hiện `$lookup` sang bảng companies để lấy thông tin công ty
+ *             thông qua khóa ngoại `companyId`.
+ *
+ *          3. Lọc tiếp theo tên công ty bằng khối `$match` thứ hai (sau lookup)
+ *             với điều kiện `"company.name"`.
+ *
+ *          4. Phân trang và tính tổng số bản ghi bằng khối `$facet`,
+ *             trong đó:
+ *               - `metadata`: sử dụng `$count` để đếm tổng số bản ghi sau khi lọc.
+ *               - `data`: sử dụng `$skip` và `$limit` để trả về trang dữ liệu mong muốn.
+ *
+ *          5. Trả về kết quả gồm tổng số bản ghi (totalCount) và danh sách chi nhánh.
+ *
+ * @access  Không yêu cầu quyền gì.
  */
+
 router.get("/", async (req, res) => {
   try {
-    const branches = await Branch.find().populate("companyId", "name taxCode");
-    res
-      .status(200)
-      .json({ success: true, count: branches.length, data: branches });
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách chi nhánh`,
-      req.user._id ?? null,
-      { count: branches.length }
-    );
+    const { search, name, address, phone, email, status, companyName } =
+      req.query;
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+    const matchStage = {};
+    const filters = [];
+
+    // Search text fields
+    if (search) {
+      filters.push({
+        $or: [
+          { name: { $regex: search, $options: "i" } },
+          { address: { $regex: search, $options: "i" } },
+          { phone: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    if (name) filters.push({ name: { $regex: name, $options: "i" } });
+    if (address) filters.push({ address: { $regex: address, $options: "i" } });
+    if (phone) filters.push({ phone: { $regex: phone, $options: "i" } });
+    if (email) filters.push({ email: { $regex: email, $options: "i" } });
+    if (status) filters.push({ status: status.toUpperCase() });
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const lookupStages = [
+      {
+        $lookup: {
+          from: "companies",
+          localField: "companyId",
+          foreignField: "_id",
+          as: "company",
+        },
+      },
+      {
+        $unwind: { path: "$company", preserveNullAndEmptyArrays: true },
+      },
+    ];
+
+    const postLookupMatch = {};
+
+    if (companyName) {
+      postLookupMatch["company.name"] = {
+        $regex: companyName,
+        $options: "i",
+      };
+    }
+
+    const pipeline = [
+      { $match: matchStage },
+      ...lookupStages,
+      ...(Object.keys(postLookupMatch).length > 0
+        ? [{ $match: postLookupMatch }]
+        : []),
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ];
+    const result = await Branch.aggregate(pipeline);
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách chi nhánh`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách chi nhánh`, null, {
+      error: err.message,
+    });
   }
 });
 

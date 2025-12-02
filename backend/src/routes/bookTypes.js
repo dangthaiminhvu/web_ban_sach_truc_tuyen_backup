@@ -13,14 +13,63 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const bookTypes = await BookType.find().populate("parent", "name").lean();
-    res
-      .status(200)
-      .json({ success: true, count: bookTypes.length, data: bookTypes });
+    const { search, parentName } = req.query;
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    if (search) {
+      matchStage.name = { $regex: search, $options: "i" };
+    }
+
+    // Nếu muốn filter theo tên parent
+    const filters = [];
+    if (parentName) {
+      filters.push({ "parent.name": { $regex: parentName, $options: "i" } });
+    }
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    // Aggregation để vừa populate parent vừa phân trang + total
+    const result = await BookType.aggregate([
+      { $match: matchStage },
+      {
+        $lookup: {
+          from: "booktypes",
+          localField: "parent",
+          foreignField: "_id",
+          as: "parent",
+        },
+      },
+      { $unwind: { path: "$parent", preserveNullAndEmptyArrays: true } },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      page,
+      pageSize,
+      total,
+      totalPages: Math.ceil(total / pageSize),
+      data: result[0].data,
+    });
+
     await logService.info(
       `User ${req.user?.username ?? "Guest"} xem danh sách loại sách`,
       req.user?._id ?? null,
-      { count: bookTypes.length }
+      { page, pageSize, count: result[0].data.length }
     );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

@@ -139,7 +139,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
                       : "Miễn phí"}
                   </Typography>
                   <Chip
-                    label={`${discount}%`}
+                    label={`-${discount}%`}
                     size="small"
                     sx={{
                       color: "#fff",
@@ -192,7 +192,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
                       : "Miễn phí"}
                   </Typography>
                   <Chip
-                    label={`${discount}%`}
+                    label={`-${discount}%`}
                     size="small"
                     sx={{
                       color: "#fff",

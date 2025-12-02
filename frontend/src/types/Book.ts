@@ -1,3 +1,8 @@
+import type { Author } from "./Author";
+import type { BookCover } from "./BookCover";
+import type { BookType } from "./BookType";
+import type { Publisher } from "./Publisher";
+
 export interface Book {
   _id: string;
   title: string;
@@ -14,7 +19,7 @@ export interface Book {
   coverImageUrl: string;
   reviewImageUrls?: string[];
   averageRating: number;
-  tag?: string;
+  tags?: string[];
   quantity: number;
 
   price: number; // Giá hiện tại
@@ -22,16 +27,8 @@ export interface Book {
   discount?: number; // Phần trăm giảm giá (nếu có)
 
   // Quan hệ mở rộng (nếu cần)
-  bookType: {
-    id: string;
-    name: string;
-  };
-  publisher: {
-    id: string;
-    name: string;
-  };
-  author: {
-    id: string;
-    name: string;
-  };
+  bookType?: BookType;
+  publisher?: Publisher;
+  author?: Author;
+  bookCover?: BookCover;
 }

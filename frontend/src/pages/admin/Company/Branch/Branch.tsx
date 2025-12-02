@@ -1,6 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
-
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { Filter, Plus, X } from "lucide-react";
 import type { Branch } from "../../../../types/Branch";
 import CustomDataGrid, {
   type ColumnDef,
@@ -16,25 +25,71 @@ const BranchPage: React.FC = () => {
   const currentUser = storedUser ? JSON.parse(storedUser) : null;
   const { can } = usePermissions(currentUser);
 
+  // Data + pagination
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
+  // Filters
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [nameFilter, setNameFilter] = useState("");
+  const [addressFilter, setAddressFilter] = useState("");
+  const [phoneFilter, setPhoneFilter] = useState("");
+  const [emailFilter, setEmailFilter] = useState("");
+  const [companyNameFilter, setCompanyNameFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ACTIVE" | "INACTIVE" | "">(
+    ""
+  );
+
+  // UI states
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Branch | null>(null);
 
-  /** 🔹 Lấy danh sách chi nhánh */
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchValue), 400);
+    return () => clearTimeout(timer);
+  }, [searchValue]);
+
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [
+    debouncedSearch,
+    nameFilter,
+    addressFilter,
+    phoneFilter,
+    emailFilter,
+    companyNameFilter,
+    statusFilter,
+    pageSize,
+  ]);
+
+  // Fetch dữ liệu
   const fetchBranches = async () => {
     setLoading(true);
     try {
-      const res = await branchService.getAll(); // { success, data }
+      const res = await branchService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        name: nameFilter || undefined,
+        address: addressFilter || undefined,
+        phone: phoneFilter || undefined,
+        email: emailFilter || undefined,
+        companyName: companyNameFilter || undefined,
+        status: statusFilter || undefined,
+      });
+
       if (res.success) {
         setBranches(res.data);
-      } else {
-        console.warn("Không tải được danh sách chi nhánh");
+        setTotalCount(res.totalCount);
       }
     } catch (err) {
-      console.error("Lỗi khi tải danh sách chi nhánh:", err);
+      console.error("Lỗi tải chi nhánh:", err);
     } finally {
       setLoading(false);
     }
@@ -42,106 +97,164 @@ const BranchPage: React.FC = () => {
 
   useEffect(() => {
     fetchBranches();
-  }, []);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    nameFilter,
+    addressFilter,
+    phoneFilter,
+    emailFilter,
+    companyNameFilter,
+    statusFilter,
+  ]);
 
-  /** 🔹 Mở modal thêm mới */
+  // Modal
   const handleAdd = () => {
     setEditData(null);
     setOpenModal(true);
   };
 
-  /** 🔹 Mở modal chỉnh sửa */
   const handleEdit = (row: Branch) => {
     setEditData(row);
     setOpenModal(true);
   };
 
-  /** 🔹 Xóa chi nhánh */
   const handleDeleteSelected = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm("Bạn có chắc muốn xóa các đơn hàng đã chọn?")) return;
+    if (!selectedIds.length) return;
+    if (!window.confirm("Xóa các chi nhánh đã chọn?")) return;
 
     try {
-      for (const id of selectedIds) {
-        await branchService.delete(id);
-      }
-      setBranches((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
+      await Promise.all(selectedIds.map((id) => branchService.delete(id)));
+      fetchBranches();
       setSelectedIds([]);
     } catch (err) {
-      console.error(err);
       alert("Xóa thất bại!");
     }
   };
 
-  /** 🔹 Cấu hình cột */
+  // Active filters chips
+  const activeFilters = useMemo(() => {
+    const list: { key: string; label: string }[] = [];
+
+    if (searchValue) list.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (nameFilter) list.push({ key: "name", label: `Tên: ${nameFilter}` });
+    if (addressFilter)
+      list.push({ key: "address", label: `Địa chỉ: ${addressFilter}` });
+    if (phoneFilter) list.push({ key: "phone", label: `ĐT: ${phoneFilter}` });
+    if (emailFilter)
+      list.push({ key: "email", label: `Email: ${emailFilter}` });
+    if (companyNameFilter)
+      list.push({ key: "companyName", label: `Công ty: ${companyNameFilter}` });
+    if (statusFilter) {
+      list.push({
+        key: "status",
+        label: statusFilter === "ACTIVE" ? "HOẠT ĐỘNG" : "NGỪNG HOẠT ĐỘNG",
+      });
+    }
+
+    return list;
+  }, [
+    searchValue,
+    nameFilter,
+    addressFilter,
+    phoneFilter,
+    emailFilter,
+    companyNameFilter,
+    statusFilter,
+  ]);
+
+  const handleRemoveFilter = (key: string) => {
+    switch (key) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "name":
+        setNameFilter("");
+        break;
+      case "address":
+        setAddressFilter("");
+        break;
+      case "phone":
+        setPhoneFilter("");
+        break;
+      case "email":
+        setEmailFilter("");
+        break;
+      case "companyName":
+        setCompanyNameFilter("");
+        break;
+      case "status":
+        setStatusFilter("");
+        break;
+    }
+    fetchBranches();
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setNameFilter("");
+    setAddressFilter("");
+    setPhoneFilter("");
+    setEmailFilter("");
+    setCompanyNameFilter("");
+    setStatusFilter("");
+    setPage(0);
+    fetchBranches();
+  };
+
+  // Cột bảng
   const columns: ColumnDef[] = useMemo(() => {
-    const baseColumns: ColumnDef[] = [
+    const cols: ColumnDef[] = [
       {
         id: "stt",
         label: "",
-        filterable: false,
-        renderCell: (params: any) => {
-          return (
-            params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1
-          );
-        },
+        renderCell: (p) =>
+          p.api.getRowIndexRelativeToVisibleRows(p.row._id) + 1,
       },
       {
-        id: "companyId",
+        id: "company",
         label: "Công ty",
         flex: 1,
-        renderCell: (params: any) =>
-          typeof params.row.companyId === "object"
-            ? params.row.companyId?.name
-            : params.row.companyName || "—",
+        renderCell: (p) => p.row.company?.name,
       },
-      { id: "name", label: "Tên chi nhánh", flex: 1 },
-      { id: "address", label: "Địa chỉ", flex: 1 },
+      { id: "name", label: "Tên chi nhánh", flex: 1.3 },
+      { id: "address", label: "Địa chỉ", flex: 1.5 },
       { id: "phone", label: "Số điện thoại", flex: 1 },
       { id: "email", label: "Email", flex: 1 },
       {
         id: "status",
         label: "Trạng thái",
-        flex: 1,
-        renderCell: (params: any) => {
-          const isActive = params.row.status === "ACTIVE";
-
-          return (
-            <Chip
-              label={isActive ? "HOẠT ĐỘNG" : "NGỪNG HOẠT ĐỘNG"}
-              color={isActive ? "success" : "default"}
-              size="small"
-              variant={isActive ? "filled" : "outlined"}
-              sx={{ minWidth: 100 }}
-            />
-          );
-        },
+        renderCell: (p) => (
+          <Chip
+            label={p.row.status === "ACTIVE" ? "HOẠT ĐỘNG" : "NGỪNG HOẠT ĐỘNG"}
+            color={p.row.status === "ACTIVE" ? "success" : "default"}
+            size="small"
+            sx={{ minWidth: 110 }}
+          />
+        ),
       },
     ];
 
     if (can("branches", "update")) {
-      baseColumns.push({
+      cols.push({
         id: "actions",
         label: "Sửa",
-        renderCell: (params) => (
+        renderCell: (p) => (
           <Pencil
-            onClick={() => handleEdit(params.row)}
-            style={{
-              cursor: "pointer",
-              marginRight: 8,
-              color: theme.palette.primary.main, // Lấy màu từ theme
-            }}
+            onClick={() => handleEdit(p.row)}
+            style={{ cursor: "pointer", color: theme.palette.primary.main }}
           />
         ),
       });
     }
 
-    return baseColumns;
+    return cols;
   }, [can]);
 
   return (
     <Box>
-      {/* 🔹 Tiêu đề + nút thêm */}
+      {/* Header */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -151,47 +264,182 @@ const BranchPage: React.FC = () => {
         <Typography variant="h5" fontWeight="bold">
           Danh sách chi nhánh
         </Typography>
-
         <Box display="flex" gap={2}>
           {can("branches", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus />}
             >
-              + Thêm chi nhánh
+              Thêm chi nhánh
             </Button>
           )}
-
           {can("branches", "delete") && (
             <Button
               variant="outlined"
               color="error"
-              disabled={selectedIds.length === 0}
+              disabled={!selectedIds.length}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa chi nhánh đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
-      {/* 🔹 Bảng dữ liệu */}
+      {/* Chips filter */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
+
+      {/* Bảng */}
       {loading ? (
-        <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
       ) : (
         <CustomDataGrid
-          isLoading={loading}
           rows={branches}
           columns={columns}
-          getRowId={(row) => row._id}
-          onSelectionChange={(ids) => setSelectedIds(ids || [])}
+          getRowId={(r) => r._id}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
         />
       )}
 
-      {/* 🔹 Modal thêm/sửa chi nhánh */}
+      {/* Drawer lọc */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 400, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc chi nhánh
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm kiếm chung"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Tên chi nhánh"
+            value={nameFilter}
+            onChange={(e) => setNameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Địa chỉ"
+            value={addressFilter}
+            onChange={(e) => setAddressFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Số điện thoại"
+            value={phoneFilter}
+            onChange={(e) => setPhoneFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Email"
+            value={emailFilter}
+            onChange={(e) => setEmailFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Tên công ty"
+            value={companyNameFilter}
+            onChange={(e) => setCompanyNameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={["ACTIVE", "INACTIVE"] as const}
+            getOptionLabel={(o) =>
+              o === "ACTIVE" ? "HOẠT ĐỘNG" : "NGỪNG HOẠT ĐỘNG"
+            }
+            value={statusFilter || null}
+            onChange={(_, v) => setStatusFilter(v || "")}
+            renderInput={(p) => <TextField {...p} label="Trạng thái" />}
+            sx={{ mb: 3 }}
+          />
+
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => {
+                setPage(0);
+                fetchBranches();
+                setFilterDrawerOpen(false);
+              }}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modal thêm/sửa */}
       <BranchAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}

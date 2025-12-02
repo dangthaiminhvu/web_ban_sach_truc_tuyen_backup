@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
-  Stack,
   Button,
   CircularProgress,
   Typography,
   Dialog,
   Chip,
   Avatar,
+  Autocomplete,
+  TextField,
+  Drawer,
 } from "@mui/material";
 import type { Account } from "../../../types/Account";
 import { accountService } from "../../../services/accountService";
@@ -15,12 +17,20 @@ import AddUserModal from "./components/AddUserModal";
 import CustomDataGrid, {
   type ColumnDef,
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
-import { CheckCircle, CircleAlert, Pencil } from "lucide-react";
+import {
+  CheckCircle,
+  CircleAlert,
+  Filter,
+  Pencil,
+  Plus,
+  X,
+} from "lucide-react";
 import { usePermissions } from "../../../hooks/usePermissions";
 import theme from "../../../themes/theme";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
+import { roleService } from "../../../services/roleService";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -31,20 +41,84 @@ const AdminUsers: React.FC = () => {
 
   const [users, setUsers] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
-  const [roleFilter] = useState<string>("");
-  const [statusFilter] = useState<string>("");
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+
+  // Filter states
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [usernameFilter, setUsernameFilter] = useState("");
+  const [emailFilter, setEmailFilter] = useState("");
+  const [phoneFilter, setPhoneFilter] = useState("");
+  const [firstNameFilter, setFirstNameFilter] = useState("");
+  const [lastNameFilter, setLastNameFilter] = useState("");
+  const [addressFilter, setAddressFilter] = useState("");
+  const [genderFilter, setGenderFilter] = useState<
+    "MALE" | "FEMALE" | "OTHER" | ""
+  >("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "ACTIVE" | "SUSPENDED" | "DELETED" | ""
+  >("");
+  const [isVerifiedFilter, setIsVerifiedFilter] = useState<
+    "true" | "false" | ""
+  >("");
+  const [dateOfBirthFrom, setDateOfBirthFrom] = useState("");
+  const [dateOfBirthTo, setDateOfBirthTo] = useState("");
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Account | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
-  /** 🔹 Lấy danh sách user */
+  // Dữ liệu cho autocomplete
+  const [roles, setRoles] = useState<any[]>([]);
+
+  useEffect(() => {
+    const loadRoles = async () => {
+      try {
+        const res = await roleService.getAll();
+        if (res.success) setRoles(res.data);
+      } catch (err) {
+        console.error("Lỗi tải roles:", err);
+      }
+    };
+    loadRoles();
+  }, []);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400); // 400ms sau khi user ngừng gõ
+
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
+  /** Lấy danh sách user */
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const res = await accountService.getAll(1, 100, roleFilter, statusFilter);
+      const res = await accountService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        username: usernameFilter || undefined,
+        email: emailFilter || undefined,
+        firstName: firstNameFilter || undefined,
+        lastName: lastNameFilter || undefined,
+        phone: phoneFilter || undefined,
+        address: addressFilter || undefined,
+        gender: genderFilter || undefined,
+        roleName: roleFilter || undefined,
+        status: statusFilter || undefined,
+        isVerified:
+          isVerifiedFilter === "" ? undefined : isVerifiedFilter === "true",
+        dateOfBirthFrom: dateOfBirthFrom || undefined,
+        dateOfBirthTo: dateOfBirthTo || undefined,
+      });
+
       if (res.success) {
         setUsers(res.data);
+        setTotalCount(res.totalCount);
       }
     } catch (err) {
       console.error(err);
@@ -53,11 +127,162 @@ const AdminUsers: React.FC = () => {
     }
   };
 
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [
+    debouncedSearch,
+    usernameFilter,
+    emailFilter,
+    phoneFilter,
+    firstNameFilter,
+    lastNameFilter,
+    addressFilter,
+    genderFilter,
+    roleFilter,
+    statusFilter,
+    isVerifiedFilter,
+    dateOfBirthFrom,
+    dateOfBirthTo,
+    pageSize,
+  ]);
+
+  // Gọi API khi page thay đổi
   useEffect(() => {
     fetchUsers();
-  }, [roleFilter, statusFilter]);
+  }, [page, pageSize, debouncedSearch]);
 
-  /** 🔹 Xóa các user đã chọn */
+  useEffect(() => {
+    fetchUsers();
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    usernameFilter,
+    emailFilter,
+    phoneFilter,
+    firstNameFilter,
+    lastNameFilter,
+    addressFilter,
+    genderFilter,
+    roleFilter,
+    statusFilter,
+    isVerifiedFilter,
+    dateOfBirthFrom,
+    dateOfBirthTo,
+  ]);
+
+  const handleRemoveFilter = (key: string) => {
+    switch (key) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "username":
+        setUsernameFilter("");
+        break;
+      case "email":
+        setEmailFilter("");
+        break;
+      case "phone":
+        setPhoneFilter("");
+        break;
+      case "firstName":
+        setFirstNameFilter("");
+        break;
+      case "lastName":
+        setLastNameFilter("");
+        break;
+      case "address":
+        setAddressFilter("");
+        break;
+      case "gender":
+        setGenderFilter("");
+        break;
+      case "role":
+        setRoleFilter("");
+        break;
+      case "status":
+        setStatusFilter("");
+        break;
+      case "verified":
+        setIsVerifiedFilter("");
+        break;
+      case "dob":
+        setDateOfBirthFrom("");
+        setDateOfBirthTo("");
+        break;
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setUsernameFilter("");
+    setEmailFilter("");
+    setPhoneFilter("");
+    setFirstNameFilter("");
+    setLastNameFilter("");
+    setAddressFilter("");
+    setGenderFilter("");
+    setRoleFilter("");
+    setStatusFilter("");
+    setIsVerifiedFilter("");
+    setDateOfBirthFrom("");
+    setDateOfBirthTo("");
+  };
+
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (usernameFilter)
+      filters.push({ key: "username", label: `User: ${usernameFilter}` });
+    if (emailFilter)
+      filters.push({ key: "email", label: `Email: ${emailFilter}` });
+    if (phoneFilter)
+      filters.push({ key: "phone", label: `Phone: ${phoneFilter}` });
+    if (firstNameFilter)
+      filters.push({ key: "firstName", label: `Tên: ${firstNameFilter}` });
+    if (lastNameFilter)
+      filters.push({ key: "lastName", label: `Họ: ${lastNameFilter}` });
+    if (addressFilter)
+      filters.push({ key: "address", label: `Địa chỉ: ${addressFilter}` });
+    if (genderFilter)
+      filters.push({ key: "gender", label: `Giới tính: ${genderFilter}` });
+    if (roleFilter)
+      filters.push({ key: "role", label: `Vai trò: ${roleFilter}` });
+    if (statusFilter)
+      filters.push({ key: "status", label: `Trạng thái: ${statusFilter}` });
+    if (isVerifiedFilter)
+      filters.push({
+        key: "verified",
+        label: isVerifiedFilter === "true" ? "Đã xác minh" : "Chưa xác minh",
+      });
+    if (dateOfBirthFrom || dateOfBirthTo) {
+      filters.push({
+        key: "dob",
+        label: `Ngày sinh: ${dateOfBirthFrom || "..."} → ${
+          dateOfBirthTo || "..."
+        }`,
+      });
+    }
+    return filters;
+  }, [
+    searchValue,
+    usernameFilter,
+    emailFilter,
+    phoneFilter,
+    firstNameFilter,
+    lastNameFilter,
+    addressFilter,
+    genderFilter,
+    roleFilter,
+    statusFilter,
+    isVerifiedFilter,
+    dateOfBirthFrom,
+    dateOfBirthTo,
+  ]);
+
+  /** Xóa các user đã chọn */
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     if (!window.confirm("Bạn có chắc muốn xóa các tài khoản đã chọn?")) return;
@@ -74,7 +299,7 @@ const AdminUsers: React.FC = () => {
     }
   };
 
-  /** 🔹 Cấu hình cột */
+  /** Cấu hình cột */
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       {
@@ -221,16 +446,17 @@ const AdminUsers: React.FC = () => {
     return baseColumns;
   }, [can]);
 
-  /** 🔹 Mở modal thêm mới */
+  /** Mở modal thêm mới */
   const handleAdd = () => {
     setEditData(null);
     setOpenModal(true);
   };
 
   return (
-    <Box p={2}>
-      <Stack
-        direction="row"
+    <Box>
+      {/* Header + buttons */}
+      <Box
+        display="flex"
         justifyContent="space-between"
         alignItems="center"
         mb={2}
@@ -245,9 +471,9 @@ const AdminUsers: React.FC = () => {
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus size={20} />}
             >
-              + Thêm người dùng
+              Thêm người dùng
             </Button>
           )}
           {can("accounts", "delete") && (
@@ -256,35 +482,285 @@ const AdminUsers: React.FC = () => {
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa người dùng đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
-      </Stack>
+      </Box>
 
-      {loading ? (
-        <Box display="flex" justifyContent="center" mt={4}>
-          <CircularProgress />
+      {/* Active filters */}
+      {activeFilters.length > 0 ? (
+        <Box
+          display="flex"
+          gap={1}
+          mb={2}
+          sx={{ flexWrap: "wrap", alignItems: "center" }}
+        >
+          <Typography
+            variant="body2"
+            component="span"
+            sx={{
+              fontWeight: 500,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 1,
+              lineHeight: 1,
+            }}
+          >
+            <Filter fontSize="small" aria-hidden />
+          </Typography>
+
+          {activeFilters.map((filter) => (
+            <Chip
+              key={filter.key}
+              label={filter.label}
+              onDelete={() => handleRemoveFilter(filter.key)}
+              color="primary"
+              variant="outlined"
+              size="small"
+            />
+          ))}
+          <Button
+            size="small"
+            variant="text"
+            color="error"
+            onClick={handleResetFilters}
+            sx={{ ml: 1 }}
+          >
+            Xóa tất cả
+          </Button>
         </Box>
       ) : (
+        <Box
+          display="flex"
+          gap={1}
+          mb={2}
+          sx={{ flexWrap: "wrap", alignItems: "center" }}
+        >
+          <Typography
+            variant="body2"
+            component="span"
+            sx={{
+              fontWeight: 500,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 1,
+              lineHeight: 1,
+            }}
+          >
+            <Filter fontSize="small" aria-hidden />
+          </Typography>
+          <Chip
+            label="Chưa lọc"
+            color="default"
+            variant="outlined"
+            size="small"
+          />
+        </Box>
+      )}
+
+      {/* Table */}
+      {loading ? (
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
+      ) : (
         <CustomDataGrid
-          isLoading={loading}
           rows={users}
           columns={columns}
           getRowId={(row) => row._id}
-          onSelectionChange={(ids) => setSelectedIds(ids || [])}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
         />
       )}
 
-      {/* 🔹 Modal thêm/sửa */}
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 400, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm kiếm (username/email/họ tên...)"
+            value={searchValue}
+            onChange={(e) => {
+              setSearchValue(e.target.value);
+            }}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <TextField
+            label="Username"
+            value={usernameFilter}
+            onChange={(e) => setUsernameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Email"
+            value={emailFilter}
+            onChange={(e) => setEmailFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Họ"
+            value={firstNameFilter}
+            onChange={(e) => setFirstNameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Tên"
+            value={lastNameFilter}
+            onChange={(e) => setLastNameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Số điện thoại"
+            value={phoneFilter}
+            onChange={(e) => setPhoneFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Địa chỉ"
+            value={addressFilter}
+            onChange={(e) => setAddressFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={["MALE", "FEMALE", "OTHER"]}
+            value={genderFilter}
+            onChange={(_, v) => setGenderFilter((v as any) || "")}
+            renderInput={(params) => (
+              <TextField {...params} label="Giới tính" />
+            )}
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={roles.map((r) => r.name)}
+            value={roleFilter}
+            onChange={(_, v) => setRoleFilter(v ?? "")}
+            renderInput={(params) => <TextField {...params} label="Vai trò" />}
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={["ACTIVE", "SUSPENDED", "DELETED"]}
+            value={statusFilter}
+            onChange={(_, v) => setStatusFilter((v as any) || "")}
+            renderInput={(params) => (
+              <TextField {...params} label="Trạng thái" />
+            )}
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={["true", "false"]}
+            getOptionLabel={(opt) =>
+              opt === "true" ? "Đã xác minh" : "Chưa xác minh"
+            }
+            value={isVerifiedFilter}
+            onChange={(_, v) => setIsVerifiedFilter((v as any) || "")}
+            renderInput={(params) => <TextField {...params} label="Xác minh" />}
+            sx={{ mb: 2 }}
+          />
+
+          <Typography
+            variant="subtitle2"
+            fontWeight={600}
+            sx={{ mt: 2, mb: 2 }}
+          >
+            Ngày sinh
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              type="date"
+              label="Từ"
+              value={dateOfBirthFrom}
+              onChange={(e) => setDateOfBirthFrom(e.target.value)}
+              size="small"
+              InputLabelProps={{ shrink: true }}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="date"
+              label="Đến"
+              value={dateOfBirthTo}
+              onChange={(e) => setDateOfBirthTo(e.target.value)}
+              size="small"
+              InputLabelProps={{ shrink: true }}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modal */}
       <Dialog
         open={openModal}
         onClose={() => {
           setOpenModal(false);
           setEditData(null);
         }}
+        maxWidth="md"
+        fullWidth
       >
         <AddUserModal
           open={openModal}

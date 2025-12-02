@@ -1,9 +1,63 @@
 import type { Account } from "../types/Account";
 import { AppConfig } from "../config/appConfig";
 
-const ACCOUNT_URL = AppConfig.routes.account; // "/accounts"
+const ACCOUNT_URL = AppConfig.routes.account;
 
 export const accountService = {
+  get: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      username?: string;
+      email?: string;
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      address?: string;
+      gender?: "MALE" | "FEMALE" | "OTHER";
+      isVerified?: boolean;
+      dateOfBirthFrom?: string;
+      dateOfBirthTo?: string;
+      roleName?: string;
+      status?: "ACTIVE" | "SUSPENDED" | "DELETED";
+    }
+  ): Promise<{ success: boolean; data: Account[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
+
+    const res = await AppConfig.api.get(`${AppConfig.routes.account}${query}`);
+
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      totalCount: res.data?.total ?? 0,
+    };
+  },
+
+  getListForFilter: async (): Promise<{ _id: string; name: string }[]> => {
+    try {
+      const res = await AppConfig.api.get(
+        `${AppConfig.routes.account}/list-filter`
+      );
+      return (res.data?.data || []).map((u: any) => ({
+        _id: u._id,
+        name: u.username || "Không tên",
+      }));
+    } catch (err) {
+      console.error("Lỗi lấy danh sách tài khoản cho filter:", err);
+      return [];
+    }
+  },
+
   // Lấy danh sách tài khoản (phân trang + filter)
   getAll: async (
     page: number = 1,

@@ -25,6 +25,7 @@ import { publisherService } from "../../../../../services/publisherService";
 import { bookTypeService } from "../../../../../services/bookTypeService.ts";
 import { uploadFile } from "../../../../../services/uploadService";
 import { bookCoverService } from "../../../../../services/bookCoverService.ts";
+import { X } from "lucide-react";
 
 interface BookAddModalProps {
   open: boolean;
@@ -51,48 +52,88 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
   const validate = () => {
     const newErrors: Partial<Record<keyof Book, string>> = {};
 
+    // --- Tên sách ---
     if (!formData.title || formData.title.trim().length < 3) {
       newErrors.title = "Tên sách phải có ít nhất 3 ký tự";
+    } else if (formData.title.length > 300) {
+      newErrors.title = "Tên sách quá dài, tối đa 300 ký tự";
     }
-    if (!formData.language) newErrors.language = "Vui lòng nhập ngôn ngữ";
+
+    // --- Ngôn ngữ ---
+    if (!formData.language) {
+      newErrors.language = "Vui lòng nhập ngôn ngữ";
+    } else if (formData.language.length > 50) {
+      newErrors.language = "Ngôn ngữ quá dài, tối đa 50 ký tự";
+    }
+
+    // --- Thể loại, tác giả, nhà xuất bản ---
     if (!formData.bookTypeId) newErrors.bookTypeId = "Vui lòng chọn thể loại";
     if (!formData.authorId) newErrors.authorId = "Vui lòng chọn tác giả";
     if (!formData.publisherId)
       newErrors.publisherId = "Vui lòng chọn nhà xuất bản";
-    if (!formData.description) newErrors.description = "Vui lòng nhập mô tả";
-    if (!formData.size) newErrors.size = "Vui lòng nhập kích thước";
-    if (!formData.pageNumber || formData.pageNumber <= 0)
-      newErrors.pageNumber = "Số trang phải lớn hơn 0";
-    if (!formData.weight || formData.weight <= 0)
-      newErrors.weight = "Trọng lượng phải lớn hơn 0";
     if (!formData.bookCoverId) newErrors.bookCoverId = "Vui lòng chọn loại bìa";
+
+    // --- Mô tả ---
+    if (!formData.description) {
+      newErrors.description = "Vui lòng nhập mô tả";
+    } else if (formData.description.length > 3000) {
+      newErrors.description = "Mô tả quá dài, tối đa 3000 ký tự";
+    }
+
+    // --- Kích thước ---
+    if (!formData.size) newErrors.size = "Vui lòng nhập kích thước";
+    else if (formData.size.length > 50) newErrors.size = "Kích thước quá dài";
+
+    // --- Số trang ---
+    if (!formData.pageNumber || formData.pageNumber <= 0) {
+      newErrors.pageNumber = "Số trang phải lớn hơn 0";
+    } else if (formData.pageNumber > 10000) {
+      newErrors.pageNumber = "Số trang quá lớn";
+    }
+
+    // --- Trọng lượng ---
+    if (!formData.weight || formData.weight <= 0) {
+      newErrors.weight = "Trọng lượng phải lớn hơn 0";
+    } else if (formData.weight > 50000) {
+      newErrors.weight = "Trọng lượng quá lớn";
+    }
+
+    // --- Ảnh bìa ---
     if (!formData.coverImageUrl)
       newErrors.coverImageUrl = "Vui lòng tải ảnh bìa";
-    if (formData.averageRating == null || formData.averageRating < 0)
-      newErrors.averageRating = "Average rating không hợp lệ";
 
+    // --- Average rating ---
+    if (formData.averageRating == null || formData.averageRating < 0) {
+      newErrors.averageRating = "Average rating không hợp lệ";
+    }
+
+    // --- Giá ---
     if (useDiscountPrice) {
-      // Khi dùng giá gốc + giảm giá
       if (!(formData.oldPrice && formData.oldPrice > 0))
         newErrors.oldPrice = "Vui lòng nhập giá gốc hợp lệ";
+      else if (formData.oldPrice > 1_000_000_000)
+        newErrors.oldPrice = "Giá gốc quá lớn";
+
       if (!(formData.discount && formData.discount > 0))
         newErrors.discount = "Vui lòng nhập giảm giá hợp lệ";
-      // Nếu cả price có nhập thì cảnh báo
-      if (formData.price && formData.price > 0) {
-        newErrors.price =
-          "Chỉ được nhập giá gốc + giảm giá, không được nhập giá trực tiếp";
-      }
+      else if (formData.discount > 100)
+        newErrors.discount = "Giảm giá chỉ được tối đa 100%";
     } else {
-      // Khi dùng price bình thường
       if (!(formData.price && formData.price > 0))
         newErrors.price = "Vui lòng nhập giá hợp lệ";
-      // Nếu oldPrice hoặc discount có nhập thì cảnh báo
-      if ((formData.oldPrice ?? 0) > 0 || (formData.discount ?? 0) > 0) {
-        newErrors.oldPrice =
-          "Chỉ được nhập giá, không được nhập giá gốc + giảm giá";
-        newErrors.discount =
-          "Chỉ được nhập giá, không được nhập giá gốc + giảm giá";
-      }
+      else if (formData.price > 1_000_000_000) newErrors.price = "Giá quá lớn";
+    }
+
+    // --- Tag ---
+    if (tagsInput) {
+      const invalidTag = tagsInput
+        .split(" ")
+        .some((tag) => /[^a-zA-Z0-9]/.test(tag));
+      if (invalidTag)
+        newErrors.tags =
+          "Tags chỉ được chứa chữ và số, không có ký tự đặc biệt";
+      if (tagsInput.length > 300)
+        newErrors.tags = "Tags quá dài, tối đa 300 ký tự";
     }
 
     return newErrors;
@@ -113,12 +154,23 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     coverImageUrl: "",
     reviewImageUrls: [],
     averageRating: 0,
-    tag: "",
+    tags: [],
     quantity: 0,
     price: 0,
     oldPrice: 0,
     discount: 0,
   });
+
+  const [tagsInput, setTagsInput] = useState(formData.tags?.join(" ") || "");
+
+  // Synchronize tagsInput với formData.tags khi editData thay đổi
+  useEffect(() => {
+    if (editData) {
+      setTagsInput(editData.tags?.join(" ") || "");
+    } else {
+      setTagsInput("");
+    }
+  }, [editData, open]);
 
   // Khi mở dialog thì load dữ liệu
   useEffect(() => {
@@ -139,54 +191,65 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
         setBookCovers(coversRes.data || []);
         setPublishers(publishersRes.data || []);
 
-        // Nếu có editData thì load vào form
-        const formDataDefaults: Partial<Book> = {
-          title: "",
-          language: "",
-          translator: "",
-          bookTypeId: "",
-          publisherId: "",
-          authorId: "",
-          description: "",
-          size: "",
-          pageNumber: 0,
-          weight: 0,
-          bookCoverId: "",
-          coverImageUrl: "",
-          reviewImageUrls: [],
-          averageRating: 0,
-          tag: "",
-          quantity: 0,
-          price: 0,
-          oldPrice: 0,
-          discount: 0,
-        };
+        if (editData) {
+          const formDataDefaults: Partial<Book> = {
+            title: "",
+            language: "",
+            translator: "",
+            bookTypeId: "",
+            publisherId: "",
+            authorId: "",
+            description: "",
+            size: "",
+            pageNumber: 0,
+            weight: 0,
+            bookCoverId: "",
+            coverImageUrl: "",
+            reviewImageUrls: [],
+            averageRating: 0,
+            tags: [],
+            quantity: 0,
+            price: 0,
+            oldPrice: 0,
+            discount: 0,
+          };
 
-        setFormData({
-          ...formDataDefaults,
-          ...editData,
-          bookTypeId:
-            typeof editData?.bookTypeId === "object"
-              ? (editData.bookTypeId as any)?._id
-              : editData?.bookTypeId || "",
-          bookCoverId:
-            typeof editData?.bookCoverId === "object"
-              ? (editData.bookCoverId as any)._id
-              : editData?.bookCoverId || "",
-          authorId:
-            typeof editData?.authorId === "object"
-              ? (editData.authorId as any)?._id
-              : editData?.authorId || "",
-          publisherId:
-            typeof editData?.publisherId === "object"
-              ? (editData.publisherId as any)?._id
-              : editData?.publisherId || "",
-          reviewImageUrls: Array.isArray(editData?.reviewImageUrls)
-            ? editData.reviewImageUrls
-            : editData?.reviewImageUrls
-            ? [editData.reviewImageUrls]
-            : [],
-        });
+          const loadedData = {
+            ...formDataDefaults,
+            ...editData,
+            bookTypeId:
+              typeof editData.bookTypeId === "object"
+                ? (editData.bookTypeId as any)?._id
+                : editData?.bookTypeId || "",
+            bookCoverId:
+              typeof editData.bookCoverId === "object"
+                ? (editData.bookCoverId as any)._id
+                : editData?.bookCoverId || "",
+            authorId:
+              typeof editData.authorId === "object"
+                ? (editData.authorId as any)?._id
+                : editData?.authorId || "",
+            publisherId:
+              typeof editData.publisherId === "object"
+                ? (editData.publisherId as any)?._id
+                : editData?.publisherId || "",
+            reviewImageUrls: Array.isArray(editData?.reviewImageUrls)
+              ? editData.reviewImageUrls
+              : editData?.reviewImageUrls
+              ? [editData.reviewImageUrls]
+              : [],
+          };
+
+          setFormData(loadedData);
+
+          // --- Thêm phần này để tự check ô useDiscountPrice ---
+          setUseDiscountPrice(
+            (loadedData.oldPrice ?? 0) > 0 || (loadedData.discount ?? 0) > 0
+          );
+
+          // Đồng bộ tags
+          setTagsInput(loadedData.tags?.join(" ") || "");
+        }
       } catch (err) {
         console.error("❌ Lỗi tải dữ liệu:", err);
       }
@@ -232,7 +295,17 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       setUploading(true);
       const uploadedUrls: string[] = [];
 
-      for (const file of Array.from(files)) {
+      // Lọc số lượng ảnh
+      let filesToUpload: File[] = Array.from(files);
+      if (field === "coverImageUrl") {
+        filesToUpload = [filesToUpload[0]]; // chỉ lấy 1 ảnh đầu tiên
+      } else if (field === "reviewImageUrls") {
+        const currentCount = formData.reviewImageUrls?.length || 0;
+        const availableSlots = 9 - currentCount;
+        filesToUpload = filesToUpload.slice(0, availableSlots); // chỉ upload tối đa 9 ảnh
+      }
+
+      for (const file of filesToUpload) {
         const uploaded = await uploadFile(file);
         uploadedUrls.push(uploaded.file || uploaded.url);
       }
@@ -271,6 +344,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     try {
       const dataToSend = {
         ...formData,
+        tags: tagsInput.split(" ").filter(Boolean),
         averageRating: formData.averageRating ?? 0,
         reviewImageUrls: formData.reviewImageUrls || [],
       };
@@ -398,6 +472,8 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 fullWidth
                 value={formData.translator}
                 onChange={handleChange}
+                error={!!errors.translator}
+                helperText={errors.translator}
               />
             </Grid>
 
@@ -533,7 +609,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
             {/* Ảnh bìa */}
             <Grid size={12}>
               <Typography variant="subtitle2" sx={{ mt: 1 }}>
-                Ảnh bìa
+                Ảnh bìa (1 ảnh duy nhất)
               </Typography>
               <Box sx={{ mt: 1 }}>
                 <Button
@@ -596,7 +672,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                       "&:hover": { backgroundColor: "error.dark" },
                     }}
                   >
-                    ✕
+                    <X size={14} />
                   </Button>
                 </Box>
               )}
@@ -605,7 +681,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
             {/* 🖼️ Ảnh review */}
             <Grid size={12}>
               <Typography variant="subtitle2" sx={{ mt: 1 }}>
-                Ảnh review (nhiều ảnh)
+                Ảnh review (tối đa 9 ảnh)
               </Typography>
               <Button variant="outlined" component="label" disabled={uploading}>
                 {uploading ? <CircularProgress size={20} /> : "Tải ảnh lên"}
@@ -662,7 +738,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                           "&:hover": { backgroundColor: "error.dark" },
                         }}
                       >
-                        ✕
+                        <X size={14} />
                       </Button>
                     </Box>
                   </Grid>
@@ -694,17 +770,21 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 fullWidth
                 value={formData.quantity}
                 onChange={handleChange}
+                error={!!errors.quantity}
+                helperText={errors.quantity}
               />
             </Grid>
 
             {/* Tag */}
             <Grid size={6}>
               <TextField
-                label="Tag"
-                name="tag"
+                label="Tag (các tag cách nhau bởi 1 dấu cách)"
+                name="tags"
                 fullWidth
-                value={formData.tag}
-                onChange={handleChange}
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+                error={!!errors.tags}
+                helperText={errors.tags}
               />
             </Grid>
           </Grid>

@@ -8,31 +8,126 @@ const router = express.Router();
 
 /**
  * @route   GET /api/distributors
- * @desc    Lấy danh sách tất cả distributor
- * @access  Phụ thuộc permission "read" của resource "distributors"
+ * @desc    Lấy danh sách tất cả distributors kèm thông tin công ty.
+ *          API hỗ trợ:
+ *          - Tìm kiếm theo nhiều trường: name, email, phone, address, contactPerson.
+ *          - Lọc theo trạng thái distributor (status: ACTIVE / INACTIVE).
+ *          - Lọc theo tên công ty (companyName).
+ *          - Tìm kiếm toàn diện (search) trên tất cả các trường trên.
+ *
+ *          Quá trình xử lý:
+ *          1. Xây dựng điều kiện lọc ban đầu với khối lệnh `$match`
+ *             để lọc trực tiếp trên collection distributors theo các trường
+ *             name, email, phone, address, contactPerson, status.
+ *
+ *          2. Thực hiện `$lookup` sang collection companies
+ *             để lấy thông tin công ty tương ứng thông qua khóa ngoại `companyId`.
+ *
+ *          3. Thực hiện `$unwind` trên field company để biến mảng thành object,
+ *             đồng thời giữ lại các distributor không có công ty (`preserveNullAndEmptyArrays: true`).
+ *
+ *          4. Lọc thêm theo tên công ty bằng `$match` sau khi `$lookup`,
+ *             với điều kiện `"company.name"`.
+ *
+ *          5. Phân trang và đếm tổng số bản ghi bằng `$facet`:
+ *               - `metadata`: dùng `$count` để đếm tổng số bản ghi sau khi lọc.
+ *               - `data`: dùng `$skip` và `$limit` để trả về trang dữ liệu mong muốn.
+ *
+ *          6. Trả về kết quả:
+ *               - `totalCount`: tổng số distributor sau khi lọc.
+ *               - `data`: danh sách distributor trong trang hiện tại,
+ *                 mỗi object có thêm field `company` chứa thông tin công ty.
+ *
+ * @access  Không yêu cầu quyền.
  */
+
 router.get("/", async (req, res) => {
   try {
-    const distributors = await Distributor.find().populate("companyId", "name");
+    const {
+      search,
+      name,
+      address,
+      phone,
+      email,
+      contactPerson,
+      status,
+      companyName,
+    } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { address: { $regex: search, $options: "i" } },
+        { phone: { $regex: search, $options: "i" } },
+        { email: { $regex: search, $options: "i" } },
+        { contactPerson: { $regex: search, $options: "i" } },
+      ];
+    }
+
+    if (name) matchStage.name = { $regex: name, $options: "i" };
+    if (address) matchStage.address = { $regex: address, $options: "i" };
+    if (phone) matchStage.phone = { $regex: phone, $options: "i" };
+    if (email) matchStage.email = { $regex: email, $options: "i" };
+    if (contactPerson)
+      matchStage.contactPerson = {
+        $regex: contactPerson,
+        $options: "i",
+      };
+
+    if (status) matchStage.status = status.toUpperCase();
+
+    const lookupStages = [
+      {
+        $lookup: {
+          from: "companies",
+          localField: "companyId",
+          foreignField: "_id",
+          as: "company",
+        },
+      },
+      { $unwind: { path: "$company", preserveNullAndEmptyArrays: true } },
+    ];
+
+    const postLookupMatch = {};
+
+    if (companyName) {
+      postLookupMatch["company.name"] = {
+        $regex: companyName,
+        $options: "i",
+      };
+    }
+
+    const result = await Distributor.aggregate([
+      { $match: matchStage },
+      ...lookupStages,
+      { $match: postLookupMatch },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
     res.status(200).json({
       success: true,
-      count: distributors.length,
-      data: distributors,
+      totalCount: total,
+      data: result[0].data,
     });
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách distributors`,
-      req.user?._id ?? null,
-      { count: distributors.length }
-    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${
-        req.user?.username ?? "Guest"
-      } xem danh sách distributors`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách distributors`, null, {
+      error: err.message,
+    });
   }
 });
 

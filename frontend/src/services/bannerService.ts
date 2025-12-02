@@ -1,22 +1,46 @@
 import type { Banner } from "../types/Banner";
 import { AppConfig } from "../config/appConfig";
 
-const BANNER_URL = AppConfig.routes.banner; // ví dụ: "/banners"
+const BANNER_URL = AppConfig.routes.banner;
 
 export const bannerService = {
-  // Lấy danh sách banner (phân trang + filter)
-  getAll: async (
-    page: number = 1,
-    limit: number = 20,
-    position?: string,
-    isActive?: boolean
-  ) => {
-    const params: Record<string, any> = { page, limit };
-    if (position) params.position = position;
-    if (typeof isActive === "boolean") params.isActive = isActive;
+  // Lấy danh sách banner phân trang
+  get: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      title?: string;
+      linkUrl?: string;
+      position?: string;
+      isActive?: boolean;
+      minStartDate?: string;
+      maxStartDate?: string;
+      minEndDate?: string;
+      maxEndDate?: string;
+    }
+  ): Promise<{ success: boolean; data: Banner[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          if (typeof value === "boolean") {
+            query += `&${encodeURIComponent(key)}=${value}`;
+          } else {
+            query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+          }
+        }
+      }
+    }
 
-    const res = await AppConfig.api.get(BANNER_URL, { params });
-    return res.data; // { success, page, limit, total, totalPages, data }
+    const res = await AppConfig.api.get(`${AppConfig.routes.banners}${query}`);
+
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      totalCount: res.data.totalCount ?? 0,
+    };
   },
 
   // Lấy chi tiết 1 banner

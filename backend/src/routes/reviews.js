@@ -13,23 +13,117 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const reviews = await Review.find()
-      .populate("bookId", "title")
-      .populate("accountId", "firstName lastName");
-    res
-      .status(200)
-      .json({ success: true, count: reviews.length, data: reviews });
-    await logService.info(
-      `User ${req.user?.username || "Guest"} xem danh sách đánh giá`,
-      req.user?._id ?? null
-    );
+    const {
+      search,
+      comment,
+      bookTitle,
+      accountName,
+      minRating,
+      maxRating,
+      minCreatedAt,
+      maxCreatedAt,
+      minUpdatedAt,
+      maxUpdatedAt,
+    } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [{ comment: { $regex: search, $options: "i" } }];
+    }
+    if (comment) matchStage.comment = { $regex: comment, $options: "i" };
+
+    // Range numeric filters helper
+    const addRangeFilter = (field, min, max) => {
+      if (min || max) {
+        matchStage[field] = {};
+        if (min)
+          matchStage[field].$gte =
+            field === "rating" ? parseFloat(min) : new Date(min);
+        if (max)
+          matchStage[field].$lte =
+            field === "rating" ? parseFloat(max) : new Date(max);
+      }
+    };
+
+    addRangeFilter("rating", minRating, maxRating);
+    addRangeFilter("createdAt", minCreatedAt, maxCreatedAt);
+    addRangeFilter("updatedAt", minUpdatedAt, maxUpdatedAt);
+
+    // Lookup stages
+    const lookups = [
+      {
+        from: "books",
+        localField: "bookId",
+        foreignField: "_id",
+        as: "book",
+      },
+      {
+        from: "accounts",
+        localField: "accountId",
+        foreignField: "_id",
+        as: "account",
+      },
+    ];
+
+    const lookupStages = lookups.flatMap((l) => [
+      { $lookup: l },
+      { $unwind: { path: `$${l.as}`, preserveNullAndEmptyArrays: true } },
+    ]);
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [{ comment: { $regex: search, $options: "i" } }],
+      });
+    }
+
+    // column filters
+    if (bookTitle)
+      filters.push({
+        "book.title": { $regex: bookTitle, $options: "i" },
+      });
+    if (accountName)
+      filters.push({
+        $or: [{ "account.userName": { $regex: accountName, $options: "i" } }],
+      });
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await Review.aggregate([
+      ...lookupStages,
+      { $match: matchStage },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username || "Guest"} xem danh sách đánh giá`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách đánh giá`, null, {
+      error: err.message,
+    });
   }
 });
 
@@ -77,17 +171,17 @@ router.post(
   checkPermission("reviews", "create"),
   async (req, res) => {
     try {
-      const { bookId, rating, comment } = req.body;
-      if (!bookId || !rating) {
+      const { accountId, bookId, rating, comment } = req.body;
+      if (!bookId || !accountId || !rating) {
         return res.status(400).json({
           success: false,
-          message: "Thiếu dữ liệu bắt buộc: bookId, rating",
+          message: "Thiếu dữ liệu bắt buộc: bookId, rating, account",
         });
       }
 
       const newReview = new Review({
         bookId,
-        accountId: req.user._id,
+        accountId,
         rating,
         comment,
       });

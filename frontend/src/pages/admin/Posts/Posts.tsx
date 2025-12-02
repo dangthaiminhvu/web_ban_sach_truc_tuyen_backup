@@ -1,11 +1,22 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, CircularProgress, Typography } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { Filter, Plus, X } from "lucide-react";
 
 import type { Post } from "../../../types/Post";
 import CustomDataGrid, {
   type ColumnDef,
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import { postService } from "../../../services/postService";
+import { accountService } from "../../../services/accountService";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
@@ -19,20 +30,87 @@ const Posts: React.FC = () => {
 
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
-  /** 🔹 Lấy danh sách bài viết */
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [titleFilter, setTitleFilter] = useState("");
+  const [slugFilter, setSlugFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [authorFilter, setAuthorFilter] = useState(""); // username
+  const [minCreatedAt, setMinCreatedAt] = useState("");
+  const [maxCreatedAt, setMaxCreatedAt] = useState("");
+  const [minUpdatedAt, setMinUpdatedAt] = useState("");
+  const [maxUpdatedAt, setMaxUpdatedAt] = useState("");
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [authorOptions, setAuthorOptions] = useState<string[]>([]);
+
+  // Load danh sách tác giả chỉ khi mở drawer (tối ưu)
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+
+    const loadAuthors = async () => {
+      try {
+        const res = await accountService.getListForFilter();
+        setAuthorOptions(res.map((a) => a.name));
+      } catch (err) {
+        console.error("Lỗi load danh sách tác giả:", err);
+      }
+    };
+
+    loadAuthors();
+  }, [filterDrawerOpen]);
+
+  // Debounce search
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [
+    debouncedSearch,
+    titleFilter,
+    slugFilter,
+    statusFilter,
+    authorFilter,
+    minCreatedAt,
+    maxCreatedAt,
+    minUpdatedAt,
+    maxUpdatedAt,
+    pageSize,
+  ]);
+
+  // Fetch dữ liệu
   const fetchPosts = async () => {
     setLoading(true);
     try {
-      const res = await postService.getAll(); // { success, data, message? }
+      const res = await postService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        title: titleFilter || undefined,
+        slug: slugFilter || undefined,
+        status: statusFilter || undefined,
+        authorName: authorFilter || undefined,
+        minCreatedAt: minCreatedAt || undefined,
+        maxCreatedAt: maxCreatedAt || undefined,
+        minUpdatedAt: minUpdatedAt || undefined,
+        maxUpdatedAt: maxUpdatedAt || undefined,
+      });
+
       if (res.success) {
         setPosts(res.data);
-      } else {
-        console.warn("Không tải được danh sách bài viết:", res.message);
+        setTotalCount(res.totalCount);
       }
     } catch (err) {
-      console.error("Lỗi khi tải danh sách bài viết:", err);
+      console.error("Lỗi tải bài viết:", err);
     } finally {
       setLoading(false);
     }
@@ -40,93 +118,153 @@ const Posts: React.FC = () => {
 
   useEffect(() => {
     fetchPosts();
-  }, []);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    titleFilter,
+    slugFilter,
+    statusFilter,
+    authorFilter,
+    minCreatedAt,
+    maxCreatedAt,
+    minUpdatedAt,
+    maxUpdatedAt,
+  ]);
 
-  // Thêm mới
-  const handleAdd = () => {
-    navigate("/admin/posts/new");
-  };
-
-  // Chỉnh sửa
-  const handleEdit = (row: Post) => {
-    navigate(`/admin/posts/${row._id}`);
-  };
+  const handleAdd = () => navigate("/admin/posts/new");
+  const handleEdit = (row: Post) => navigate(`/admin/posts/${row._id}`);
 
   const handleDeleteSelected = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm("Bạn có chắc muốn xóa các bài viết đã chọn?")) return;
+    if (
+      selectedIds.length === 0 ||
+      !window.confirm("Xóa các bài viết đã chọn?")
+    )
+      return;
     try {
-      for (const id of selectedIds) {
-        await postService.delete(id);
-      }
+      for (const id of selectedIds) await postService.delete(id);
       setPosts((prev) => prev.filter((p) => !selectedIds.includes(p._id)));
       setSelectedIds([]);
     } catch (err) {
-      console.error(err);
       alert("Xóa thất bại!");
     }
   };
 
-  /** 🔹 Cấu hình cột hiển thị */
+  const handleRemoveFilter = (key: string) => {
+    switch (key) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "title":
+        setTitleFilter("");
+        break;
+      case "slug":
+        setSlugFilter("");
+        break;
+      case "status":
+        setStatusFilter("");
+        break;
+      case "author":
+        setAuthorFilter("");
+        break;
+      case "createdAt":
+        setMinCreatedAt("");
+        setMaxCreatedAt("");
+        break;
+      case "updatedAt":
+        setMinUpdatedAt("");
+        setMaxUpdatedAt("");
+        break;
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setTitleFilter("");
+    setSlugFilter("");
+    setStatusFilter("");
+    setAuthorFilter("");
+    setMinCreatedAt("");
+    setMaxCreatedAt("");
+    setMinUpdatedAt("");
+    setMaxUpdatedAt("");
+  };
+
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (titleFilter)
+      filters.push({ key: "title", label: `Tiêu đề: ${titleFilter}` });
+    if (slugFilter) filters.push({ key: "slug", label: `Slug: ${slugFilter}` });
+    if (statusFilter) {
+      const label =
+        statusFilter === "PUBLISHED"
+          ? "Đã xuất bản"
+          : statusFilter === "DRAFT"
+          ? "Bản nháp"
+          : "Lưu trữ";
+      filters.push({ key: "status", label: `Trạng thái: ${label}` });
+    }
+    if (authorFilter)
+      filters.push({ key: "author", label: `Tác giả: ${authorFilter}` });
+    if (minCreatedAt || maxCreatedAt)
+      filters.push({
+        key: "createdAt",
+        label: `Tạo: ${minCreatedAt || "..."} → ${maxCreatedAt || "..."}`,
+      });
+    if (minUpdatedAt || maxUpdatedAt)
+      filters.push({
+        key: "updatedAt",
+        label: `Cập nhật: ${minUpdatedAt || "..."} → ${maxUpdatedAt || "..."}`,
+      });
+    return filters;
+  }, [
+    searchValue,
+    titleFilter,
+    slugFilter,
+    statusFilter,
+    authorFilter,
+    minCreatedAt,
+    maxCreatedAt,
+    minUpdatedAt,
+    maxUpdatedAt,
+  ]);
+
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       {
         id: "stt",
         label: "",
-        filterable: false,
-        renderCell: (params: any) =>
-          params.api.getRowIndexRelativeToVisibleRows(params.row._id) + 1,
+        renderCell: (p) =>
+          p.api.getRowIndexRelativeToVisibleRows(p.row._id) + 1,
       },
       { id: "title", label: "Tiêu đề", flex: 1 },
       { id: "slug", label: "Slug", flex: 1 },
-      { id: "content", label: "Nội dung", flex: 2 },
-      {
-        id: "thumbnailUrl",
-        label: "Thumbnail",
-        flex: 1,
-        renderCell: (params: any) =>
-          params.row.thumbnailUrl ? (
-            <img
-              src={params.row.thumbnailUrl}
-              alt="thumbnail"
-              style={{ maxHeight: 60 }}
-            />
-          ) : null,
-      },
       {
         id: "author",
         label: "Tác giả",
         flex: 1,
-        renderCell: (params: any) => {
-          const author = params.row.authorId;
-          return author?.firstName && author?.lastName
-            ? `${author.firstName} ${author.lastName}`
-            : "-";
-        },
+        renderCell: (p) => p.row.author?.username,
       },
       {
         id: "status",
         label: "Trạng thái",
         flex: 1,
-        renderCell: (params: any) => {
-          let color: "success" | "warning" | "default" = "default";
-          let label = "Khác";
-
-          switch (params.row.status) {
-            case "PUBLISHED":
-              color = "success";
-              label = "Đã xuất bản";
-              break;
-            case "DRAFT":
-              color = "warning";
-              label = "Bản nháp";
-              break;
-            case "ARCHIVED":
-              color = "default";
-              label = "Lưu trữ";
-              break;
-          }
-
+        renderCell: (p) => {
+          const status = p.row.status;
+          const label =
+            status === "PUBLISHED"
+              ? "Đã xuất bản"
+              : status === "DRAFT"
+              ? "Bản nháp"
+              : "Lưu trữ";
+          const color =
+            status === "PUBLISHED"
+              ? "success"
+              : status === "DRAFT"
+              ? "warning"
+              : "default";
           return (
             <Chip
               label={label}
@@ -140,16 +278,28 @@ const Posts: React.FC = () => {
       {
         id: "createdAt",
         label: "Ngày tạo",
-        flex: 1,
-        renderCell: (params: any) =>
-          new Date(params.row.createdAt).toLocaleDateString("vi-VN"),
+        renderCell: (p) =>
+          new Date(p.row.createdAt).toLocaleDateString("vi-VN"),
       },
       {
         id: "updatedAt",
         label: "Ngày cập nhật",
-        flex: 1,
-        renderCell: (params: any) =>
-          new Date(params.row.updatedAt).toLocaleDateString("vi-VN"),
+        renderCell: (p) =>
+          new Date(p.row.updatedAt).toLocaleDateString("vi-VN"),
+      },
+      {
+        id: "thumbnailUrl",
+        label: "Ảnh",
+        renderCell: (p) =>
+          p.row.thumbnailUrl ? (
+            <img
+              src={p.row.thumbnailUrl}
+              alt=""
+              style={{ height: 60, borderRadius: 4 }}
+            />
+          ) : (
+            "-"
+          ),
       },
     ];
 
@@ -157,14 +307,10 @@ const Posts: React.FC = () => {
       baseColumns.push({
         id: "actions",
         label: "Sửa",
-        renderCell: (params) => (
+        renderCell: (p) => (
           <Pencil
-            onClick={() => handleEdit(params.row)}
-            style={{
-              cursor: "pointer",
-              marginRight: 8,
-              color: theme.palette.primary.main, // Lấy màu từ theme
-            }}
+            onClick={() => handleEdit(p.row)}
+            style={{ cursor: "pointer", color: theme.palette.primary.main }}
           />
         ),
       });
@@ -175,7 +321,7 @@ const Posts: React.FC = () => {
 
   return (
     <Box>
-      {/* 🔹 Tiêu đề + nút thêm */}
+      {/* Header */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -185,44 +331,222 @@ const Posts: React.FC = () => {
         <Typography variant="h5" fontWeight="bold">
           Danh sách bài viết
         </Typography>
-
         <Box display="flex" gap={2}>
           {can("posts", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus size={20} />}
             >
-              + Thêm bài viết
+              Thêm bài viết
             </Button>
           )}
           {can("posts", "delete") && (
             <Button
               variant="outlined"
               color="error"
-              disabled={selectedIds.length === 0}
+              disabled={!selectedIds.length}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa bài viết đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
-      {/* 🔹 Bảng dữ liệu */}
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
+
+      {/* Table */}
       {loading ? (
-        <CircularProgress sx={{ display: "block", mx: "auto", mt: 3 }} />
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
       ) : (
         <CustomDataGrid
-          isLoading={loading}
           rows={posts}
           columns={columns}
-          getRowId={(row) => row._id}
-          onSelectionChange={(ids) => setSelectedIds(ids || [])}
+          getRowId={(r) => r._id}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
         />
       )}
+
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 400, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc bài viết
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X size={20} />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm kiếm tổng quát"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Tiêu đề chính xác"
+            value={titleFilter}
+            onChange={(e) => setTitleFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Slug"
+            value={slugFilter}
+            onChange={(e) => setSlugFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={["PUBLISHED", "DRAFT", "ARCHIVED"]}
+            getOptionLabel={(o) =>
+              o === "PUBLISHED"
+                ? "Đã xuất bản"
+                : o === "DRAFT"
+                ? "Bản nháp"
+                : "Lưu trữ"
+            }
+            value={statusFilter || null}
+            onChange={(_, v) => setStatusFilter(v || "")}
+            renderInput={(p) => <TextField {...p} label="Trạng thái" />}
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={authorOptions}
+            value={authorFilter}
+            onChange={(_, v) => setAuthorFilter(v ?? "")}
+            freeSolo
+            renderInput={(p) => <TextField {...p} label="Tác giả (username)" />}
+            sx={{ mb: 2 }}
+          />
+
+          <Typography
+            variant="subtitle2"
+            fontWeight={600}
+            sx={{ mt: 2, mb: 1 }}
+          >
+            Ngày tạo
+          </Typography>
+          <Box display="flex" gap={1} mb={2}>
+            <TextField
+              type="date"
+              label="Từ"
+              size="small"
+              value={minCreatedAt}
+              onChange={(e) => setMinCreatedAt(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              type="date"
+              label="Đến"
+              size="small"
+              value={maxCreatedAt}
+              onChange={(e) => setMaxCreatedAt(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+          </Box>
+
+          <Typography
+            variant="subtitle2"
+            fontWeight={600}
+            sx={{ mt: 2, mb: 1 }}
+          >
+            Ngày cập nhật
+          </Typography>
+          <Box display="flex" gap={1}>
+            <TextField
+              type="date"
+              label="Từ"
+              size="small"
+              value={minUpdatedAt}
+              onChange={(e) => setMinUpdatedAt(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              type="date"
+              label="Đến"
+              size="small"
+              value={maxUpdatedAt}
+              onChange={(e) => setMaxUpdatedAt(e.target.value)}
+              sx={{ flex: 1 }}
+              InputLabelProps={{ shrink: true }}
+            />
+          </Box>
+
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
     </Box>
   );
 };

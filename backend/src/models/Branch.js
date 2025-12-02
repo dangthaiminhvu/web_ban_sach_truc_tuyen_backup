@@ -6,6 +6,7 @@ const BranchSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",
       required: true,
+      index: true,
     },
     name: { type: String, required: true },
     address: String,

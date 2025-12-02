@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
 
 import CustomDataGrid from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import type { ColumnDef } from "../../../components/common/CustomDataGrid/CustomDataGrid";
@@ -9,7 +17,7 @@ import { bookCoverService } from "../../../services/bookCoverService";
 import BookCoverAddModal from "./components/BookCoverAddModal/BookCoverAddModal";
 
 import { usePermissions } from "../../../hooks/usePermissions";
-import { Pencil } from "lucide-react";
+import { Filter, Pencil, Plus, X } from "lucide-react";
 import theme from "../../../themes/theme";
 
 const BookCovers: React.FC = () => {
@@ -19,16 +27,32 @@ const BookCovers: React.FC = () => {
 
   const [items, setItems] = useState<BookCover[]>([]);
   const [loading, setLoading] = useState(true);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [nameFilter, setNameFilter] = useState("");
+  const [descriptionFilter, setDescriptionFilter] = useState("");
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<BookCover | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await bookCoverService.getAll();
-      if (res.success) setItems(res.data);
+      const res = await bookCoverService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        name: nameFilter || undefined,
+        description: descriptionFilter || undefined,
+      });
+      if (res.success) {
+        setItems(res.data);
+        setTotalCount(res.totalCount);
+      }
     } catch (err) {
       console.error("Lỗi tải loại bìa:", err);
     } finally {
@@ -36,9 +60,23 @@ const BookCovers: React.FC = () => {
     }
   };
 
+  // Debounce chuẩn
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [debouncedSearch, nameFilter, descriptionFilter, pageSize]);
+
+  // Gọi API
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [page, pageSize, debouncedSearch, nameFilter, descriptionFilter]);
 
   const handleAdd = () => {
     setEditData(null);
@@ -66,6 +104,31 @@ const BookCovers: React.FC = () => {
     }
   };
 
+  const handleRemoveFilter = (key: string) => {
+    if (key === "search") setSearchValue("");
+    if (key === "name") setNameFilter("");
+    if (key === "description") setDescriptionFilter("");
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setNameFilter("");
+    setDescriptionFilter("");
+  };
+
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (nameFilter) filters.push({ key: "name", label: `Tên: ${nameFilter}` });
+    if (descriptionFilter)
+      filters.push({
+        key: "description",
+        label: `Mô tả: ${descriptionFilter}`,
+      });
+    return filters;
+  }, [searchValue, nameFilter, descriptionFilter]);
+
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       {
@@ -92,7 +155,7 @@ const BookCovers: React.FC = () => {
       },
     ];
 
-    if (can("books", "update")) {
+    if (can("book-covers", "update")) {
       baseColumns.push({
         id: "actions",
         label: "Sửa",
@@ -112,54 +175,156 @@ const BookCovers: React.FC = () => {
     return baseColumns;
   }, [can]);
 
-  if (loading)
-    return (
-      <Box sx={{ textAlign: "center", mt: 10 }}>
-        <CircularProgress />
-      </Box>
-    );
-
   return (
-    <Box sx={{ p: 2 }}>
-      <Box display="flex" justifyContent="space-between" mb={2}>
+    <Box>
+      {/* Header */}
+      <Box
+        display="flex"
+        justifyContent="space-between"
+        alignItems="center"
+        mb={2}
+      >
         <Typography variant="h5" fontWeight="bold">
           Danh sách loại bìa sách
         </Typography>
-
         <Box display="flex" gap={2}>
-          {can("books", "create") && (
+          {can("book-covers", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus size={20} />}
             >
-              + Thêm loại bìa
+              Thêm loại bìa
             </Button>
           )}
-
-          {can("books", "delete") && (
+          {can("book-covers", "delete") && (
             <Button
               variant="outlined"
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa loại bìa đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
-      <CustomDataGrid
-        isLoading={loading}
-        rows={items}
-        columns={columns}
-        getRowId={(row) => row._id}
-        onSelectionChange={(ids) => setSelectedIds(ids || [])}
-      />
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
 
+      {/* Table */}
+      {loading ? (
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
+      ) : (
+        <CustomDataGrid
+          rows={items}
+          columns={columns}
+          getRowId={(row) => row._id}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
+      )}
+
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 380, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X size={20} />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm kiếm theo tên và mô tả"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Tên loại bìa"
+            value={nameFilter}
+            onChange={(e) => setNameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Mô tả"
+            value={descriptionFilter}
+            onChange={(e) => setDescriptionFilter(e.target.value)}
+            size="small"
+            fullWidth
+            multiline
+            rows={3}
+            sx={{ mb: 2 }}
+          />
+
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modal */}
       <BookCoverAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}

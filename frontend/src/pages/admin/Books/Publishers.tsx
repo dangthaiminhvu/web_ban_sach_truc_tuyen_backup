@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Drawer,
+  TextField,
+  Typography,
+} from "@mui/material";
 
 import CustomDataGrid, {
   type ColumnDef,
@@ -8,7 +16,7 @@ import type { Publisher } from "../../../types/Publisher";
 import { publisherService } from "../../../services/publisherService";
 import PublisherAddModal from "./components/PublisherAddModal/PublisherAddModal";
 import { usePermissions } from "../../../hooks/usePermissions";
-import { Pencil } from "lucide-react";
+import { Filter, Pencil, Plus, X } from "lucide-react";
 import theme from "../../../themes/theme";
 
 const Publishers: React.FC = () => {
@@ -18,17 +26,39 @@ const Publishers: React.FC = () => {
 
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+
+  const [searchValue, setSearchValue] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  const [nameFilter, setNameFilter] = useState("");
+  const [addressFilter, setAddressFilter] = useState("");
+  const [phoneFilter, setPhoneFilter] = useState("");
+  const [emailFilter, setEmailFilter] = useState("");
+  const [taxCodeFilter, setTaxCodeFilter] = useState("");
 
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Publisher | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const fetchPublishers = async () => {
     setLoading(true);
     try {
-      const res = await publisherService.getAll(); // { success, data, message }
-      console.log("🔥 publishers trả về từ API:", res); // gắn đây để xem API trả về gì
-      setPublishers(res.data || []); // Lấy mảng Publisher[]
+      const res = await publisherService.get(page, pageSize, {
+        search: debouncedSearch || undefined,
+        name: nameFilter || undefined,
+        address: addressFilter || undefined,
+        phone: phoneFilter || undefined,
+        email: emailFilter || undefined,
+        taxCode: taxCodeFilter || undefined,
+      });
+      if (res.success) {
+        setPublishers(res.data);
+        setTotalCount(res.totalCount);
+      }
     } catch (err) {
       console.error("Lỗi tải nhà xuất bản:", err);
     } finally {
@@ -36,9 +66,40 @@ const Publishers: React.FC = () => {
     }
   };
 
+  // Debounce chuẩn
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
+  // Reset page khi filter thay đổi
+  useEffect(() => {
+    setPage(0);
+  }, [
+    debouncedSearch,
+    nameFilter,
+    addressFilter,
+    phoneFilter,
+    emailFilter,
+    taxCodeFilter,
+    pageSize,
+  ]);
+
+  // Gọi API
   useEffect(() => {
     fetchPublishers();
-  }, []);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    nameFilter,
+    addressFilter,
+    phoneFilter,
+    emailFilter,
+    taxCodeFilter,
+  ]);
 
   const handleAdd = () => {
     setEditData(null);
@@ -65,6 +126,61 @@ const Publishers: React.FC = () => {
       alert("Xóa thất bại!");
     }
   };
+
+  const handleRemoveFilter = (key: string) => {
+    switch (key) {
+      case "search":
+        setSearchValue("");
+        break;
+      case "name":
+        setNameFilter("");
+        break;
+      case "address":
+        setAddressFilter("");
+        break;
+      case "phone":
+        setPhoneFilter("");
+        break;
+      case "email":
+        setEmailFilter("");
+        break;
+      case "taxCode":
+        setTaxCodeFilter("");
+        break;
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchValue("");
+    setNameFilter("");
+    setAddressFilter("");
+    setPhoneFilter("");
+    setEmailFilter("");
+    setTaxCodeFilter("");
+  };
+
+  const activeFilters = useMemo(() => {
+    const filters: { key: string; label: string }[] = [];
+    if (searchValue)
+      filters.push({ key: "search", label: `Tìm: ${searchValue}` });
+    if (nameFilter) filters.push({ key: "name", label: `Tên: ${nameFilter}` });
+    if (addressFilter)
+      filters.push({ key: "address", label: `Địa chỉ: ${addressFilter}` });
+    if (phoneFilter)
+      filters.push({ key: "phone", label: `ĐT: ${phoneFilter}` });
+    if (emailFilter)
+      filters.push({ key: "email", label: `Email: ${emailFilter}` });
+    if (taxCodeFilter)
+      filters.push({ key: "taxCode", label: `MST: ${taxCodeFilter}` });
+    return filters;
+  }, [
+    searchValue,
+    nameFilter,
+    addressFilter,
+    phoneFilter,
+    emailFilter,
+    taxCodeFilter,
+  ]);
 
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
@@ -105,15 +221,9 @@ const Publishers: React.FC = () => {
     return baseColumns;
   }, [can]);
 
-  if (loading)
-    return (
-      <Box sx={{ textAlign: "center", mt: 10 }}>
-        <CircularProgress />
-      </Box>
-    );
-
   return (
-    <Box sx={{ p: 2 }}>
+    <Box>
+      {/* Header */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -121,18 +231,17 @@ const Publishers: React.FC = () => {
         mb={2}
       >
         <Typography variant="h5" fontWeight="bold">
-          Danh sách nhà phân phối
+          Danh sách nhà xuất bản
         </Typography>
-
         <Box display="flex" gap={2}>
           {can("publishers", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
-              sx={{ borderRadius: 2 }}
+              startIcon={<Plus size={20} />}
             >
-              + Thêm nhà xuất bản
+              Thêm nhà xuất bản
             </Button>
           )}
           {can("publishers", "delete") && (
@@ -141,22 +250,149 @@ const Publishers: React.FC = () => {
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
-              sx={{ borderRadius: 2 }}
             >
-              Xóa nhà xuất bản đã chọn
+              Xóa đã chọn
             </Button>
           )}
+          <Button
+            variant="outlined"
+            startIcon={<Filter size={20} />}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            Lọc
+          </Button>
         </Box>
       </Box>
 
-      <CustomDataGrid
-        isLoading={loading}
-        rows={publishers}
-        columns={columns}
-        getRowId={(row) => row._id}
-        onSelectionChange={(ids) => setSelectedIds(ids || [])}
-      />
+      {/* Active Filters */}
+      {activeFilters.length > 0 ? (
+        <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
+          <Filter fontSize="small" />
+          {activeFilters.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              onDelete={() => handleRemoveFilter(f.key)}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))}
+          <Button size="small" color="error" onClick={handleResetFilters}>
+            Xóa tất cả
+          </Button>
+        </Box>
+      ) : (
+        <Box mb={2} display="flex" alignItems="center" gap={1}>
+          <Filter fontSize="small" />
+          <Chip label="Chưa lọc" size="small" />
+        </Box>
+      )}
 
+      {/* Table */}
+      {loading ? (
+        <CircularProgress sx={{ display: "block", mx: "auto", mt: 4 }} />
+      ) : (
+        <CustomDataGrid
+          rows={publishers}
+          columns={columns}
+          getRowId={(row) => row._id}
+          isLoading={loading}
+          onSelectionChange={setSelectedIds}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
+      )}
+
+      {/* Filter Drawer */}
+      <Drawer
+        anchor="right"
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+      >
+        <Box sx={{ width: 380, p: 3 }}>
+          <Box
+            display="flex"
+            justifyContent="space-between"
+            alignItems="center"
+            mb={3}
+          >
+            <Typography variant="h6" fontWeight="bold">
+              Bộ lọc
+            </Typography>
+            <Button onClick={() => setFilterDrawerOpen(false)}>
+              <X size={20} />
+            </Button>
+          </Box>
+
+          <TextField
+            label="Tìm kiếm theo tất cả"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Tên nhà xuất bản"
+            value={nameFilter}
+            onChange={(e) => setNameFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Địa chỉ"
+            value={addressFilter}
+            onChange={(e) => setAddressFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Điện thoại"
+            value={phoneFilter}
+            onChange={(e) => setPhoneFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Email"
+            value={emailFilter}
+            onChange={(e) => setEmailFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Mã số thuế"
+            value={taxCodeFilter}
+            onChange={(e) => setTaxCodeFilter(e.target.value)}
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+
+          <Box display="flex" gap={1} mt={4}>
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => setFilterDrawerOpen(false)}
+            >
+              Áp dụng
+            </Button>
+            <Button variant="outlined" fullWidth onClick={handleResetFilters}>
+              Reset
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Modal */}
       <PublisherAddModal
         open={openModal}
         onClose={() => setOpenModal(false)}

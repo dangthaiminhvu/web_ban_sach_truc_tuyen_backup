@@ -31,4 +31,34 @@ export const bookCoverService = {
     );
     return res.data;
   },
+
+  get: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      name?: string;
+      description?: string;
+    }
+  ): Promise<{ success: boolean; data: BookCover[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
+
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.bookCovers}${query}`
+    );
+
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      totalCount: res.data.totalCount ?? 0,
+    };
+  },
 };

@@ -17,20 +17,109 @@ router.get(
   checkPermission("banks", "read"),
   async (req, res) => {
     try {
-      const banks = await Bank.find().populate("companyId", "name taxCode");
-      res.status(200).json({ success: true, count: banks.length, data: banks });
-      await logService.info(
-        `User ${req.user.username} xem danh sách ngân hàng`,
-        req.user._id,
-        { count: banks.length }
-      );
+      const {
+        search,
+        bankName,
+        branchName,
+        accountName,
+        accountNumber,
+        swiftCode,
+        companyName,
+        isActive,
+      } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      // Build dynamic match
+      const matchStage = {};
+
+      // Search text fields
+      if (search) {
+        matchStage.$or = [
+          { bankName: { $regex: search, $options: "i" } },
+          { branchName: { $regex: search, $options: "i" } },
+          { accountName: { $regex: search, $options: "i" } },
+          { accountNumber: { $regex: search, $options: "i" } },
+          { swiftCode: { $regex: search, $options: "i" } },
+        ];
+      }
+      if (bankName) matchStage.bankName = { $regex: bankName, $options: "i" };
+      if (branchName)
+        matchStage.branchName = { $regex: branchName, $options: "i" };
+      if (accountName)
+        matchStage.accountName = { $regex: accountName, $options: "i" };
+      if (accountNumber)
+        matchStage.accountNumber = { $regex: accountNumber, $options: "i" };
+      if (swiftCode)
+        matchStage.swiftCode = { $regex: swiftCode, $options: "i" };
+      if (isActive !== undefined) matchStage.isActive = isActive === "true";
+
+      // Lookup stages
+      const lookups = [
+        {
+          from: "companies",
+          localField: "companyId",
+          foreignField: "_id",
+          as: "company",
+        },
+      ];
+
+      const lookupStages = lookups.flatMap((l) => [
+        { $lookup: l },
+        { $unwind: { path: `$${l.as}`, preserveNullAndEmptyArrays: true } },
+      ]);
+
+      // Kết hợp search + column filters
+      const filters = [];
+
+      // search text
+      if (search) {
+        filters.push({
+          $or: [
+            { bankName: { $regex: search, $options: "i" } },
+            { branchName: { $regex: search, $options: "i" } },
+            { accountName: { $regex: search, $options: "i" } },
+            { accountNumber: { $regex: search, $options: "i" } },
+            { swiftCode: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      // column filters
+      if (companyName)
+        filters.push({
+          "company.name": { $regex: companyName, $options: "i" },
+        });
+
+      if (filters.length > 0) {
+        matchStage.$and = filters;
+      }
+
+      const result = await Bank.aggregate([
+        ...lookupStages,
+        { $match: matchStage },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ]);
+
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
+      });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách ngân hàng`,
-        req.user?._id,
-        { error: err.message }
-      );
+      await logService.error(`Lỗi khi xem danh sách ngân hàng`, null, {
+        error: err.message,
+      });
     }
   }
 );

@@ -13,22 +13,90 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const banners = await Banner.find();
-    res
-      .status(200)
-      .json({ success: true, count: banners.length, data: banners });
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách banner`,
-      req.user?._id ?? null,
-      { count: banners.length }
-    );
+    const {
+      search,
+      title,
+      imageUrl,
+      linkUrl,
+      position,
+      isActive,
+      minStartDate,
+      maxStartDate,
+      minEndDate,
+      maxEndDate,
+    } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    // Build dynamic match
+    const matchStage = {};
+
+    // Search text fields
+    if (search) {
+      matchStage.$or = [{ title: { $regex: search, $options: "i" } }];
+    }
+    if (imageUrl) matchStage.imageUrl = { $regex: imageUrl, $options: "i" };
+    if (linkUrl) matchStage.linkUrl = { $regex: linkUrl, $options: "i" };
+    if (position) matchStage.position = position.toUpperCase();
+    if (isActive !== undefined) matchStage.isActive = isActive === "true";
+
+    // Range filters helper
+    const addRangeFilter = (field, min, max) => {
+      if (min || max) {
+        matchStage[field] = {};
+        if (min) matchStage[field].$gte = new Date(min);
+        if (max) matchStage[field].$lte = new Date(max);
+      }
+    };
+
+    addRangeFilter("startDate", minStartDate, maxStartDate);
+    addRangeFilter("endDate", minEndDate, maxEndDate);
+
+    // Kết hợp search + column filters
+    const filters = [];
+
+    // search text
+    if (search) {
+      filters.push({
+        $or: [{ title: { $regex: search, $options: "i" } }],
+      });
+    }
+
+    // column filters
+    if (title) {
+      filters.push({
+        title: { $regex: title, $options: "i" },
+      });
+    }
+
+    if (filters.length > 0) {
+      matchStage.$and = filters;
+    }
+
+    const result = await Banner.aggregate([
+      { $match: matchStage },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách banner`,
-      req.user?._id ?? null,
-      { error: err.message }
-    );
+    await logService.error(`Lỗi khi xem danh sách banner`, null, {
+      error: err.message,
+    });
   }
 });
 
