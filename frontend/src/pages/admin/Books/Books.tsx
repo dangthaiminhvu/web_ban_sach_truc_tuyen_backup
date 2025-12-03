@@ -94,7 +94,7 @@ const Books: React.FC = () => {
           await Promise.all([
             authorService.getAll(),
             publisherService.getAll(),
-            bookTypeService.getAll(),
+            bookTypeService.get(),
             bookCoverService.getAll(),
           ]);
 

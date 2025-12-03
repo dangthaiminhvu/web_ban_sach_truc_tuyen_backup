@@ -181,7 +181,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
         const [authorsRes, typesRes, publishersRes, coversRes] =
           await Promise.all([
             authorService.getAll(),
-            bookTypeService.getAll(),
+            bookTypeService.get(),
             publisherService.getAll(),
             bookCoverService.getAll(),
           ]);

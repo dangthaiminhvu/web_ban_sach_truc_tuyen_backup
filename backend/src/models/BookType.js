@@ -8,6 +8,7 @@ const BookTypeSchema = new mongoose.Schema(
       ref: "BookType",
       default: null,
     },
+    slug: { type: String, unique: true, required: true },
   },
   { timestamps: true }
 );

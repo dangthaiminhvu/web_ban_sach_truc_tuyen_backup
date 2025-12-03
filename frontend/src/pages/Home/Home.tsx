@@ -66,7 +66,7 @@ const Home = () => {
           const parentTypes: BookType[] = resTypesParents.data.slice(0, 7);
           const groups = await Promise.all(
             parentTypes.map(async (t: BookType) => {
-              const res = await bookService.getByParentType(t._id, 12);
+              const res = await bookService.getByParentType(t.slug, 12);
               return {
                 type: t,
                 books: res?.success && Array.isArray(res?.data) ? res.data : [],

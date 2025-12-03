@@ -130,6 +130,7 @@ const App = () => {
 
           {/* Products */}
           <Route path="/products" element={<AllProducts />} />
+          {/* <Route path="/products/:path*" element={<Products />} /> */}
           <Route path="/products/:category" element={<ProductCategoryPage />} />
           <Route
             path="/products/:category/:subCategory"
