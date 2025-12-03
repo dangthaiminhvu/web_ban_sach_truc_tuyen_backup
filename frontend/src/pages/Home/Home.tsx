@@ -18,8 +18,11 @@ import PostCard from "../../components/common/PostCard/PostCard";
 import Logo1 from "../../assets/LOGO_DHXD.png";
 import type { Post } from "../../types/Post";
 import { postService } from "../../services/postService";
+import { useSplash } from "../../contexts/SplashContext";
 
 const Home = () => {
+  const { setHomeLoaded } = useSplash();
+
   const [booksNew, setBooksNew] = useState<Book[]>([]);
   const [booksTop, setBooksTop] = useState<Book[]>([]);
   const [categoryShowcase1, setCategoryShowcase1] = useState<{
@@ -33,8 +36,8 @@ const Home = () => {
   const [carouselGroups, setCarouselGroups] = useState<
     { type: BookType; books: Book[] }[]
   >([]);
-  const [posts, setPosts] = useState<Post[]>([]);
 
+  const [posts, setPosts] = useState<Post[]>([]);
   const [topBanners, setTopBanners] = useState<Banner[]>([]);
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
@@ -42,7 +45,7 @@ const Home = () => {
     const loadData = async () => {
       try {
         // Sách mới
-        const resNew = await bookService.getAll();
+        const resNew = await bookService.get();
         setBooksNew(
           resNew?.success && Array.isArray(resNew.data)
             ? resNew.data.slice(0, 12)
@@ -50,7 +53,7 @@ const Home = () => {
         );
 
         // Top bán chạy
-        const resTop = await bookService.getAll();
+        const resTop = await bookService.get();
         setBooksTop(
           resTop?.success && Array.isArray(resTop.data)
             ? resTop.data.slice(0, 12)
@@ -72,7 +75,9 @@ const Home = () => {
           );
 
           // Lấy bài viết mới nhất
-          const resPosts = await postService.get();
+          const resPosts = await postService.get(0, 12, {
+            type: "BOOK REVIEWS",
+          });
           setPosts(
             resPosts?.success && Array.isArray(resPosts.data)
               ? resPosts.data.slice(0, 4)
@@ -113,6 +118,8 @@ const Home = () => {
         setMiddleBanners(safeMiddle);
       } catch (err) {
         console.error("Lỗi tải dữ liệu home:", err);
+      } finally {
+        setHomeLoaded(true);
       }
     };
 

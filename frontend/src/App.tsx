@@ -1,5 +1,4 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { useEffect, useState } from "react";
 import ProtectedRoute from "./routes/ProtectedRoute.tsx";
 
 // Layouts
@@ -7,7 +6,6 @@ import MainLayout from "./layouts/MainLayouts/MainLayout.tsx"; //Bố cục tran
 import AdminLayout from "./layouts/AdminLayout/AdminLayout.tsx"; // Bố cục trang quản trị
 
 // Pages
-import SplashScreen from "./pages/SplashScreen/SplashScreen.tsx"; // Màn hình khởi động
 import Home from "./pages/Home/Home.tsx"; // Trang chủ
 import AllBooks from "./pages/AllBooks/AllBooks.tsx"; // Tất cả sách
 import BookDetail from "./pages/BookDetail/BookDetail.tsx"; // Chi tiết sách
@@ -111,16 +109,6 @@ import Forbidden from "./pages/Error/Forbidden.tsx"; // Trang 403 - Không có q
 import AddUser from "./pages/admin/Users/components/AddUserModal.tsx";
 
 const App = () => {
-  const [loading, setLoading] = useState(true);
-
-  // Splash screen 2s
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 2000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (loading) return <SplashScreen />;
-
   return (
     <BrowserRouter>
       <Routes>

@@ -38,6 +38,7 @@ const Posts: React.FC = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [titleFilter, setTitleFilter] = useState("");
   const [slugFilter, setSlugFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [authorFilter, setAuthorFilter] = useState(""); // username
   const [minCreatedAt, setMinCreatedAt] = useState("");
@@ -86,6 +87,7 @@ const Posts: React.FC = () => {
     maxCreatedAt,
     minUpdatedAt,
     maxUpdatedAt,
+    typeFilter,
     pageSize,
   ]);
 
@@ -99,6 +101,7 @@ const Posts: React.FC = () => {
         slug: slugFilter || undefined,
         status: statusFilter || undefined,
         authorName: authorFilter || undefined,
+        type: typeFilter || undefined,
         minCreatedAt: minCreatedAt || undefined,
         maxCreatedAt: maxCreatedAt || undefined,
         minUpdatedAt: minUpdatedAt || undefined,
@@ -124,6 +127,7 @@ const Posts: React.FC = () => {
     debouncedSearch,
     titleFilter,
     slugFilter,
+    typeFilter,
     statusFilter,
     authorFilter,
     minCreatedAt,
@@ -167,6 +171,9 @@ const Posts: React.FC = () => {
       case "author":
         setAuthorFilter("");
         break;
+      case "type":
+        setTypeFilter("");
+        break;
       case "createdAt":
         setMinCreatedAt("");
         setMaxCreatedAt("");
@@ -197,6 +204,7 @@ const Posts: React.FC = () => {
     if (titleFilter)
       filters.push({ key: "title", label: `Tiêu đề: ${titleFilter}` });
     if (slugFilter) filters.push({ key: "slug", label: `Slug: ${slugFilter}` });
+    if (typeFilter) filters.push({ key: "type", label: `Loại: ${typeFilter}` });
     if (statusFilter) {
       const label =
         statusFilter === "PUBLISHED"
@@ -271,6 +279,36 @@ const Posts: React.FC = () => {
               color={color}
               size="small"
               sx={{ minWidth: 100 }}
+            />
+          );
+        },
+      },
+      {
+        id: "type",
+        label: "Loại bài viết",
+        flex: 1,
+        renderCell: (p) => {
+          const typeMap: Record<string, string> = {
+            "BOOK REVIEWS": "BÌNH PHẨM SÁCH",
+            "NEW BOOKS": "SÁCH MỚI",
+            RECRUITMENTS: "TUYỂN DỤNG",
+            CONTESTS: "CUỘC THI",
+            EVENTS: "SỰ KIỆN",
+            PROMOTIONS: "KHUYẾN MÃI",
+            READERS: "GÓC BẠN ĐỌC",
+            AUTHORS: "GÓC TÁC GIẢ",
+            "INTERNAL ACTIVITIES": "HOẠT ĐỘNG NỘI BỘ",
+            "OTHER ACTIVITIES": "HOẠT ĐỘNG KHÁC",
+          };
+
+          const typeLabel = typeMap[p.row.type] || "-";
+
+          return (
+            <Chip
+              label={typeLabel}
+              color="info"
+              size="small"
+              sx={{ minWidth: 120 }}
             />
           );
         },
@@ -474,6 +512,47 @@ const Posts: React.FC = () => {
             onChange={(_, v) => setAuthorFilter(v ?? "")}
             freeSolo
             renderInput={(p) => <TextField {...p} label="Tác giả (username)" />}
+            sx={{ mb: 2 }}
+          />
+
+          <Autocomplete
+            size="small"
+            options={[
+              "BOOK REVIEWS",
+              "NEW BOOKS",
+              "RECRUITMENTS",
+              "CONTESTS",
+              "EVENTS",
+              "PROMOTIONS",
+              "READERS",
+              "AUTHORS",
+              "INTERNAL ACTIVITIES",
+              "OTHER ACTIVITIES",
+            ]}
+            value={typeFilter || null}
+            onChange={(_, v) => setTypeFilter(v || "")}
+            getOptionLabel={(option) =>
+              option === "BOOK REVIEWS"
+                ? "BÌNH PHẨM SÁCH"
+                : option === "NEW BOOKS"
+                ? "SÁCH MỚI"
+                : option === "RECRUITMENTS"
+                ? "TUYỂN DỤNG"
+                : option === "CONTESTS"
+                ? "CUỘC THI"
+                : option === "EVENTS"
+                ? "SỰ KIỆN"
+                : option === "PROMOTIONS"
+                ? "KHUYẾN MÃI"
+                : option === "READERS"
+                ? "GÓC BẠN ĐỌC"
+                : option === "AUTHORS"
+                ? "GÓC TÁC GIẢ"
+                : option === "INTERNAL ACTIVITIES"
+                ? "HOẠT ĐỘNG NỘI BỘ"
+                : "HOẠT ĐỘNG KHÁC"
+            }
+            renderInput={(p) => <TextField {...p} label="Loại bài viết" />}
             sx={{ mb: 2 }}
           />
 

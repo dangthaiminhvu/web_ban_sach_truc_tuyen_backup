@@ -18,6 +18,7 @@ router.get("/", async (req, res) => {
       title,
       slug,
       status,
+      type,
       authorName,
       minCreatedAt,
       maxCreatedAt,
@@ -40,6 +41,7 @@ router.get("/", async (req, res) => {
     }
     if (slug) matchStage.slug = { $regex: slug, $options: "i" };
     if (status) matchStage.status = status.toUpperCase();
+    if (type) matchStage.type = type;
 
     // Range filters helper
     const addRangeFilter = (field, min, max) => {
@@ -173,7 +175,7 @@ router.post(
   checkPermission("posts", "create"),
   async (req, res) => {
     try {
-      const { title, slug, content, thumbnailUrl, status } = req.body;
+      const { title, slug, content, thumbnailUrl, status, type } = req.body;
       if (!title || !slug)
         return res.status(400).json({
           success: false,
@@ -186,6 +188,7 @@ router.post(
         content,
         thumbnailUrl,
         status,
+        type,
         authorId: req.user._id,
       });
 

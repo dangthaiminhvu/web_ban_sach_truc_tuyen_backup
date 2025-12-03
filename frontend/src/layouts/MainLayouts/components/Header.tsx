@@ -238,7 +238,7 @@ export default function Header(): JSX.Element {
                 </Tooltip>
               </Grid>
             )}
-            
+
             {/* 3 nút icon (Notifications, Cart, Account) */}
             <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
               <IconButton color="inherit" component={Link} to="/notifications">
@@ -334,40 +334,19 @@ export default function Header(): JSX.Element {
             </Button>
           </Grow>
 
-          {menuType === "news" && [
-            <MenuItem
-              key="new-books"
-              component={Link}
-              to="/new-books"
-              onClick={handleCloseMenu}
+          {/* Tin tức */}
+          <Grow in={buttonsVisible[4]} timeout={500}>
+            <Button
+              color="inherit"
+              endIcon={<ArrowDropDown />}
+              onClick={(e) => handleOpenMenu(e, "news")}
+              onMouseEnter={(e) => handleOpenMenuHover(e, "news")}
+              onMouseLeave={() => handleCloseMenuDelayed()}
+              sx={navButtonSx}
             >
-              Sách mới
-            </MenuItem>,
-            <MenuItem
-              key="events"
-              component={Link}
-              to="/events"
-              onClick={handleCloseMenu}
-            >
-              Sự kiện
-            </MenuItem>,
-            <MenuItem
-              key="contests"
-              component={Link}
-              to="/contests"
-              onClick={handleCloseMenu}
-            >
-              Cuộc thi
-            </MenuItem>,
-            <MenuItem
-              key="recruitment"
-              component={Link}
-              to="/recruitment"
-              onClick={handleCloseMenu}
-            >
-              Tuyển dụng
-            </MenuItem>,
-          ]}
+              Tin tức
+            </Button>
+          </Grow>
 
           {/* Mã giảm giá */}
           <Grow in={buttonsVisible[5]} timeout={500}>
@@ -448,16 +427,16 @@ export default function Header(): JSX.Element {
 
                   // đảm bảo các phần tử con sẽ kế thừa màu; không đặt z-index phức tạp
                   "& .MuiListItemText-root, & .MuiTypography-root, & a, & span, & .MuiListItemIcon-root, & .MuiSvgIcon-root":
-                  {
-                    color: "inherit",
-                    WebkitTextFillColor: "inherit",
-                    transition:
-                      "color 300ms cubic-bezier(0.2,0.8,0.2,1) !important",
-                    transitionDelay: "0ms",
-                    opacity: 1,
-                    visibility: "visible",
-                    mixBlendMode: "normal",
-                  },
+                    {
+                      color: "inherit",
+                      WebkitTextFillColor: "inherit",
+                      transition:
+                        "color 300ms cubic-bezier(0.2,0.8,0.2,1) !important",
+                      transitionDelay: "0ms",
+                      opacity: 1,
+                      visibility: "visible",
+                      mixBlendMode: "normal",
+                    },
 
                   // khi hover: phóng to background (từ dưới lên) và ép chữ/icon thành trắng
                   "&:hover": {
@@ -738,7 +717,10 @@ export default function Header(): JSX.Element {
                       Sự kiện
                     </MenuItem>,
                     <MenuItem
-                      /* TODO: thêm route cuộc thi */ onClick={handleCloseMenu}
+                      key="contests"
+                      component={Link}
+                      to="/contests"
+                      onClick={handleCloseMenu}
                     >
                       Cuộc thi
                     </MenuItem>,
