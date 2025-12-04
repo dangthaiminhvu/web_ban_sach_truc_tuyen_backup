@@ -1,6 +1,10 @@
 import express from "express";
+import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import OrderDetail from "../models/OrderDetail.js";
+import Book from "../models/Book.js";
+import CartItem from "../models/CartItem.js";
+import Cart from "../models/Cart.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
@@ -164,7 +168,7 @@ router.get(
           .json({ success: false, message: "Không tìm thấy đơn hàng" });
 
       const details = await OrderDetail.find({ orderId: order._id })
-        .populate("bookId", "title price")
+        .populate("bookId", "title price coverImageUrl")
         .lean();
 
       order.orderDetails = details.map((d) => ({
@@ -246,38 +250,98 @@ router.post(
         });
       }
 
-      const newOrder = await Order.create({
-        accountId: userId,
-        totalAmount,
-        status: status || "PENDING",
-        paymentMethod: paymentMethod || "CASH",
-        shippingAddress,
-      });
+      // Sử dụng transaction để đảm bảo tính nhất quán
+      const session = await mongoose.startSession();
+      session.startTransaction();
 
-      if (orderDetails?.length > 0) {
-        const detailsToInsert = orderDetails.map((item) => ({
-          orderId: newOrder._id,
-          bookId: item.bookId,
-          quantity: item.quantity,
-          price: item.price,
-        }));
-        await OrderDetail.insertMany(detailsToInsert);
+      try {
+        // 1. Kiểm tra số lượng tồn kho và chuẩn bị dữ liệu
+        const bookUpdates = [];
+
+        for (const detail of orderDetails || []) {
+          const book = await Book.findById(detail.bookId).session(session);
+
+          if (!book) {
+            throw new Error(`Không tìm thấy sách với ID: ${detail.bookId}`);
+          }
+
+          if (book.quantity < detail.quantity) {
+            throw new Error(
+              `Sách "${book.title}" chỉ còn ${book.quantity} cuốn, không đủ để đặt ${detail.quantity} cuốn`
+            );
+          }
+
+          bookUpdates.push({
+            bookId: detail.bookId,
+            quantity: detail.quantity,
+          });
+        }
+
+        // 2. Tạo order
+        const newOrder = new Order({
+          accountId: userId,
+          totalAmount,
+          status: status || "PENDING",
+          paymentMethod: paymentMethod || "CASH",
+          shippingAddress,
+        });
+        await newOrder.save({ session });
+
+        // 3. Tạo order details và cập nhật số lượng tồn kho
+        if (orderDetails?.length > 0) {
+          const detailsToInsert = orderDetails.map((item) => ({
+            orderId: newOrder._id,
+            bookId: item.bookId,
+            quantity: item.quantity,
+            price: item.price,
+          }));
+          await OrderDetail.insertMany(detailsToInsert, { session });
+
+          // Giảm số lượng tồn kho và tăng số lượng đã bán
+          for (const update of bookUpdates) {
+            await Book.findByIdAndUpdate(
+              update.bookId,
+              {
+                $inc: {
+                  quantity: -update.quantity,
+                  soldCount: update.quantity,
+                },
+              },
+              { session }
+            );
+          }
+        }
+
+        // 4. Xóa cart items của user
+        const userCart = await Cart.findOne({ accountId: userId }).session(session);
+        if (userCart) {
+          await CartItem.deleteMany({ cartId: userCart._id }).session(session);
+        }
+
+        // Commit transaction
+        await session.commitTransaction();
+        session.endSession();
+
+        res.status(201).json({
+          success: true,
+          message: "Tạo đơn hàng thành công",
+          data: newOrder,
+        });
+        await logService.info(
+          `User ${req.user.username} tạo đơn hàng ${newOrder._id}`,
+          req.user._id,
+          { payload: req.body }
+        );
+      } catch (err) {
+        // Rollback transaction nếu có lỗi
+        await session.abortTransaction();
+        session.endSession();
+        throw err;
       }
-
-      res.status(201).json({
-        success: true,
-        message: "Tạo đơn hàng thành công",
-        data: newOrder,
-      });
-      await logService.info(
-        `User ${req.user.username} tạo đơn hàng ${newOrder._id}`,
-        req.user._id,
-        { payload: req.body }
-      );
     } catch (err) {
       res.status(400).json({
         success: false,
-        message: "Không thể tạo đơn hàng",
+        message: err.message || "Không thể tạo đơn hàng",
         error: err.message,
       });
       await logService.error(

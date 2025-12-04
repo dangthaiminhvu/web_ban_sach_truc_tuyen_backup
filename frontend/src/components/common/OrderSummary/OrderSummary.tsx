@@ -13,6 +13,7 @@ import type { Order } from "../../../types/Order";
  
 interface OrderSummaryProps {
   order: Order;
+  deliveryMethod?: string; // Phương thức giao hàng để tính phí vận chuyển
   showVoucher?: boolean;
   showPlaceOrderButton?: boolean;
   onPlaceOrder?: () => void;
@@ -22,6 +23,7 @@ interface OrderSummaryProps {
 
 export default function OrderSummary({
   order,
+  deliveryMethod = "home",
   showVoucher = false,
   showPlaceOrderButton = false,
   onPlaceOrder,
@@ -38,10 +40,18 @@ export default function OrderSummary({
     );
   };
 
-  // Tính phí vận chuyển
-  const calculateShippingFee = (order: Order) => {
-    const subtotal = calculateSubtotal(order);
-    return order.totalAmount - subtotal;
+  // Tính phí vận chuyển dựa trên phương thức giao hàng
+  const calculateShippingFee = (method: string): number => {
+    switch (method) {
+      case "home":
+        return 15000;
+      case "express":
+        return 30000;
+      case "store":
+        return 0; 
+      default:
+        return 0;
+    }
   };
 
   const handleApplyVoucher = () => {
@@ -179,7 +189,7 @@ export default function OrderSummary({
               Phí vận chuyển:
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {calculateShippingFee(order).toLocaleString("vi-VN")}₫
+              {calculateShippingFee(deliveryMethod).toLocaleString("vi-VN")}₫
             </Typography>
           </Box>
           <Box

@@ -16,7 +16,7 @@ router.get("/", verifyToken, checkPermission("carts", "read"), async (req, res) 
     // Lấy items và populate sách
     const result = await Promise.all(carts.map(async (cart) => {
       const items = await CartItem.find({ cartId: cart._id })
-        .populate("bookId", "title coverImage coverImageUrl price"); // Tự động map sang bảng Book
+        .populate("bookId", "title coverImageUrl price"); 
       
       return {
         ...cart.toObject(),

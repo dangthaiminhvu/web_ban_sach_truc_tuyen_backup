@@ -2,7 +2,6 @@ import { AppConfig } from "../config/appConfig";
 import type { Cart } from "../types/Cart";
 
 export const cartService = {
-  // ... (Giữ nguyên các hàm get, getById, create, update, delete cũ) ...
   get: async (page = 0, pageSize = 10, filters?: any) => {
     let query = `?page=${page}&pageSize=${pageSize}`;
     const res = await AppConfig.api.get(`${AppConfig.routes.carts}${query}`);
