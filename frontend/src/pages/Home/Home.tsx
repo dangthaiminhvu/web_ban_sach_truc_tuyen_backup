@@ -18,8 +18,11 @@ import PostCard from "../../components/common/PostCard/PostCard";
 import Logo1 from "../../assets/LOGO_DHXD.png";
 import type { Post } from "../../types/Post";
 import { postService } from "../../services/postService";
+import { useSplash } from "../../contexts/SplashContext";
 
 const Home = () => {
+  const { setHomeLoaded } = useSplash();
+
   const [booksNew, setBooksNew] = useState<Book[]>([]);
   const [booksTop, setBooksTop] = useState<Book[]>([]);
   const [categoryShowcase1, setCategoryShowcase1] = useState<{
@@ -33,8 +36,8 @@ const Home = () => {
   const [carouselGroups, setCarouselGroups] = useState<
     { type: BookType; books: Book[] }[]
   >([]);
-  const [posts, setPosts] = useState<Post[]>([]);
 
+  const [posts, setPosts] = useState<Post[]>([]);
   const [topBanners, setTopBanners] = useState<Banner[]>([]);
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
@@ -42,7 +45,7 @@ const Home = () => {
     const loadData = async () => {
       try {
         // Sách mới
-        const resNew = await bookService.getAll();
+        const resNew = await bookService.get();
         setBooksNew(
           resNew?.success && Array.isArray(resNew.data)
             ? resNew.data.slice(0, 12)
@@ -50,7 +53,7 @@ const Home = () => {
         );
 
         // Top bán chạy
-        const resTop = await bookService.getAll();
+        const resTop = await bookService.get();
         setBooksTop(
           resTop?.success && Array.isArray(resTop.data)
             ? resTop.data.slice(0, 12)
@@ -63,7 +66,7 @@ const Home = () => {
           const parentTypes: BookType[] = resTypesParents.data.slice(0, 7);
           const groups = await Promise.all(
             parentTypes.map(async (t: BookType) => {
-              const res = await bookService.getByParentType(t._id, 12);
+              const res = await bookService.getByParentType(t.slug, 12);
               return {
                 type: t,
                 books: res?.success && Array.isArray(res?.data) ? res.data : [],
@@ -72,7 +75,9 @@ const Home = () => {
           );
 
           // Lấy bài viết mới nhất
-          const resPosts = await postService.getAll();
+          const resPosts = await postService.get(0, 12, {
+            type: "BOOK REVIEWS",
+          });
           setPosts(
             resPosts?.success && Array.isArray(resPosts.data)
               ? resPosts.data.slice(0, 4)
@@ -113,6 +118,8 @@ const Home = () => {
         setMiddleBanners(safeMiddle);
       } catch (err) {
         console.error("Lỗi tải dữ liệu home:", err);
+      } finally {
+        setHomeLoaded(true);
       }
     };
 
@@ -216,7 +223,7 @@ const Home = () => {
             <Grid container spacing={3} sx={{ mt: 3 }}>
               {middleBanners
                 .slice(3, 5) // lấy 2 cái tiếp theo
-                .concat(Array(2).fill(null)) // thêm null nếu thiếu
+                .concat(Array(2).fill(null))
                 .slice(0, 2)
                 .map((b, idx) => (
                   <Grid size={{ xs: 6, md: 6 }} key={"mid-bottom-" + idx}>
@@ -242,7 +249,7 @@ const Home = () => {
                   <PostCard
                     imageUrl={p.thumbnailUrl || Logo1}
                     title={p.title}
-                    author={`${p.authorId?.userName || ""}`}
+                    author={`${p.author.firstName} ${p.author.lastName}`}
                     content={p.content || ""}
                     date={new Date(p.createdAt ?? "").toLocaleDateString(
                       "vi-VN"

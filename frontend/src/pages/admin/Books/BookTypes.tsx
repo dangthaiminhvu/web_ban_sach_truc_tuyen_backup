@@ -39,6 +39,40 @@ const BookTypes: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [parentNameFilter, setParentNameFilter] = useState("");
+  const [parentFilterOptions, setParentFilterOptions] = useState<BookType[]>(
+    []
+  );
+  const [parentFilterLoading, setParentFilterLoading] = useState(false);
+  const [parentFilterInput, setParentFilterInput] = useState("");
+
+  // Debounce cho ô tìm thể loại cha trong filter
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      const fetchParents = async () => {
+        if (parentFilterInput.trim() === "" && parentNameFilter === "") {
+          setParentFilterOptions([]);
+          return;
+        } else {
+          setParentFilterLoading(true);
+          try {
+            const res = await bookTypeService.get(0, 100, {
+              search: parentFilterInput || undefined,
+            });
+            setParentFilterOptions(res.data || []);
+          } catch (err) {
+            console.error(err);
+            setParentFilterOptions([]);
+          } finally {
+            setParentFilterLoading(false);
+          }
+        }
+      };
+
+      fetchParents();
+    }, 400);
+
+    return () => clearTimeout(handler);
+  }, [parentFilterInput, parentNameFilter]);
 
   const fetchBookTypes = async () => {
     setLoading(true);
@@ -107,6 +141,8 @@ const BookTypes: React.FC = () => {
   const handleResetFilters = () => {
     setSearchValue("");
     setParentNameFilter("");
+    setParentFilterInput("");
+    setParentFilterOptions([]);
   };
 
   const activeFilters = useMemo(() => {
@@ -281,18 +317,52 @@ const BookTypes: React.FC = () => {
 
           <Autocomplete
             size="small"
-            options={bookTypes.map((bt) => bt.name)}
-            value={parentNameFilter}
-            onChange={(_, v) => setParentNameFilter(v ?? "")}
+            loading={parentFilterLoading}
+            options={parentFilterOptions}
+            getOptionLabel={(option) =>
+              typeof option === "string" ? option : option.name
+            }
+            value={
+              parentFilterOptions.find(
+                (opt) => opt.name === parentNameFilter
+              ) || null
+            }
+            inputValue={parentFilterInput}
+            onInputChange={(_, newValue) => {
+              setParentFilterInput(newValue ?? "");
+            }}
+            onChange={(_, newValue) => {
+              if (newValue === null) {
+                setParentNameFilter("");
+              } else if (typeof newValue === "string") {
+                setParentNameFilter(newValue);
+              } else {
+                setParentNameFilter(newValue?.name || "");
+              }
+            }}
+            freeSolo
+            filterOptions={(x) => x}
+            noOptionsText={
+              parentFilterLoading ? "Đang tải..." : "Không tìm thấy"
+            }
             renderInput={(params) => (
               <TextField
                 {...params}
                 label="Thể loại cha"
-                placeholder="Chọn hoặc gõ..."
+                placeholder="Gõ để tìm kiếm..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {parentFilterLoading && (
+                        <CircularProgress color="inherit" size={20} />
+                      )}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
               />
             )}
-            freeSolo
-            sx={{ mt: 2 }}
           />
 
           <Box display="flex" gap={1} mt={4}>

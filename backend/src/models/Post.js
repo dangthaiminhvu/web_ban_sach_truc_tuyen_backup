@@ -16,6 +16,21 @@ const PostSchema = new mongoose.Schema(
       enum: ["DRAFT", "PUBLISHED", "ARCHIVED"],
       default: "DRAFT",
     },
+    type: {
+      type: String,
+      enum: [
+        "BOOK REVIEWS",
+        "NEW BOOKS",
+        "RECRUITMENTS",
+        "CONTESTS",
+        "EVENTS",
+        "PROMOTIONS",
+        "READERS",
+        "AUTHORS",
+        "INTERNAL ACTIVITIES",
+        "OTHER ACTIVITIES",
+      ],
+    },
   },
   { timestamps: true }
 );

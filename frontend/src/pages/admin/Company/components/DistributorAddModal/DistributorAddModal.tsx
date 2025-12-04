@@ -8,6 +8,7 @@ import {
   TextField,
   MenuItem,
   Grid,
+  Autocomplete,
 } from "@mui/material";
 import type { Distributor } from "../../../../../types/Distributor";
 import { distributorService } from "../../../../../services/distributorService";
@@ -37,8 +38,7 @@ const DistributorAddModal: React.FC<DistributorAddModalProps> = ({
 
     // Bắt buộc
     if (!formData.name?.trim()) errs.name = "Vui lòng nhập tên nhà phân phối";
-    if (!formData.companyId?._id) errs.companyId = "Vui lòng chọn công ty";
-    if (!formData.status?.trim()) errs.status = "Vui lòng chọn trạng thái";
+    if (!formData.company?._id) errs.companyId = "Vui lòng chọn công ty";
 
     // Optional: validate phone nếu có
     if (formData.phone) {
@@ -116,24 +116,34 @@ const DistributorAddModal: React.FC<DistributorAddModalProps> = ({
             />
           </Grid>
           <Grid size={12}>
-            <TextField
-              select
-              label="Thuộc công ty"
-              fullWidth
-              required
-              value={formData.companyId?._id || ""}
-              onChange={(e) =>
-                handleChange("companyId", { _id: e.target.value })
+            <Autocomplete
+              options={companies}
+              getOptionLabel={(option) => option.name}
+              value={
+                companies.find((c) => c._id === formData.companyId) || null
               }
-              error={!!errors.companyId}
-              helperText={errors.companyId}
-            >
-              {companies.map((c) => (
-                <MenuItem key={c._id} value={c._id}>
-                  {c.name}
-                </MenuItem>
-              ))}
-            </TextField>
+              onChange={(_, newValue) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  companyId: newValue?._id || "",
+                  company: newValue || ({} as Company),
+                }))
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Thuộc công ty"
+                  fullWidth
+                  required
+                  error={!!errors.companyId}
+                  helperText={errors.companyId}
+                  placeholder="== Chọn công ty =="
+                />
+              )}
+              isOptionEqualToValue={(option, value) =>
+                option._id === value?._id
+              }
+            />
           </Grid>
           <Grid size={12}>
             <TextField

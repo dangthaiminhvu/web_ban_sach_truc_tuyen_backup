@@ -83,12 +83,12 @@ export const bookService = {
   },
 
   getByType: async (
-    typeId: string,
+    typeSlug: string,
     sort: "latest" | "top" = "latest",
     limit: number = 10
   ): Promise<{ success: boolean; data: Book[]; message?: string }> => {
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.books}/by-type/${typeId}?sort=${sort}&limit=${limit}`
+      `${AppConfig.routes.books}/by-type/${typeSlug}?sort=${sort}&limit=${limit}`
     );
     return {
       success: true,
@@ -96,9 +96,9 @@ export const bookService = {
     };
   },
 
-  getByParentType: async (parentTypeId: string, limit = 12) => {
+  getByParentType: async (parentTypeSlug: string, limit = 12) => {
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.books}/by-parent-type/${parentTypeId}?limit=${limit}`
+      `${AppConfig.routes.books}/by-parent-type/${parentTypeSlug}?limit=${limit}`
     );
     return res.data; // { success, data, count, message? }
   },

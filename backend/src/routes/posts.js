@@ -18,6 +18,7 @@ router.get("/", async (req, res) => {
       title,
       slug,
       status,
+      type,
       authorName,
       minCreatedAt,
       maxCreatedAt,
@@ -40,6 +41,7 @@ router.get("/", async (req, res) => {
     }
     if (slug) matchStage.slug = { $regex: slug, $options: "i" };
     if (status) matchStage.status = status.toUpperCase();
+    if (type) matchStage.type = type;
 
     // Range filters helper
     const addRangeFilter = (field, min, max) => {
@@ -173,7 +175,7 @@ router.post(
   checkPermission("posts", "create"),
   async (req, res) => {
     try {
-      const { title, slug, content, thumbnailUrl, status } = req.body;
+      const { title, slug, content, thumbnailUrl, status, type } = req.body;
       if (!title || !slug)
         return res.status(400).json({
           success: false,
@@ -186,6 +188,7 @@ router.post(
         content,
         thumbnailUrl,
         status,
+        type,
         authorId: req.user._id,
       });
 
@@ -225,7 +228,7 @@ router.put("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy bài viết" });
 
     // Nếu không phải ADMIN, kiểm tra permission update
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "posts"
       )?.update;
@@ -271,7 +274,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy bài viết" });
 
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
         (p) => p.resource === "posts"
       )?.delete;

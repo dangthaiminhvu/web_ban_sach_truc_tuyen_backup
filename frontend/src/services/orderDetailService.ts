@@ -1,4 +1,3 @@
-// 📁 src/services/orderDetailService.ts
 import { AppConfig } from "../config/appConfig";
 import type { OrderDetail } from "../types/OrderDetail";
 

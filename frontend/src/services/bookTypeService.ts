@@ -1,12 +1,12 @@
 import { AppConfig } from "../config/appConfig";
 import type { BookType } from "../types/BookType";
 
-export const bookTypeService = {
-  getAll: async () => {
-    const res = await AppConfig.api.get(AppConfig.routes.bookTypes);
-    return res.data; // { success, data, message }
-  },
+export interface BookTypeTree extends BookType {
+  children: BookTypeTree[];
+  path?: string;
+}
 
+export const bookTypeService = {
   getParents: async () => {
     const res = await AppConfig.api.get(
       `${AppConfig.routes.bookTypes}/parents`
@@ -14,24 +14,24 @@ export const bookTypeService = {
     return res.data;
   },
 
-  create: async (data: Partial<BookType>) => {
-    const res = await AppConfig.api.post(AppConfig.routes.bookTypes, data);
-    return res.data;
+  getTree: async (): Promise<{ success: boolean; data: BookTypeTree[] }> => {
+    const res = await AppConfig.api.get(`${AppConfig.routes.bookTypes}/tree`);
+    return {
+      success: res.data.success,
+      data: Array.isArray(res.data.data) ? res.data.data : [],
+    };
   },
 
-  update: async (id: string, data: Partial<BookType>) => {
-    const res = await AppConfig.api.put(
-      `${AppConfig.routes.bookTypes}/${id}`,
-      data
+  getBySlug: async (
+    slug: string
+  ): Promise<{ success: boolean; data: BookType; message?: string }> => {
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.bookTypes}/by-slug/${slug}`
     );
-    return res.data;
-  },
-
-  delete: async (id: string) => {
-    const res = await AppConfig.api.delete(
-      `${AppConfig.routes.bookTypes}/${id}`
-    );
-    return res.data;
+    return {
+      success: res.data.success,
+      data: res.data.data,
+    };
   },
 
   get: async (
@@ -61,5 +61,25 @@ export const bookTypeService = {
       data: Array.isArray(res.data?.data) ? res.data.data : [],
       totalCount: res.data.total ?? res.data.totalCount ?? 0,
     };
+  },
+
+  create: async (data: Partial<BookType>) => {
+    const res = await AppConfig.api.post(AppConfig.routes.bookTypes, data);
+    return res.data;
+  },
+
+  update: async (id: string, data: Partial<BookType>) => {
+    const res = await AppConfig.api.put(
+      `${AppConfig.routes.bookTypes}/${id}`,
+      data
+    );
+    return res.data;
+  },
+
+  delete: async (id: string) => {
+    const res = await AppConfig.api.delete(
+      `${AppConfig.routes.bookTypes}/${id}`
+    );
+    return res.data;
   },
 };

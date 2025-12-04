@@ -121,7 +121,10 @@ const menuItems = [
   {
     label: "Đơn hàng",
     icon: <ShoppingCart size={18} />,
-    path: "/admin/orders",
+    children: [
+      { label: "Đơn hàng", path: "/admin/orders" },
+      { label: "Giỏ hàng", path: "/admin/carts" },
+    ],
   },
 
   { label: "Thống kê", icon: <BarChart3 size={18} />, path: "/admin/reports" },

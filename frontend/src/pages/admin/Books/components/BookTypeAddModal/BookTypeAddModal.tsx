@@ -10,7 +10,7 @@ import {
   Snackbar,
   Alert,
   Grid,
-  MenuItem,
+  Autocomplete,
 } from "@mui/material";
 import type { BookType } from "../../../../../types/BookType";
 import { bookTypeService } from "../../../../../services/bookTypeService";
@@ -33,13 +33,16 @@ const BookTypeAddModal: React.FC<Props> = ({
     parent: null,
   });
   const [loading, setLoading] = useState(false);
-  const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [snackbar, setSnackbar] = useState<{
     open: boolean;
     message: string;
     severity: "success" | "error";
   }>({ open: false, message: "", severity: "success" });
   const [errors, setErrors] = useState<any>({});
+  const [parentOptions, setParentOptions] = useState<BookType[]>([]); // thay thế cho bookTypes + filter
+  const [parentLoading, setParentLoading] = useState(false); // loading khi tìm
+  const [searchValue, setSearchValue] = useState(""); // giá trị người dùng đang gõ
+  const [debouncedSearch, setDebouncedSearch] = useState(""); // giá trị đã debounce
 
   const validate = () => {
     const newErrors: any = {};
@@ -51,27 +54,75 @@ const BookTypeAddModal: React.FC<Props> = ({
     return newErrors;
   };
 
+  // Debounce search
   useEffect(() => {
-    const fetchTypes = async () => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchValue);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchValue]);
+
+  // Gọi API khi debouncedSearch thay đổi hoặc modal mở
+  useEffect(() => {
+    const fetchParents = async () => {
+      setParentLoading(true);
       try {
-        const res = await bookTypeService.getAll();
-        setBookTypes(res.data || []);
+        const res = await bookTypeService.get(0, 100, {
+          search: debouncedSearch || undefined,
+        });
+        // Loại bỏ chính nó khi đang edit
+        const filtered = editData
+          ? res.data.filter((t: BookType) => t._id !== editData._id)
+          : res.data;
+        setParentOptions(filtered);
       } catch (err) {
-        console.error("Lỗi tải thể loại:", err);
+        console.error("Lỗi tải thể loại cha:", err);
+        setParentOptions([]);
+      } finally {
+        setParentLoading(false);
       }
     };
 
-    fetchTypes();
-  }, [open]);
+    if (open) {
+      fetchParents();
+    }
+  }, [debouncedSearch, open, editData]);
 
   useEffect(() => {
     if (editData) {
+      // Lấy _id của parent một cách an toàn với TS
+      const parentId =
+        editData.parent &&
+        typeof editData.parent === "object" &&
+        "name" in editData.parent
+          ? (editData.parent as BookType)._id ?? null
+          : typeof editData.parent === "string"
+          ? editData.parent
+          : null;
+
       setFormData({
         name: editData.name,
-        parent: editData.parent || null,
+        parent: parentId,
       });
+
+      // Nếu parent là object đầy đủ (có name) → đưa vào options để hiện tên khi edit
+      if (
+        editData.parent &&
+        typeof editData.parent === "object" &&
+        "name" in editData.parent
+      ) {
+        const parentObj = editData.parent as BookType;
+        setParentOptions((prev) => {
+          // Tránh trùng
+          if (prev.some((p) => p._id === parentObj._id)) return prev;
+          return [...prev, parentObj];
+        });
+      }
     } else {
+      // Thêm mới
       setFormData({ name: "", parent: null });
+      setParentOptions([]);
+      setSearchValue("");
     }
   }, [editData, open]);
 
@@ -142,25 +193,47 @@ const BookTypeAddModal: React.FC<Props> = ({
               />
             </Grid>
 
-            <TextField
-              select
-              label="Thể loại cha"
-              name="parent"
-              fullWidth
-              value={formData.parent || ""}
-              onChange={handleChange}
-              error={!!errors.parent}
-              helperText={errors.parent}
-            >
-              <MenuItem value="">== Chọn thể loại cha ==</MenuItem>
-              {bookTypes
-                .filter((t) => t._id !== editData?._id)
-                .map((t) => (
-                  <MenuItem key={t._id} value={t._id}>
-                    {t.name}
-                  </MenuItem>
-                ))}
-            </TextField>
+            <Grid size={12}>
+              <Autocomplete
+                loading={parentLoading}
+                options={parentOptions}
+                getOptionLabel={(option) => option.name || ""}
+                value={
+                  parentOptions.find((t) => t._id === formData.parent) || null
+                }
+                onChange={(_, newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    parent: newValue?._id || null,
+                  }))
+                }
+                onInputChange={(_, newInputValue) => {
+                  setSearchValue(newInputValue);
+                }}
+                isOptionEqualToValue={(option, value) =>
+                  option._id === value?._id
+                }
+                noOptionsText={parentLoading ? "Đang tải..." : "Không tìm thấy"}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Thể loại cha (tùy chọn)"
+                    placeholder="Gõ để tìm kiếm..."
+                    InputProps={{
+                      ...params.InputProps,
+                      endAdornment: (
+                        <>
+                          {parentLoading && (
+                            <CircularProgress color="inherit" size={20} />
+                          )}
+                          {params.InputProps.endAdornment}
+                        </>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
           </Grid>
         </DialogContent>
         <DialogActions>

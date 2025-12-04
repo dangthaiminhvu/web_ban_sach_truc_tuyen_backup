@@ -137,7 +137,7 @@ const PostCard: React.FC<PostCardProps> = ({
             sx={{
               width: "100%",
               height: "auto",
-              objectFit: "contain",
+              objectFit: "cover",
               aspectRatio: "3/2",
               backgroundColor: "#f0f0f0",
             }}
@@ -148,6 +148,7 @@ const PostCard: React.FC<PostCardProps> = ({
             sx={{
               fontWeight: "bold",
               lineHeight: 1.2,
+              minHeight: "calc(1.2em * 2)",
               color: actualTitleColor,
               display: "-webkit-box",
               WebkitLineClamp: 2,
@@ -164,6 +165,11 @@ const PostCard: React.FC<PostCardProps> = ({
             sx={{
               fontStyle: "italic",
               color: actualAuthorColor,
+              minHeight: "1.5em",
+              lineHeight: 1.5,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
             Đăng bởi: {author}
@@ -187,6 +193,7 @@ const PostCard: React.FC<PostCardProps> = ({
               overflow: "hidden",
               textOverflow: "ellipsis",
               lineHeight: 1.4,
+              minHeight: `calc(1.4em * 3)`,
               "& *": {
                 fontSize: "0.95rem !important",
                 lineHeight: "1.4 !important",

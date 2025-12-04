@@ -103,6 +103,7 @@ router.get("/", async (req, res) => {
     const result = await Review.aggregate([
       ...lookupStages,
       { $match: matchStage },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -222,7 +223,7 @@ router.put("/:id", verifyToken, async (req, res) => {
 
     // Nếu không phải owner hoặc admin, kiểm tra permission
     if (
-      req.user.role !== "ADMIN" &&
+      req.user.role.name !== "ADMIN" &&
       review.accountId.toString() !== req.user._id.toString()
     ) {
       const canUpdate = req.user.role.permissions.find(
@@ -273,7 +274,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
         .json({ success: false, message: "Không tìm thấy đánh giá" });
 
     if (
-      req.user.role !== "ADMIN" &&
+      req.user.role.name !== "ADMIN" &&
       review.accountId.toString() !== req.user._id.toString()
     ) {
       const canDelete = req.user.role.permissions.find(

@@ -15,7 +15,7 @@ const router = express.Router();
 router.get(
   "/",
   verifyToken,
-  checkPermission("cartItems", "read"),
+  checkPermission("carts", "read"),
   async (req, res) => {
     try {
       // Kiểm tra nếu user có quyền admin_panel read để lấy tất cả cart items
@@ -84,7 +84,7 @@ router.get("/:id", verifyToken, async (req, res) => {
 
     // Nếu không phải ADMIN, kiểm tra owner
     if (
-      req.user.role !== "ADMIN" &&
+      req.user.role.name !== "ADMIN" &&
       item.cartId.accountId.toString() !== req.user._id.toString()
     ) {
       return res
@@ -110,12 +110,12 @@ router.get("/:id", verifyToken, async (req, res) => {
 /**
  * @route   POST /api/cart-items
  * @desc    Thêm sản phẩm vào giỏ
- * @access  Phụ thuộc permission "create" của resource "cartItems"
+ * @access  Phụ thuộc permission "create" của resource "carts"
  */
 router.post(
   "/",
   verifyToken,
-  checkPermission("cartItems", "create"),
+  checkPermission("carts", "create"),
   async (req, res) => {
     try {
       const { cartId, bookId, quantity, price } = req.body;
@@ -128,7 +128,7 @@ router.post(
 
       // Chỉ được thêm vào giỏ của chính mình nếu không phải ADMIN
       if (
-        req.user.role !== "ADMIN" &&
+        req.user.role.name !== "ADMIN" &&
         cart.accountId.toString() !== req.user._id.toString()
       ) {
         return res
@@ -184,7 +184,7 @@ router.put("/:id", verifyToken, async (req, res) => {
 
     // Nếu không có quyền update (ADMIN hoặc owner)
     if (
-      req.user.role !== "ADMIN" &&
+      req.user.role.name !== "ADMIN" &&
       cart.accountId.toString() !== req.user._id.toString()
     ) {
       return res
@@ -193,9 +193,9 @@ router.put("/:id", verifyToken, async (req, res) => {
     }
 
     // Kiểm tra permission "update" nếu không phải owner
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
-        (p) => p.resource === "cartItems"
+        (p) => p.resource === "carts"
       )?.update;
       if (!canUpdate)
         return res
@@ -253,7 +253,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
 
     // Kiểm tra quyền
     if (
-      req.user.role !== "ADMIN" &&
+      req.user.role.name !== "ADMIN" &&
       cart.accountId.toString() !== req.user._id.toString()
     ) {
       return res
@@ -262,9 +262,9 @@ router.delete("/:id", verifyToken, async (req, res) => {
     }
 
     // Nếu không phải ADMIN, kiểm tra permission delete
-    if (req.user.role !== "ADMIN") {
+    if (req.user.role.name !== "ADMIN") {
       const canDelete = req.user.role.permissions.find(
-        (p) => p.resource === "cartItems"
+        (p) => p.resource === "carts"
       )?.delete;
       if (!canDelete)
         return res

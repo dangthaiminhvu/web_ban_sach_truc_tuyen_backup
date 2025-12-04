@@ -23,7 +23,7 @@ const resources = [
   "branches",
   "distributors",
   "orders",
-  // "order-details", cái này đã gộp chung với cái orders rồi... để đây để nhắc lại điều đó thôi
+  "carts",
   "payments",
   "promotions",
   "vouchers",

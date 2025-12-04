@@ -83,6 +83,7 @@ router.get("/", async (req, res) => {
 
     const result = await Author.aggregate([
       { $match: matchStage },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],

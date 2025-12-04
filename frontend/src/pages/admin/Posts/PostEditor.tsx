@@ -38,6 +38,7 @@ const PostEditor: React.FC = () => {
     thumbnailUrl: "",
     authorId: currentUser?._id || "",
     status: "DRAFT",
+    type: "BOOK REVIEWS",
   });
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -123,6 +124,7 @@ const PostEditor: React.FC = () => {
               (currentUser && currentUser._id) ||
               "",
             status: res.data.status || "DRAFT",
+            type: res.data.type || "BOOK REVIEWS",
           });
         } else {
           alert("Không tải được bài viết!");
@@ -205,6 +207,17 @@ const PostEditor: React.FC = () => {
             }
           : undefined,
         status: formData.status as "DRAFT" | "PUBLISHED" | "ARCHIVED",
+        type: formData.type as
+          | "BOOK REVIEWS"
+          | "NEW BOOKS"
+          | "RECRUITMENTS"
+          | "CONTESTS"
+          | "EVENTS"
+          | "PROMOTIONS"
+          | "READERS"
+          | "AUTHORS"
+          | "INTERNAL ACTIVITIES"
+          | "OTHER ACTIVITIES",
       };
 
       if (isEdit) {
@@ -273,7 +286,7 @@ const PostEditor: React.FC = () => {
           </Grid>
 
           {/* Trạng thái */}
-          <Grid size={6}>
+          <Grid size={3}>
             <Autocomplete
               size="small"
               options={["DRAFT", "PUBLISHED", "ARCHIVED"]}
@@ -284,7 +297,7 @@ const PostEditor: React.FC = () => {
                   ? "CÔNG KHAI"
                   : "LƯU TRỮ"
               }
-              value={formData.status || null}
+              value={formData.status || "DRAFT"}
               onChange={(_, selected) =>
                 setFormData((prev) => ({ ...prev, status: selected || "" }))
               }
@@ -294,6 +307,59 @@ const PostEditor: React.FC = () => {
                   label="Trạng thái"
                   required
                   error={!!errors.status}
+                  size="small"
+                />
+              )}
+            />
+          </Grid>
+
+          {/* Loại bài viết */}
+          <Grid size={3}>
+            <Autocomplete
+              size="small"
+              options={[
+                "BOOK REVIEWS",
+                "NEW BOOKS",
+                "RECRUITMENTS",
+                "CONTESTS",
+                "EVENTS",
+                "PROMOTIONS",
+                "READERS",
+                "AUTHORS",
+                "INTERNAL ACTIVITIES",
+                "OTHER ACTIVITIES",
+              ]}
+              getOptionLabel={(option) =>
+                option === "BOOK REVIEWS"
+                  ? "BÌNH PHẨM SÁCH"
+                  : option === "NEW BOOKS"
+                  ? "SÁCH MỚI"
+                  : option === "RECRUITMENTS"
+                  ? "TUYỂN DỤNG"
+                  : option === "CONTESTS"
+                  ? "CUỘC THI"
+                  : option === "EVENTS"
+                  ? "SỰ KIỆN"
+                  : option === "PROMOTIONS"
+                  ? "KHUYẾN MÃI"
+                  : option === "READERS"
+                  ? "GÓC BẠN ĐỌC"
+                  : option === "AUTHORS"
+                  ? "GÓC TÁC GIẢ"
+                  : option === "INTERNAL ACTIVITIES"
+                  ? "HOẠT ĐỘNG NỘI BỘ"
+                  : "HOẠT ĐỘNG KHÁC"
+              }
+              value={formData.type || "BOOK REVIEWS"}
+              onChange={(_, selected) =>
+                setFormData((prev) => ({ ...prev, type: selected || "" }))
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Loại bài viết"
+                  required
+                  error={!!errors.type}
                   size="small"
                 />
               )}
@@ -410,14 +476,16 @@ const PostEditor: React.FC = () => {
                 placeholder="Nhập nội dung bài viết tại đây..."
                 style={{ height: 400, borderRadius: 4 }} // chỉ container
               />
-              <style>{`
-    .quill-wrapper .ql-editor {
-      min-height: 400px;           /* đảm bảo đủ chiều cao */
-      background-color: #fefefe;   /* màu trắng cho toàn bộ editor */
-      border-radius: 4px;
-      padding: 10px;               /* padding bên trong editor */
-    }
-  `}</style>
+              <style>
+                {`
+                  .quill-wrapper .ql-editor {
+                    min-height: 400px;
+                    background-color: #fefefe;
+                    border-radius: 4px;
+                    padding: 10px;
+                  }
+                `}
+              </style>
             </div>
           </Grid>
 

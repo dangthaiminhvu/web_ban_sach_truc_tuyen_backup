@@ -59,6 +59,7 @@ router.get("/", async (req, res) => {
 
     const result = await BookCover.aggregate([
       { $match: matchStage },
+      { $sort: { orderDate: -1 } },
       {
         $facet: {
           metadata: [{ $count: "total" }],

@@ -7,12 +7,12 @@ import {
   Button,
   Grid,
   TextField,
-  MenuItem,
   Typography,
   CircularProgress,
   Box,
   FormControlLabel,
   Checkbox,
+  Autocomplete,
 } from "@mui/material";
 import type { Book } from "../../../../../types/Book";
 import type { Author } from "../../../../../types/Author";
@@ -181,7 +181,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
         const [authorsRes, typesRes, publishersRes, coversRes] =
           await Promise.all([
             authorService.getAll(),
-            bookTypeService.getAll(),
+            bookTypeService.get(),
             publisherService.getAll(),
             bookCoverService.getAll(),
           ]);
@@ -400,68 +400,98 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
 
             {/* Thể loại */}
             <Grid size={4}>
-              <TextField
-                select
-                label="Thể loại"
-                name="bookTypeId"
-                fullWidth
-                required
-                value={formData.bookTypeId}
-                onChange={handleChange}
-                error={!!errors.bookTypeId}
-                helperText={errors.bookTypeId}
-              >
-                <MenuItem value="">== Chọn thể loại ==</MenuItem>
-                {bookTypes.map((t) => (
-                  <MenuItem key={t._id} value={t._id}>
-                    {t.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Autocomplete
+                options={bookTypes}
+                getOptionLabel={(option) => option.name}
+                value={
+                  bookTypes.find((t) => t._id === formData.bookTypeId) || null
+                }
+                onChange={(_, newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    bookTypeId: newValue?._id || "",
+                  }))
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Thể loại"
+                    name="bookTypeId"
+                    fullWidth
+                    required
+                    error={!!errors.bookTypeId}
+                    helperText={errors.bookTypeId}
+                    placeholder="== Chọn thể loại =="
+                  />
+                )}
+                isOptionEqualToValue={(option, value) =>
+                  option._id === value._id
+                }
+              />
             </Grid>
 
             {/* Tác giả */}
             <Grid size={4}>
-              <TextField
-                select
-                label="Tác giả"
-                name="authorId"
-                fullWidth
-                required
-                value={formData.authorId}
-                onChange={handleChange}
-                error={!!errors.authorId}
-                helperText={errors.authorId}
-              >
-                <MenuItem value="">== Chọn tác giả ==</MenuItem>
-                {authors.map((a) => (
-                  <MenuItem key={a._id} value={a._id}>
-                    {a.firstName + " " + a.lastName}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Autocomplete
+                options={authors} // danh sách tác giả
+                getOptionLabel={(option) =>
+                  `${option.firstName} ${option.lastName}`
+                }
+                value={authors.find((a) => a._id === formData.authorId) || null}
+                onChange={(_, newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    authorId: newValue?._id || "",
+                  }))
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Tác giả"
+                    name="authorId"
+                    fullWidth
+                    required
+                    error={!!errors.authorId}
+                    helperText={errors.authorId}
+                    placeholder="== Chọn tác giả =="
+                  />
+                )}
+                isOptionEqualToValue={(option, value) =>
+                  option._id === value._id
+                }
+              />
             </Grid>
 
             {/* Nhà xuất bản */}
             <Grid size={4}>
-              <TextField
-                select
-                label="Nhà xuất bản"
-                name="publisherId"
-                fullWidth
-                required
-                value={formData.publisherId}
-                onChange={handleChange}
-                error={!!errors.publisherId}
-                helperText={errors.publisherId}
-              >
-                <MenuItem value="">== Chọn nhà xuất bản ==</MenuItem>
-                {publishers.map((p) => (
-                  <MenuItem key={p._id} value={p._id}>
-                    {p.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Autocomplete
+                options={publishers} // danh sách nhà xuất bản
+                getOptionLabel={(option) => option.name}
+                value={
+                  publishers.find((p) => p._id === formData.publisherId) || null
+                }
+                onChange={(_, newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    publisherId: newValue?._id || "",
+                  }))
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Nhà xuất bản"
+                    name="publisherId"
+                    fullWidth
+                    required
+                    error={!!errors.publisherId}
+                    helperText={errors.publisherId}
+                    placeholder="== Chọn nhà xuất bản =="
+                  />
+                )}
+                isOptionEqualToValue={(option, value) =>
+                  option._id === value._id
+                }
+              />
             </Grid>
 
             {/* Người dịch */}
@@ -523,24 +553,34 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
 
             {/* Loại bìa */}
             <Grid size={4}>
-              <TextField
-                select
-                label="Loại bìa"
-                name="bookCoverId"
-                fullWidth
-                required
-                value={formData.bookCoverId}
-                onChange={handleChange}
-                error={!!errors.bookCoverId}
-                helperText={errors.bookCoverId}
-              >
-                <MenuItem value="">== Chọn loại bìa ==</MenuItem>
-                {bookCovers.map((c) => (
-                  <MenuItem key={c._id} value={c._id}>
-                    {c.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <Autocomplete
+                options={bookCovers} // danh sách loại bìa
+                getOptionLabel={(option) => option.name}
+                value={
+                  bookCovers.find((c) => c._id === formData.bookCoverId) || null
+                }
+                onChange={(_, newValue) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    bookCoverId: newValue?._id || "",
+                  }))
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Loại bìa"
+                    name="bookCoverId"
+                    fullWidth
+                    required
+                    error={!!errors.bookCoverId}
+                    helperText={errors.bookCoverId}
+                    placeholder="== Chọn loại bìa =="
+                  />
+                )}
+                isOptionEqualToValue={(option, value) =>
+                  option._id === value._id
+                }
+              />
             </Grid>
 
             <Grid size={12}>

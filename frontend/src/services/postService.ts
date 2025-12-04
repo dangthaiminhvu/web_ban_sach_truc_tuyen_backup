@@ -70,6 +70,7 @@ export const postService = {
       title?: string;
       slug?: string;
       status?: string;
+      type?: string;
       authorName?: string;
       minCreatedAt?: string;
       maxCreatedAt?: string;
