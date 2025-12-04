@@ -8,7 +8,8 @@ const CartItemSchema = new mongoose.Schema(
       required: true,
     },
     bookId: {
-      type: mongoose.Schema.Types.ObjectId,
+      // Đổi từ ObjectId sang String để chấp nhận ID kiểu "1", "2", "3"
+      type: String, 
       ref: "Book",
       required: true,
     },

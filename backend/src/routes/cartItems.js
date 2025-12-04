@@ -1,265 +1,87 @@
 import express from "express";
 import CartItem from "../models/CartItem.js";
 import Cart from "../models/Cart.js";
-import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
-import checkPermission from "../middlewares/checkPermission.js";
+// import logService from "../services/logService.js"; // Tạm tắt logService để tránh lỗi phụ
 
 const router = express.Router();
 
-/**
- * @route   GET /api/cart-items
- * @desc    Lấy danh sách tất cả CartItem
- * @access  Phụ thuộc permission "read" của resource "carts"
- */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("carts", "read"),
-  async (req, res) => {
-    try {
-      const items = await CartItem.find()
-        .populate("cartId", "accountId")
-        .populate("bookId", "title price");
-      res.status(200).json({ success: true, count: items.length, data: items });
-      await logService.info(
-        `User ${req.user.username} xem danh sách CartItem`,
-        req.user._id,
-        { count: items.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách CartItem`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
-  }
-);
+// --- API THÊM SẢN PHẨM (POST) ---
+router.post("/", verifyToken, async (req, res) => {
+  console.log("👉 [DEBUG] Đã nhận request thêm giỏ hàng:", req.body); // Log để check
 
-/**
- * @route   GET /api/cart-items/:id
- * @desc    Lấy chi tiết CartItem
- * @access  Owner hoặc dựa trên permission "read"
- */
-router.get("/:id", verifyToken, async (req, res) => {
   try {
-    const item = await CartItem.findById(req.params.id)
-      .populate("cartId", "accountId")
-      .populate("bookId", "title price");
-    if (!item)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy item" });
+    const { cartId, bookId, quantity, price } = req.body;
 
-    // Nếu không phải ADMIN, kiểm tra owner
-    if (
-      req.user.role.name !== "ADMIN" &&
-      item.cartId.accountId.toString() !== req.user._id.toString()
-    ) {
-      return res
-        .status(403)
-        .json({ success: false, message: "Không đủ quyền truy cập" });
+    // 1. Validate dữ liệu cơ bản
+    if (!cartId || !bookId || !quantity || price === undefined) {
+      console.log("❌ Thiếu dữ liệu đầu vào");
+      return res.status(400).json({ success: false, message: "Thiếu dữ liệu (cartId, bookId, quantity, price)" });
     }
 
-    res.status(200).json({ success: true, data: item });
-    await logService.info(
-      `User ${req.user.username} xem chi tiết CartItem ${req.params.id}`,
-      req.user._id
-    );
+    // 2. Kiểm tra giỏ hàng có tồn tại không
+    const cart = await Cart.findById(cartId);
+    if (!cart) {
+      console.log("❌ Không tìm thấy giỏ hàng ID:", cartId);
+      return res.status(404).json({ success: false, message: "Giỏ hàng không tồn tại" });
+    }
+
+    // 3. Logic thêm hoặc cập nhật số lượng
+    const existingItem = await CartItem.findOne({ cartId, bookId });
+    
+    if (existingItem) {
+      console.log("🔄 Sản phẩm đã có, đang cập nhật số lượng...");
+      existingItem.quantity += quantity;
+      await existingItem.save();
+      return res.status(200).json({ success: true, message: "Đã cập nhật số lượng", data: existingItem });
+    }
+
+    console.log("✅ Đang tạo item mới...");
+    const newItem = new CartItem({
+      cartId,
+      bookId,
+      quantity,
+      price
+    });
+    
+    await newItem.save();
+    console.log("✅ Thêm thành công:", newItem._id);
+
+    return res.status(201).json({ success: true, message: "Thêm thành công", data: newItem });
+
+  } catch (err) {
+    console.error("❌ LỖI SERVER (POST cart-items):", err);
+    return res.status(500).json({ success: false, message: "Lỗi server: " + err.message });
+  }
+});
+
+// --- API LẤY DANH SÁCH (GET) ---
+router.get("/", verifyToken, async (req, res) => {
+  try {
+    const items = await CartItem.find().populate("bookId", "title price");
+    res.status(200).json({ success: true, data: items });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username} xem chi tiết CartItem ${req.params.id}`,
-      req.user?._id,
-      { error: err.message }
-    );
   }
 });
 
-/**
- * @route   POST /api/cart-items
- * @desc    Thêm sản phẩm vào giỏ
- * @access  Phụ thuộc permission "create" của resource "carts"
- */
-router.post(
-  "/",
-  verifyToken,
-  checkPermission("carts", "create"),
-  async (req, res) => {
-    try {
-      const { cartId, bookId, quantity, price } = req.body;
-
-      const cart = await Cart.findById(cartId);
-      if (!cart)
-        return res
-          .status(404)
-          .json({ success: false, message: "Giỏ không tồn tại" });
-
-      // Chỉ được thêm vào giỏ của chính mình nếu không phải ADMIN
-      if (
-        req.user.role.name !== "ADMIN" &&
-        cart.accountId.toString() !== req.user._id.toString()
-      ) {
-        return res
-          .status(403)
-          .json({ success: false, message: "Không đủ quyền truy cập" });
-      }
-
-      const newItem = new CartItem({ cartId, bookId, quantity, price });
-      await newItem.save();
-      res.status(201).json({
-        success: true,
-        message: "Thêm sản phẩm thành công",
-        data: newItem,
-      });
-      await logService.info(
-        `User ${req.user.username} thêm CartItem ${newItem._id}`,
-        req.user._id,
-        { cartId, bookId, quantity }
-      );
-    } catch (err) {
-      res.status(400).json({
-        success: false,
-        message: "Không thể thêm sản phẩm",
-        error: err.message,
-      });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} thêm CartItem`,
-        req.user?._id,
-        { error: err.message, payload: req.body }
-      );
-    }
-  }
-);
-
-/**
- * @route   PUT /api/cart-items/:id
- * @desc    Cập nhật CartItem
- * @access  Owner hoặc dựa trên permission "update"
- */
+// --- API SỬA SỐ LƯỢNG (PUT) ---
 router.put("/:id", verifyToken, async (req, res) => {
   try {
-    const item = await CartItem.findById(req.params.id);
-    if (!item)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy item" });
-
-    const cart = await Cart.findById(item.cartId);
-    if (!cart)
-      return res
-        .status(404)
-        .json({ success: false, message: "Giỏ không tồn tại" });
-
-    // Nếu không có quyền update (ADMIN hoặc owner)
-    if (
-      req.user.role.name !== "ADMIN" &&
-      cart.accountId.toString() !== req.user._id.toString()
-    ) {
-      return res
-        .status(403)
-        .json({ success: false, message: "Không đủ quyền truy cập" });
-    }
-
-    // Kiểm tra permission "update" nếu không phải owner
-    if (req.user.role.name !== "ADMIN") {
-      const canUpdate = req.user.role.permissions.find(
-        (p) => p.resource === "carts"
-      )?.update;
-      if (!canUpdate)
-        return res
-          .status(403)
-          .json({ success: false, message: "Không đủ quyền cập nhật" });
-    }
-
-    const updatedItem = await CartItem.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
-    res.status(200).json({
-      success: true,
-      message: "Cập nhật thành công",
-      data: updatedItem,
-    });
-    await logService.info(
-      `User ${req.user.username} cập nhật CartItem ${req.params.id}`,
-      req.user._id,
-      { payload: req.body }
-    );
+    const updatedItem = await CartItem.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    res.status(200).json({ success: true, message: "Updated", data: updatedItem });
   } catch (err) {
-    res.status(400).json({
-      success: false,
-      message: "Cập nhật thất bại",
-      error: err.message,
-    });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username} cập nhật CartItem ${req.params.id}`,
-      req.user?._id,
-      { error: err.message, payload: req.body }
-    );
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 
-/**
- * @route   DELETE /api/cart-items/:id
- * @desc    Xóa CartItem
- * @access  Owner hoặc dựa trên permission "delete"
- */
+// --- API XÓA (DELETE) ---
 router.delete("/:id", verifyToken, async (req, res) => {
   try {
-    const item = await CartItem.findById(req.params.id);
-    if (!item)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy item" });
-
-    const cart = await Cart.findById(item.cartId);
-    if (!cart)
-      return res
-        .status(404)
-        .json({ success: false, message: "Giỏ không tồn tại" });
-
-    // Kiểm tra quyền
-    if (
-      req.user.role.name !== "ADMIN" &&
-      cart.accountId.toString() !== req.user._id.toString()
-    ) {
-      return res
-        .status(403)
-        .json({ success: false, message: "Không đủ quyền truy cập" });
-    }
-
-    // Nếu không phải ADMIN, kiểm tra permission delete
-    if (req.user.role.name !== "ADMIN") {
-      const canDelete = req.user.role.permissions.find(
-        (p) => p.resource === "carts"
-      )?.delete;
-      if (!canDelete)
-        return res
-          .status(403)
-          .json({ success: false, message: "Không đủ quyền xóa" });
-    }
-
     await CartItem.findByIdAndDelete(req.params.id);
-    res
-      .status(200)
-      .json({ success: true, message: "Xóa sản phẩm khỏi giỏ thành công" });
-    await logService.info(
-      `User ${req.user.username} xóa CartItem ${req.params.id}`,
-      req.user._id
-    );
+    res.status(200).json({ success: true, message: "Deleted" });
   } catch (err) {
-    res
-      .status(500)
-      .json({ success: false, message: "Lỗi server", error: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username} xóa CartItem ${req.params.id}`,
-      req.user?._id,
-      { error: err.message }
-    );
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

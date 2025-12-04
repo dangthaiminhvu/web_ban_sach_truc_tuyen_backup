@@ -3,12 +3,55 @@ import { Box, Card, CardMedia, Chip, Typography } from "@mui/material";
 import BookActionButtons from "../BookActionButtons/BookActionButtons.tsx";
 import type { Book } from "../../../types/Book.ts";
 import baseImage from "../../../assets/test_product.png";
+// [NEW] Import Service
+import { cartService } from "../../../services/cartService";
+import { useNavigate } from "react-router-dom";
 
 const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
   book,
   onClick,
 }) => {
   const [hovered, setHovered] = useState(false);
+  
+  // [NEW] Logic xử lý thêm giỏ hàng
+  const navigate = useNavigate();
+  const handleAddToCart = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        if (window.confirm("Bạn cần đăng nhập để mua hàng. Đăng nhập ngay?")) {
+          navigate("/login");
+        }
+        return;
+      }
+      
+      const cartId = await cartService.getMyCartId();
+      if (!cartId) {
+        alert("Lỗi: Không tìm thấy giỏ hàng.");
+        return;
+      }
+
+      // book.price có thể undefined, fallback về 0
+      const finalPrice = book.price || 0;
+
+      const result = await cartService.addItem({
+        cartId: cartId,
+        bookId: book._id, 
+        quantity: 1,
+        price: finalPrice,
+      });
+
+      if (result.success) {
+        alert("✅ Đã thêm sản phẩm vào giỏ!");
+      } else {
+        alert("❌ Lỗi: " + result.message);
+      }
+    } catch (error: any) {
+      console.error("Lỗi handleAddToCart:", error);
+      alert("Có lỗi xảy ra.");
+    }
+  };
+  // --------------------------------
 
   return (
     <Card
@@ -62,7 +105,8 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
             className={hovered ? "show" : ""}
             onViewDetail={() => console.log("Xem chi tiết")}
             onPreview={() => console.log("Xem nhanh")}
-            onAddToCart={() => console.log("Thêm vào giỏ")}
+            // [NEW] GẮN HÀM XỬ LÝ VÀO ĐÂY
+            onAddToCart={handleAddToCart}
           />
         </Box>
       </Box>
@@ -115,7 +159,6 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
             const hasDiscount = discount > 0;
 
             if (hasOldPrice && hasDiscount) {
-              // Có đủ 3: oldPrice - price - discount với space-between
               return (
                 <>
                   <Typography
@@ -151,7 +194,6 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
                 </>
               );
             } else if (hasOldPrice) {
-              // Chỉ có oldPrice và price: oldPrice left - price right
               return (
                 <>
                   <Typography
@@ -177,7 +219,6 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
                 </>
               );
             } else if (hasDiscount) {
-              // Chỉ có price và discount: price left - discount right
               return (
                 <>
                   <Typography
@@ -204,7 +245,6 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
                 </>
               );
             } else {
-              // Chỉ có price: căn giữa
               return (
                 <Typography
                   sx={{
