@@ -208,7 +208,7 @@ export default function Checkout() {
   const handleVoucherApply = (voucherCode: string) => {
     // TODO: Xử lý áp dụng mã giảm giá
     console.log("Áp dụng mã giảm giá:", voucherCode);
-    alert(`Mã giảm giá "${voucherCode}" đang được xử lý`);
+    alert(`Tính năng đang được phát triển`);
   };
 
   if (!user) {

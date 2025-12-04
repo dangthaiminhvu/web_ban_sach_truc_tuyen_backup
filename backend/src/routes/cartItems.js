@@ -1,4 +1,5 @@
 import express from "express";
+import mongoose from "mongoose"; // Cần import để check ID
 import CartItem from "../models/CartItem.js";
 import Cart from "../models/Cart.js";
 import verifyToken from "../middlewares/verifyToken.js";
@@ -6,72 +7,45 @@ import verifyToken from "../middlewares/verifyToken.js";
 
 const router = express.Router();
 
-/**
- * @route   GET /api/cart-items
- * @desc    Lấy danh sách CartItem của user hiện tại
- * @access  Phụ thuộc permission "read" của resource "cartItems"
- */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("carts", "read"),
-  async (req, res) => {
-    try {
-      // Kiểm tra nếu user có quyền admin_panel read để lấy tất cả cart items
-      const hasAdminAccess =
-        req.user.role.permissions?.find((p) => p.resource === "admin_panel")
-          ?.read || false;
+// --- API THÊM SẢN PHẨM ---
+router.post("/", verifyToken, async (req, res) => {
+  try {
+    const { cartId, bookId, quantity, price } = req.body;
 
-      let items;
-      
-      if (hasAdminAccess) {
-        // Admin: Lấy tất cả cart items
-        items = await CartItem.find()
-          .populate("cartId", "accountId")
-          .populate("bookId", "title price coverImageUrl");
-      } else {
-        // User thường: Chỉ lấy cart items của chính mình
-        // Tìm cart của user hiện tại
-        const userCart = await Cart.findOne({ accountId: req.user._id });
-        
-        if (!userCart) {
-          // Nếu chưa có cart, trả về mảng rỗng
-          return res.status(200).json({ 
-            success: true, 
-            count: 0, 
-            data: [] 
-          });
-        }
-
-        // Lấy cart items của cart đó
-        items = await CartItem.find({ cartId: userCart._id })
-          .populate("cartId", "accountId")
-          .populate("bookId", "title price coverImageUrl");
-      }
-
-      res.status(200).json({ success: true, count: items.length, data: items });
-      await logService.info(
-        `User ${req.user.username} xem danh sách CartItem`,
-        req.user._id,
-        { count: items.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem danh sách CartItem`,
-        req.user?._id,
-        { error: err.message }
-      );
+    // 1. Kiểm tra kỹ định dạng ID (Để tránh lỗi CastError sập server)
+    if (!mongoose.Types.ObjectId.isValid(cartId) || !mongoose.Types.ObjectId.isValid(bookId)) {
+      return res.status(400).json({ 
+        success: false, 
+        message: "ID sản phẩm hoặc Giỏ hàng không hợp lệ (Không hỗ trợ dữ liệu mẫu ID ngắn)." 
+      });
     }
-  }
-);
 
-/**
- * @route   GET /api/cart-items/:id
- * @desc    Lấy chi tiết CartItem
- * @access  Owner hoặc dựa trên permission "read"
- */
-router.get("/:id", verifyToken, async (req, res) => {
+    // 2. Tìm giỏ hàng
+    const cart = await Cart.findById(cartId);
+    if (!cart) return res.status(404).json({ success: false, message: "Giỏ không tồn tại" });
+
+    // 3. Logic thêm/update
+    const existingItem = await CartItem.findOne({ cartId, bookId });
+    
+    if (existingItem) {
+      existingItem.quantity += quantity;
+      await existingItem.save();
+      return res.status(200).json({ success: true, message: "Đã cập nhật số lượng", data: existingItem });
+    }
+
+    const newItem = new CartItem({ cartId, bookId, quantity, price });
+    await newItem.save();
+
+    res.status(201).json({ success: true, message: "Thêm thành công", data: newItem });
+
+  } catch (err) {
+    console.error("Lỗi thêm cartItem:", err);
+    res.status(500).json({ success: false, message: "Lỗi server: " + err.message });
+  }
+});
+
+// --- CÁC API KHÁC (GET/PUT/DELETE) ---
+router.get("/", verifyToken, async (req, res) => {
   try {
     const item = await CartItem.findById(req.params.id)
       .populate("cartId", "accountId")
@@ -101,9 +75,12 @@ router.get("/:id", verifyToken, async (req, res) => {
   }
 });
 
-// --- API SỬA SỐ LƯỢNG (PUT) ---
+
 router.put("/:id", verifyToken, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ success: false, message: "ID không hợp lệ" });
+    }
     const updatedItem = await CartItem.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.status(200).json({ success: true, message: "Updated", data: updatedItem });
   } catch (err) {
@@ -111,9 +88,11 @@ router.put("/:id", verifyToken, async (req, res) => {
   }
 });
 
-// --- API XÓA (DELETE) ---
 router.delete("/:id", verifyToken, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ success: false, message: "ID không hợp lệ" });
+    }
     await CartItem.findByIdAndDelete(req.params.id);
     res.status(200).json({ success: true, message: "Deleted" });
   } catch (err) {

@@ -7,95 +7,51 @@ import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
 
-/**
- * @route   GET /api/carts
- * @desc    Lấy giỏ hàng của user hiện tại (hoặc tất cả nếu là admin)
- * @access  Phụ thuộc permission "read" của resource "carts"
- */
-router.get(
-  "/",
-  verifyToken,
-  checkPermission("carts", "read"),
-  async (req, res) => {
-    try {
-      // Kiểm tra nếu user có quyền admin_panel read để lấy tất cả carts
-      const hasAdminAccess =
-        req.user.role.permissions?.find((p) => p.resource === "admin_panel")
-          ?.read || false;
+// --- API LẤY GIỎ HÀNG ---
+router.get("/", verifyToken, checkPermission("carts", "read"), async (req, res) => {
+  try {
+    const userId = req.user._id;
+    // Tìm giỏ hàng của user
+    let carts = await Cart.find({ accountId: userId }).populate("accountId", "username email");
 
-      let carts;
-      if (hasAdminAccess) {
-        // Admin: Lấy tất cả carts
-        carts = await Cart.find().populate("accountId", "username email");
-      } else {
-        // User: Chỉ lấy cart của chính mình
-        const userCart = await Cart.findOne({ accountId: req.user._id })
-          .populate("accountId", "username email");
-        carts = userCart ? [userCart] : [];
-      }
+    // Lấy items và populate sách
+    const result = await Promise.all(carts.map(async (cart) => {
+      const items = await CartItem.find({ cartId: cart._id })
+        .populate("bookId", "title coverImage coverImageUrl price"); // Tự động map sang bảng Book
+      
+      return {
+        ...cart.toObject(),
+        items: items.map(item => ({
+          ...item.toObject(),
+          book: item.bookId // Mongoose tự gán object book vào đây
+        }))
+      };
+    }));
 
-      res.status(200).json({ success: true, count: carts.length, data: carts });
-      await logService.info(
-        `User ${req.user.username} xem danh sách giỏ`,
-        req.user._id,
-        { count: carts.length }
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(`Lỗi khi xem giỏ hàng`, req.user?._id, {
-        error: err.message,
-      });
-    }
+    res.status(200).json({
+      success: true,
+      totalCount: result.length,
+      data: result,
+    });
+
+  } catch (err) {
+    console.error("Lỗi lấy giỏ hàng:", err);
+    res.status(500).json({ success: false, message: err.message });
   }
-);
-
-/**
- * @route   GET /api/carts/:id
- * @desc    Lấy chi tiết 1 giỏ
- * @access  Owner hoặc dựa trên permission "read"
- */
-router.get(
-  "/:id",
-  verifyToken,
-  checkPermission("carts", "read"),
-  async (req, res) => {
-    try {
-      const cart = await Cart.findById(req.params.id).populate(
-        "accountId",
-        "username email"
-      );
-      if (!cart)
-        return res
-          .status(404)
-          .json({ success: false, message: "Không tìm thấy giỏ" });
-
-      // Nếu không phải ADMIN, chỉ owner mới truy cập
-      if (
-        req.user.role.name !== "ADMIN" &&
-        cart.accountId._id.toString() !== req.user._id.toString()
-      ) {
-        return res
-          .status(403)
-          .json({ success: false, message: "Không đủ quyền truy cập" });
-      }
-
-      res.status(200).json({ success: true, data: cart });
-      await logService.info(
-        `User ${req.user.username} xem chi tiết giỏ ${req.params.id}`,
-        req.user._id
-      );
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} xem chi tiết giỏ ${req.params.id}`,
-        req.user?._id,
-        { error: err.message }
-      );
-    }
-  }
-);
+});
 
 // --- CÁC ROUTE KHÁC GIỮ NGUYÊN ---
+router.get("/:id", verifyToken, checkPermission("carts", "read"), async (req, res) => {
+    try {
+      const cart = await Cart.findById(req.params.id);
+      if(!cart) return res.status(404).json({success: false, message: "Not found"});
+      const items = await CartItem.find({ cartId: cart._id }).populate("bookId");
+      res.status(200).json({ success: true, data: { ...cart.toObject(), items } });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 router.post("/", verifyToken, async (req, res) => {
   try {
     const existingCart = await Cart.findOne({ accountId: req.user._id });
