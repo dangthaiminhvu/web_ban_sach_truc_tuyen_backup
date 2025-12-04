@@ -2,102 +2,66 @@ import { AppConfig } from "../config/appConfig";
 import type { Cart } from "../types/Cart";
 
 export const cartService = {
-  /**
-   * Lấy tất cả carts (admin) hoặc cart của user hiện tại
-   */
-  getAll: async (): Promise<{
-    success: boolean;
-    data: Cart[];
-    count?: number;
-  }> => {
-    const res = await AppConfig.api.get(AppConfig.routes.carts);
+  get: async (page = 0, pageSize = 10, filters?: any) => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    const res = await AppConfig.api.get(`${AppConfig.routes.carts}${query}`);
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
-
-  /**
-   * Lấy cart theo ID
-   */
-  getById: async (id: string): Promise<{
-    success: boolean;
-    data: Cart;
-  }> => {
+  getById: async (id: string) => {
     const res = await AppConfig.api.get(`${AppConfig.routes.carts}/${id}`);
     return { success: true, data: res.data.data || res.data };
   },
-
-  /**
-   * Lấy cart của user hiện tại
-   */
-  getMyCart: async (): Promise<{
-    success: boolean;
-    data: Cart | null;
-  }> => {
-    try {
-      const res = await AppConfig.api.get(AppConfig.routes.carts);
-      const carts = Array.isArray(res.data?.data) ? res.data.data : [];
-      // Tìm cart của user hiện tại (thường là cart đầu tiên nếu user chỉ có 1 cart)
-      const myCart = carts.find(
-        (cart: Cart) =>
-          typeof cart.accountId === "object" &&
-          cart.accountId._id === localStorage.getItem("userId")
-      ) || carts[0] || null;
-      return { success: true, data: myCart };
-    } catch (error) {
-      return { success: false, data: null };
-    }
+  create: async (data: Partial<Cart>) => {
+    const res = await AppConfig.api.post(AppConfig.routes.carts, data);
+    return { success: true, data: res.data.data || res.data };
   },
-
-  /**
-   * Tạo cart mới cho user hiện tại
-   */
-  create: async (): Promise<{
-    success: boolean;
-    data: Cart;
-    message?: string;
-  }> => {
-    const res = await AppConfig.api.post(AppConfig.routes.carts);
-    return {
-      success: true,
-      data: res.data.data || res.data,
-      message: res.data.message,
-    };
+  update: async (id: string, data: Partial<Cart>) => {
+    const res = await AppConfig.api.put(`${AppConfig.routes.carts}/${id}`, data);
+    return { success: true, data: res.data.data || res.data };
   },
-
-  /**
-   * Cập nhật cart
-   */
-  update: async (
-    id: string,
-    data: Partial<Cart>
-  ): Promise<{
-    success: boolean;
-    data: Cart;
-    message?: string;
-  }> => {
-    const res = await AppConfig.api.put(
-      `${AppConfig.routes.carts}/${id}`,
-      data
-    );
-    return {
-      success: true,
-      data: res.data.data || res.data,
-      message: res.data.message,
-    };
-  },
-
-  /**
-   * Xóa cart
-   */
-  delete: async (id: string): Promise<{
-    success: boolean;
-    message?: string;
-  }> => {
+  delete: async (id: string) => {
     const res = await AppConfig.api.delete(`${AppConfig.routes.carts}/${id}`);
     return { success: true, message: res.data.message };
   },
-};
 
+  // --- CÁC HÀM QUAN TRỌNG (ĐÃ SỬA URL) ---
+
+  addItem: async (data: { cartId: string; bookId: string; quantity: number; price: number }) => {
+    try {
+      // URL đúng: /cart-items (vì base đã là /api)
+      const res = await AppConfig.api.post("/cart-items", data);
+      return { success: true, data: res.data.data, message: res.data.message };
+    } catch (error: any) {
+      console.error("Lỗi addItem:", error.response?.data || error.message);
+      return { success: false, message: error.response?.data?.message || "Lỗi kết nối server" };
+    }
+  },
+
+  updateItem: async (itemId: string, data: { quantity: number }) => {
+    const res = await AppConfig.api.put(`/cart-items/${itemId}`, data);
+    return { success: true, data: res.data.data || res.data };
+  },
+
+  deleteItem: async (itemId: string) => {
+    const res = await AppConfig.api.delete(`/cart-items/${itemId}`);
+    return { success: true, message: res.data.message };
+  },
+
+  getMyCartId: async (): Promise<string | null> => {
+    try {
+      const res = await cartService.get();
+      if (res.success && res.data.length > 0) return res.data[0]._id;
+      
+      const createRes = await cartService.create({});
+      if (createRes.success && createRes.data) return createRes.data._id;
+      return null;
+    } catch (error) {
+      console.error("Lỗi getMyCartId:", error);
+      return null;
+    }
+  }
+};

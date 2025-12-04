@@ -169,7 +169,7 @@ const Cart = () => {
 
   // --- TRƯỜNG HỢP 2: CÓ SẢN PHẨM (GIỮ NGUYÊN HTML/CSS BỐ CỤC) ---
   return (
-    <Container maxWidth="lg" sx={{ py: 4, minHeight: "80vh", backgroundColor: "white" }}>
+    <Container maxWidth="lg" sx={{ py: 4, backgroundColor: "white" }}>
       {/* Bảng danh sách sản phẩm */}
       <TableContainer 
         component={Paper} 

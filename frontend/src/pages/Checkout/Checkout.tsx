@@ -63,7 +63,7 @@ export default function Checkout() {
         setError(null);
         
         // Lấy cart items của user hiện tại
-        const response = await cartItemService.getMyCartItems();
+        const response = await cartItemService.getByAccount(user._id);
         
         if (response.success) {
           setCartItems(response.data);
@@ -109,13 +109,52 @@ export default function Checkout() {
   };
 
   const convertCartItemsToOrderDetails = (): OrderDetail[] => {
-    return cartItems.map((item) => ({
-      _id: item._id,
-      bookId: typeof item.bookId === "string" ? item.bookId : item.bookId._id,
-      book: typeof item.bookId === "object" ? item.bookId : undefined,
-      quantity: item.quantity,
-      price: item.price,
-    }));
+    return cartItems
+      .filter((item) => {
+        // Lọc các item hợp lệ có bookId
+        if (!item || !item.bookId) return false;
+        
+        // Kiểm tra bookId có hợp lệ không
+        if (typeof item.bookId === "string") return true;
+        if (typeof item.bookId === "object" && item.bookId !== null) {
+          return !!(item.bookId as any)._id || !!(item.bookId as any).id;
+        }
+        return false;
+      })
+      .map((item) => {
+        // Xử lý bookId an toàn
+        let bookId: string;
+        let book: any = undefined;
+
+        if (typeof item.bookId === "string") {
+          bookId = item.bookId;
+        } else if (item.bookId && typeof item.bookId === "object") {
+          // Nếu bookId là object (đã populate)
+          bookId = (item.bookId as any)._id || (item.bookId as any).id || "";
+          book = item.bookId;
+        } else {
+          // Fallback: thử lấy từ item.book nếu có
+          bookId = (item.book as any)?._id || "";
+          book = item.book;
+        }
+
+        const orderDetail: OrderDetail = {
+          bookId,
+          quantity: item.quantity,
+          price: item.price,
+        };
+
+        // Chỉ thêm _id và book nếu có
+        if (item._id) {
+          orderDetail._id = item._id;
+        }
+        if (book) {
+          orderDetail.book = book;
+        }
+
+        return orderDetail;
+      })
+      .filter((item) => !!item.bookId); // Loại bỏ các item không có bookId hợp lệ
   };
 
   // Điền thông tin từ user
@@ -192,6 +231,8 @@ export default function Checkout() {
 
       const response = await orderService.create(orderData);
       if (response.success) {
+        // Xóa cart items khỏi state (backend đã xóa trong database)
+        setCartItems([]);
         alert("Đặt hàng thành công!");
         navigate(`/order/${response.data._id}`);
       } else {
@@ -357,9 +398,9 @@ export default function Checkout() {
                         <Typography variant="body1" sx={{ fontWeight: 600 }}>
                           Giao hàng tận nơi
                         </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          15.000₫
-                        </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {calculateShippingFee("home").toLocaleString()}₫
+                      </Typography>
                       </Box>
                     }
                   />
@@ -372,7 +413,7 @@ export default function Checkout() {
                           Giao hỏa tốc
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                          30.000₫
+                        {calculateShippingFee("express").toLocaleString()}₫
                         </Typography>
                       </Box>
                     }
