@@ -8,7 +8,7 @@ const router = express.Router();
 
 /**
  * @route   GET /api/carts
- * @desc    Lấy danh sách tất cả giỏ
+ * @desc    Lấy giỏ hàng của user hiện tại (hoặc tất cả nếu là admin)
  * @access  Phụ thuộc permission "read" của resource "carts"
  */
 router.get(
@@ -17,7 +17,22 @@ router.get(
   checkPermission("carts", "read"),
   async (req, res) => {
     try {
-      const carts = await Cart.find().populate("accountId", "username email");
+      // Kiểm tra nếu user có quyền admin_panel read để lấy tất cả carts
+      const hasAdminAccess =
+        req.user.role.permissions?.find((p) => p.resource === "admin_panel")
+          ?.read || false;
+
+      let carts;
+      if (hasAdminAccess) {
+        // Admin: Lấy tất cả carts
+        carts = await Cart.find().populate("accountId", "username email");
+      } else {
+        // User: Chỉ lấy cart của chính mình
+        const userCart = await Cart.findOne({ accountId: req.user._id })
+          .populate("accountId", "username email");
+        carts = userCart ? [userCart] : [];
+      }
+
       res.status(200).json({ success: true, count: carts.length, data: carts });
       await logService.info(
         `User ${req.user.username} xem danh sách giỏ`,

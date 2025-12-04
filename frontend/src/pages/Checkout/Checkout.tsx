@@ -89,7 +89,21 @@ export default function Checkout() {
     }
   }, [hasFetched, loading, cartItems.length, user, navigate]);
 
-  // Helper functions
+  // Tính phí vận chuyển (dùng chung với OrderSummary)
+  const calculateShippingFee = (method: string): number => {
+    switch (method) {
+      case "home":
+        return 15000; 
+      case "express":
+        return 30000; 
+      case "store":
+        return 0;
+      default:
+        return 0;
+    }
+  };
+
+  // Tính tổng tiền hàng
   const calculateSubtotal = () => {
     return cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   };
@@ -117,7 +131,7 @@ export default function Checkout() {
   useEffect(() => {
     if (cartItems.length > 0 && user) {
       const subtotal = calculateSubtotal();
-      const shippingFee = 15000;
+      const shippingFee = calculateShippingFee(deliveryMethod);
       const totalAmount = subtotal + shippingFee;
 
       setTempOrder({
@@ -134,7 +148,7 @@ export default function Checkout() {
     } else if (!loading) {
       setTempOrder(null);
     }
-  }, [user, fullName, cartItems, loading]);
+  }, [user, fullName, cartItems, loading, deliveryMethod]);
 
 
   const handlePlaceOrder = async () => {
@@ -156,12 +170,14 @@ export default function Checkout() {
       return;
     }
     if (!user) return;
-
+    if (!tempOrder) {
+      alert("Vui lòng đợi giỏ hàng tải xong");
+      return;
+    }
 
     const shippingAddress = `${streetAddress}, ${province}, Vietnam`;
-    const subtotal = calculateSubtotal();
-    const shippingFee = 15000;
-    const totalAmount = subtotal + shippingFee;
+    // Sử dụng totalAmount từ tempOrder thay vì tính lại
+    const totalAmount = tempOrder.totalAmount;
 
     setIsSubmitting(true);
     try {
@@ -465,6 +481,7 @@ export default function Checkout() {
           {tempOrder && (
             <OrderSummary
               order={tempOrder}
+              deliveryMethod={deliveryMethod} 
               showVoucher={true}
               showPlaceOrderButton={true}
               onPlaceOrder={handlePlaceOrder}

@@ -9,7 +9,7 @@ const router = express.Router();
 
 /**
  * @route   GET /api/cart-items
- * @desc    Lấy danh sách tất cả CartItem
+ * @desc    Lấy danh sách CartItem của user hiện tại
  * @access  Phụ thuộc permission "read" của resource "cartItems"
  */
 router.get(
@@ -18,9 +18,38 @@ router.get(
   checkPermission("cartItems", "read"),
   async (req, res) => {
     try {
-      const items = await CartItem.find()
-        .populate("cartId", "accountId")
-        .populate("bookId", "title price");
+      // Kiểm tra nếu user có quyền admin_panel read để lấy tất cả cart items
+      const hasAdminAccess =
+        req.user.role.permissions?.find((p) => p.resource === "admin_panel")
+          ?.read || false;
+
+      let items;
+      
+      if (hasAdminAccess) {
+        // Admin: Lấy tất cả cart items
+        items = await CartItem.find()
+          .populate("cartId", "accountId")
+          .populate("bookId", "title price coverImageUrl");
+      } else {
+        // User thường: Chỉ lấy cart items của chính mình
+        // Tìm cart của user hiện tại
+        const userCart = await Cart.findOne({ accountId: req.user._id });
+        
+        if (!userCart) {
+          // Nếu chưa có cart, trả về mảng rỗng
+          return res.status(200).json({ 
+            success: true, 
+            count: 0, 
+            data: [] 
+          });
+        }
+
+        // Lấy cart items của cart đó
+        items = await CartItem.find({ cartId: userCart._id })
+          .populate("cartId", "accountId")
+          .populate("bookId", "title price coverImageUrl");
+      }
+
       res.status(200).json({ success: true, count: items.length, data: items });
       await logService.info(
         `User ${req.user.username} xem danh sách CartItem`,
@@ -47,7 +76,7 @@ router.get("/:id", verifyToken, async (req, res) => {
   try {
     const item = await CartItem.findById(req.params.id)
       .populate("cartId", "accountId")
-      .populate("bookId", "title price");
+      .populate("bookId", "title price coverImageUrl");
     if (!item)
       return res
         .status(404)
