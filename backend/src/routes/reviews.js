@@ -5,11 +5,10 @@ import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
-
 /**
- * @route GET /api/reviews
- * @desc Lấy danh sách tất cả đánh giá
- * @access Public
+ * @route   GET /api/reviews
+ * @desc    Lấy danh sách đánh giá + filter cực mạnh (tối ưu index)
+ * @access  Public
  */
 router.get("/", async (req, res) => {
   try {
@@ -29,102 +28,125 @@ router.get("/", async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Build dynamic match
-    const matchStage = {};
+    // === 1. Filter TRƯỚC lookup (chỉ dùng field gốc của Review) → dùng được index ===
+    const preLookupFilters = [];
 
-    // Search text fields
+    // Global search trên comment (field gốc)
     if (search) {
-      matchStage.$or = [{ comment: { $regex: search, $options: "i" } }];
+      preLookupFilters.push({
+        comment: { $regex: search, $options: "i" },
+      });
     }
-    if (comment) matchStage.comment = { $regex: comment, $options: "i" };
 
-    // Range numeric filters helper
-    const addRangeFilter = (field, min, max) => {
-      if (min || max) {
-        matchStage[field] = {};
-        if (min)
-          matchStage[field].$gte =
-            field === "rating" ? parseFloat(min) : new Date(min);
-        if (max)
-          matchStage[field].$lte =
-            field === "rating" ? parseFloat(max) : new Date(max);
+    if (comment) {
+      preLookupFilters.push({
+        comment: { $regex: comment, $options: "i" },
+      });
+    }
+
+    // Range filters (rating, createdAt, updatedAt là field gốc → để trước)
+    const addRange = (field, min, max, isRating = false) => {
+      if (min !== undefined || max !== undefined) {
+        const range = {};
+        if (min !== undefined)
+          range.$gte = isRating ? parseFloat(min) : new Date(min);
+        if (max !== undefined)
+          range.$lte = isRating ? parseFloat(max) : new Date(max);
+        preLookupFilters.push({ [field]: range });
       }
     };
 
-    addRangeFilter("rating", minRating, maxRating);
-    addRangeFilter("createdAt", minCreatedAt, maxCreatedAt);
-    addRangeFilter("updatedAt", minUpdatedAt, maxUpdatedAt);
+    addRange("rating", minRating, maxRating, true);
+    addRange("createdAt", minCreatedAt, maxCreatedAt);
+    addRange("updatedAt", minUpdatedAt, maxUpdatedAt);
 
-    // Lookup stages
-    const lookups = [
-      {
-        from: "books",
-        localField: "bookId",
-        foreignField: "_id",
-        as: "book",
-      },
-      {
-        from: "accounts",
-        localField: "accountId",
-        foreignField: "_id",
-        as: "account",
-      },
-    ];
+    const preMatch =
+      preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
 
-    const lookupStages = lookups.flatMap((l) => [
-      { $lookup: l },
-      { $unwind: { path: `$${l.as}`, preserveNullAndEmptyArrays: true } },
-    ]);
+    // === 2. Filter SAU lookup (dùng field từ book và account) ===
+    const postLookupFilters = [];
 
-    // Kết hợp search + column filters
-    const filters = [];
-
-    // search text
+    // Search toàn cục trên book.title và account.username
     if (search) {
-      filters.push({
-        $or: [{ comment: { $regex: search, $options: "i" } }],
+      postLookupFilters.push({
+        $or: [
+          { "book.title": { $regex: search, $options: "i" } },
+          { "account.username": { $regex: search, $options: "i" } },
+        ],
       });
     }
 
-    // column filters
-    if (bookTitle)
-      filters.push({
+    if (bookTitle) {
+      postLookupFilters.push({
         "book.title": { $regex: bookTitle, $options: "i" },
       });
-    if (accountName)
-      filters.push({
-        $or: [{ "account.userName": { $regex: accountName, $options: "i" } }],
-      });
-
-    if (filters.length > 0) {
-      matchStage.$and = filters;
     }
 
-    const result = await Review.aggregate([
-      ...lookupStages,
-      { $match: matchStage },
-      { $sort: { orderDate: -1 } },
+    if (accountName) {
+      postLookupFilters.push({
+        "account.username": { $regex: accountName, $options: "i" },
+      });
+    }
+
+    const postMatch =
+      postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+    // === 3. Pipeline ===
+    const pipeline = [
+      // Lọc trước → dùng index → siêu nhanh
+      { $match: preMatch },
+
+      // Lookup book + account
+      {
+        $lookup: {
+          from: "books",
+          localField: "bookId",
+          foreignField: "_id",
+          as: "book",
+        },
+      },
+      { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
+
+      {
+        $lookup: {
+          from: "accounts",
+          localField: "accountId",
+          foreignField: "_id",
+          as: "account",
+        },
+      },
+      { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
+
+      // Lọc sau lookup
+      ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+
+      // Sắp xếp
+      { $sort: { createdAt: -1 } },
+
+      // Phân trang
       {
         $facet: {
           metadata: [{ $count: "total" }],
           data: [{ $skip: page * pageSize }, { $limit: pageSize }],
         },
       },
-    ]);
+    ];
 
-    const total =
-      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const result = await Review.aggregate(pipeline);
+    const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({
       success: true,
       totalCount: total,
-      data: result[0].data,
+      data: result[0].data || [],
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error(err);
     await logService.error(`Lỗi khi xem danh sách đánh giá`, null, {
       error: err.message,
+      stack: err.stack,
     });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

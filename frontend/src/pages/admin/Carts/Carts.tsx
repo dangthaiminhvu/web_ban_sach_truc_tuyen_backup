@@ -25,6 +25,7 @@ import CartItemViewModal from "./components/CartItemViewModal/CartItemViewModal.
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Eye, Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider.tsx";
 
 const Carts: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -54,6 +55,8 @@ const Carts: React.FC = () => {
   const [editData, setEditData] = useState<Cart | null>(null);
   const [openDetailModal, setOpenDetailModal] = useState(false);
   const [selectedCart, setSelectedCart] = useState<Cart | null>(null);
+
+  const notification = useNotification();
 
   // Debounce search
   useEffect(() => {
@@ -96,8 +99,14 @@ const Carts: React.FC = () => {
         setCarts(mapped);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi khi tải giỏ hàng:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách giỏ hàng."
+      );
     } finally {
       setLoading(false);
     }
@@ -134,11 +143,26 @@ const Carts: React.FC = () => {
       return;
     try {
       for (const id of selectedIds) await cartService.delete(id);
+
+      const deletedCount = selectedIds.length;
+
       setCarts((prev) => prev.filter((c) => !selectedIds.includes(c._id)));
       setSelectedIds([]);
-      setTotalCount((prev) => prev - selectedIds.length);
-    } catch (err) {
-      alert("Xóa thất bại!");
+      setTotalCount((prev) => prev - deletedCount);
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} giỏ hàng.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa giỏ hàng:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

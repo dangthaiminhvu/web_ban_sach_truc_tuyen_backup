@@ -19,6 +19,7 @@ import BookCoverAddModal from "./components/BookCoverAddModal/BookCoverAddModal"
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Filter, Pencil, Plus, X } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const BookCovers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -41,6 +42,8 @@ const BookCovers: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
+  const notification = useNotification();
+
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -53,8 +56,14 @@ const BookCovers: React.FC = () => {
         setItems(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải loại bìa:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách loại bìa."
+      );
     } finally {
       setLoading(false);
     }
@@ -93,14 +102,25 @@ const BookCovers: React.FC = () => {
     if (!window.confirm("Bạn có chắc muốn xóa các loại bìa đã chọn?")) return;
 
     try {
-      for (const id of selectedIds) {
-        await bookCoverService.delete(id);
-      }
+      await Promise.all(selectedIds.map((id) => bookCoverService.delete(id)));
+
+      const deletedCount = selectedIds.length;
       setItems((prev) => prev.filter((b) => !selectedIds.includes(b._id)));
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} loại bìa.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa loại bìa:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 
@@ -155,7 +175,7 @@ const BookCovers: React.FC = () => {
       },
     ];
 
-    if (can("book-covers", "update")) {
+    if (can("books", "update")) {
       baseColumns.push({
         id: "actions",
         label: "Sửa",

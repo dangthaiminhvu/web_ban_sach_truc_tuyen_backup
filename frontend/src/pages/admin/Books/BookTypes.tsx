@@ -18,6 +18,7 @@ import BookTypeAddModal from "./components/BookTypeAddModal/BookTypeAddModal";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Filter, Pencil, Plus, X } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const BookTypes: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -45,6 +46,8 @@ const BookTypes: React.FC = () => {
   const [parentFilterLoading, setParentFilterLoading] = useState(false);
   const [parentFilterInput, setParentFilterInput] = useState("");
 
+  const notification = useNotification();
+
   // Debounce cho ô tìm thể loại cha trong filter
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -59,9 +62,15 @@ const BookTypes: React.FC = () => {
               search: parentFilterInput || undefined,
             });
             setParentFilterOptions(res.data || []);
-          } catch (err) {
-            console.error(err);
+          } catch (err: any) {
+            console.error("Lỗi tải danh sách parent:", err);
             setParentFilterOptions([]);
+
+            notification.showModal(
+              "error",
+              "Lỗi!",
+              err?.message || "Không tải được danh sách parent."
+            );
           } finally {
             setParentFilterLoading(false);
           }
@@ -85,8 +94,14 @@ const BookTypes: React.FC = () => {
         setBookTypes(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải thể loại:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách thể loại."
+      );
     } finally {
       setLoading(false);
     }
@@ -122,14 +137,25 @@ const BookTypes: React.FC = () => {
     if (!window.confirm("Bạn có chắc muốn xóa các thể loại sách đã chọn?"))
       return;
     try {
-      for (const id of selectedIds) {
-        await bookTypeService.delete(id);
-      }
+      await Promise.all(selectedIds.map((id) => bookTypeService.delete(id)));
+
+      const deletedCount = selectedIds.length;
       setBookTypes((prev) => prev.filter((b) => !selectedIds.includes(b._id)));
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} thể loại sách.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa thể loại sách:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

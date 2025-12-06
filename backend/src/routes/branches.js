@@ -8,44 +8,23 @@ const router = express.Router();
 
 /**
  * @route   GET /api/branches
- * @desc    Lấy danh sách tất cả chi nhánh kèm thông tin công ty.
- *          API hỗ trợ tìm kiếm theo nhiều trường (name, email, phone, address),
- *          lọc theo trạng thái (status), lọc theo tên công ty (companyName),
- *          và tìm kiếm toàn diện (search).
- *
- *          Quá trình xử lý gồm:
- *          1. Xây dựng điều kiện lọc ban đầu bằng khối lệnh `$match`
- *             để lọc trực tiếp trên collection branches theo các trường
- *             name/email/address/phone/status.
- *
- *          2. Thực hiện `$lookup` sang bảng companies để lấy thông tin công ty
- *             thông qua khóa ngoại `companyId`.
- *
- *          3. Lọc tiếp theo tên công ty bằng khối `$match` thứ hai (sau lookup)
- *             với điều kiện `"company.name"`.
- *
- *          4. Phân trang và tính tổng số bản ghi bằng khối `$facet`,
- *             trong đó:
- *               - `metadata`: sử dụng `$count` để đếm tổng số bản ghi sau khi lọc.
- *               - `data`: sử dụng `$skip` và `$limit` để trả về trang dữ liệu mong muốn.
- *
- *          5. Trả về kết quả gồm tổng số bản ghi (totalCount) và danh sách chi nhánh.
- *
- * @access  Không yêu cầu quyền gì.
+ * @desc    Lấy danh sách chi nhánh + lọc động + phân trang
+ * @access  Private (nên thêm verifyToken nếu cần)
  */
-
 router.get("/", async (req, res) => {
   try {
     const { search, name, address, phone, email, status, companyName } =
       req.query;
+
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
-    const matchStage = {};
-    const filters = [];
 
-    // Search text fields
+    // === 1. Filter TRƯỚC lookup (field gốc của Branch) ===
+    const preLookupFilters = [];
+
+    // Global search
     if (search) {
-      filters.push({
+      preLookupFilters.push({
         $or: [
           { name: { $regex: search, $options: "i" } },
           { address: { $regex: search, $options: "i" } },
@@ -55,17 +34,37 @@ router.get("/", async (req, res) => {
       });
     }
 
-    if (name) filters.push({ name: { $regex: name, $options: "i" } });
-    if (address) filters.push({ address: { $regex: address, $options: "i" } });
-    if (phone) filters.push({ phone: { $regex: phone, $options: "i" } });
-    if (email) filters.push({ email: { $regex: email, $options: "i" } });
-    if (status) filters.push({ status: status.toUpperCase() });
+    // Filter từng cột
+    if (name) preLookupFilters.push({ name: { $regex: name, $options: "i" } });
+    if (address)
+      preLookupFilters.push({ address: { $regex: address, $options: "i" } });
+    if (phone)
+      preLookupFilters.push({ phone: { $regex: phone, $options: "i" } });
+    if (email)
+      preLookupFilters.push({ email: { $regex: email, $options: "i" } });
+    if (status) preLookupFilters.push({ status: status.toUpperCase() });
 
-    if (filters.length > 0) {
-      matchStage.$and = filters;
+    // Tạo matchStage đúng cách (xử lý cả trường hợp chỉ có 1 filter)
+    const preMatch =
+      preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+    // === 2. Filter SAU lookup (company.name) ===
+    const postLookupFilters = [];
+
+    if (companyName) {
+      postLookupFilters.push({
+        "company.name": { $regex: companyName, $options: "i" },
+      });
     }
 
-    const lookupStages = [
+    const postMatch =
+      postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+    // === 3. Pipeline ===
+    const pipeline = [
+      { $match: preMatch },
+
+      // Join với Company
       {
         $lookup: {
           from: "companies",
@@ -74,27 +73,15 @@ router.get("/", async (req, res) => {
           as: "company",
         },
       },
-      {
-        $unwind: { path: "$company", preserveNullAndEmptyArrays: true },
-      },
-    ];
+      { $unwind: { path: "$company", preserveNullAndEmptyArrays: true } },
 
-    const postLookupMatch = {};
+      // Lọc theo tên công ty (nếu có)
+      ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
 
-    if (companyName) {
-      postLookupMatch["company.name"] = {
-        $regex: companyName,
-        $options: "i",
-      };
-    }
+      // Sắp xếp theo createdAt (Branch không có orderDate)
+      { $sort: { createdAt: -1 } },
 
-    const pipeline = [
-      { $match: matchStage },
-      ...lookupStages,
-      ...(Object.keys(postLookupMatch).length > 0
-        ? [{ $match: postLookupMatch }]
-        : []),
-      { $sort: { orderDate: -1 } },
+      // Phân trang
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -102,20 +89,22 @@ router.get("/", async (req, res) => {
         },
       },
     ];
+
     const result = await Branch.aggregate(pipeline);
-    const total =
-      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({
       success: true,
       totalCount: total,
-      data: result[0].data,
+      data: result[0].data || [],
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error(err);
     await logService.error(`Lỗi khi xem danh sách chi nhánh`, null, {
       error: err.message,
+      stack: err.stack,
     });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

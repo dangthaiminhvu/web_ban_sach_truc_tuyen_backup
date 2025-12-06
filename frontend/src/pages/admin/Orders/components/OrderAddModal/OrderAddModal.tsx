@@ -28,6 +28,7 @@ import { orderDetailService } from "../../../../../services/orderDetailService";
 import { DateTimePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface OrderAddModalProps {
   open: boolean;
@@ -68,6 +69,8 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
   const [removedDetailIds, setRemovedDetailIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<any>({});
 
+  const notification = useNotification();
+
   const validate = () => {
     const errs: any = {};
 
@@ -100,8 +103,6 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       // price: không âm
       if (d.price == null || d.price < 0)
         errs[`orderDetails.${index}.price`] = "Giá không được âm";
-
-      // Optional: text book title, mô tả ... nếu có thể
     });
 
     return errs;
@@ -117,13 +118,16 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
           bookService.getAll(),
         ]);
 
-        console.log("DEBUG users:", userRes?.data);
-        console.log("DEBUG books count:", bookRes?.data?.length);
-
         setUsers(userRes?.data || []);
         setBooks(bookRes?.data || []);
-      } catch (err) {
-        console.error(err);
+      } catch (err: any) {
+        console.error("Lỗi khi tải dữ liệu:", err);
+
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message || "Không tải được dữ liệu người dùng hoặc sách."
+        );
       }
     };
 
@@ -280,10 +284,21 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
         await orderDetailService.delete(id);
       }
 
+      notification.showModal(
+        "success",
+        "Thành công!",
+        orderId ? "Cập nhật đơn hàng thành công." : "Tạo đơn hàng thành công."
+      );
       onSuccess?.();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Submit error:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không thể lưu đơn hàng. Vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }

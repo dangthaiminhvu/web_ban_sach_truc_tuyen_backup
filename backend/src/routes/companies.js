@@ -5,11 +5,10 @@ import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
-
 /**
  * @route   GET /api/companies
- * @desc    Lấy danh sách tất cả công ty
- * @access  Phụ thuộc permission "read" của resource "companies"
+ * @desc    Lấy danh sách công ty + lọc động + phân trang
+ * @access  Protected (tùy bạn thêm verifyToken + permission nếu cần)
  */
 router.get("/", async (req, res) => {
   try {
@@ -27,34 +26,10 @@ router.get("/", async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Build dynamic match
-    const matchStage = {};
-
-    // Search text fields
-    if (search) {
-      matchStage.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { taxCode: { $regex: search, $options: "i" } },
-        { description: { $regex: search, $options: "i" } },
-        { storeAddress: { $regex: search, $options: "i" } },
-        { mainPhone: { $regex: search, $options: "i" } },
-        { mainEmail: { $regex: search, $options: "i" } },
-      ];
-    }
-    if (name) matchStage.name = { $regex: name, $options: "i" };
-    if (taxCode) matchStage.taxCode = { $regex: taxCode, $options: "i" };
-    if (description)
-      matchStage.description = { $regex: description, $options: "i" };
-    if (storeAddress)
-      matchStage.storeAddress = { $regex: storeAddress, $options: "i" };
-    if (mainPhone) matchStage.mainPhone = { $regex: mainPhone, $options: "i" };
-    if (mainEmail) matchStage.mainEmail = { $regex: mainEmail, $options: "i" };
-    if (status) matchStage.status = status.toUpperCase();
-
-    // Kết hợp search + column filters
+    // Mảng chứa tất cả điều kiện lọc
     const filters = [];
 
-    // search text
+    // 1. Global search trên nhiều field
     if (search) {
       filters.push({
         $or: [
@@ -68,14 +43,36 @@ router.get("/", async (req, res) => {
       });
     }
 
-    // column filters
-    if (filters.length > 0) {
-      matchStage.$and = filters;
+    // 2. Filter theo từng cột cụ thể
+    if (name) {
+      filters.push({ name: { $regex: name, $options: "i" } });
+    }
+    if (taxCode) {
+      filters.push({ taxCode: { $regex: taxCode, $options: "i" } });
+    }
+    if (description) {
+      filters.push({ description: { $regex: description, $options: "i" } });
+    }
+    if (storeAddress) {
+      filters.push({ storeAddress: { $regex: storeAddress, $options: "i" } });
+    }
+    if (mainPhone) {
+      filters.push({ mainPhone: { $regex: mainPhone, $options: "i" } });
+    }
+    if (mainEmail) {
+      filters.push({ mainEmail: { $regex: mainEmail, $options: "i" } });
+    }
+    if (status) {
+      filters.push({ status: status.toUpperCase() });
     }
 
+    // 3. Tạo match stage cuối cùng
+    const matchStage = filters.length > 0 ? { $and: filters } : {};
+
+    // 4. Aggregation pipeline (không cần lookup)
     const result = await Company.aggregate([
       { $match: matchStage },
-      { $sort: { orderDate: -1 } },
+      { $sort: { createdAt: -1 } }, // Dùng createdAt thay vì orderDate (Company không có orderDate)
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -84,19 +81,20 @@ router.get("/", async (req, res) => {
       },
     ]);
 
-    const total =
-      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({
       success: true,
       totalCount: total,
-      data: result[0].data,
+      data: result[0].data || [],
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error(err);
     await logService.error(`Lỗi khi xem danh sách công ty`, null, {
       error: err.message,
+      stack: err.stack,
     });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

@@ -19,13 +19,15 @@ import { uploadFile } from "../../../services/uploadService";
 import { accountService } from "../../../services/accountService";
 import type { Post } from "../../../types/Post";
 import type { Account } from "../../../types/Account";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const PostEditor: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
   const navigate = useNavigate();
+  const notification = useNotification();
 
-  // 🔹 State lưu user hiện tại
+  // State lưu user hiện tại
   const [currentUser, setCurrentUser] = useState<Account | null>(() => {
     const stored = localStorage.getItem("user");
     return stored ? JSON.parse(stored) : null;
@@ -86,8 +88,14 @@ const PostEditor: React.FC = () => {
         const list = await accountService.getListForFilter();
         // list: { _id, name }[]
         setAuthorOptions(list.map((u) => ({ _id: u._id, username: u.name })));
-      } catch (err) {
+      } catch (err: any) {
         console.error(err);
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message ||
+            "Không thể tải danh sách tác giả có quyền update post."
+        );
       }
     };
     fetchAuthors();
@@ -127,11 +135,19 @@ const PostEditor: React.FC = () => {
             type: res.data.type || "BOOK REVIEWS",
           });
         } else {
-          alert("Không tải được bài viết!");
+          notification.showModal(
+            "error",
+            "Lỗi!",
+            res.message || "Không tải được bài viết!"
+          );
         }
-      } catch (err) {
-        console.error("❌ Lỗi khi tải bài viết:", err);
-        alert("Lỗi khi tải bài viết!");
+      } catch (err: any) {
+        console.error("Lỗi khi tải bài viết:", err);
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message || "Lỗi khi tải bài viết!"
+        );
       } finally {
         setLoading(false);
       }
@@ -155,6 +171,7 @@ const PostEditor: React.FC = () => {
   ) => {
     const files = e.target.files;
     if (!files?.length) return;
+
     try {
       setUploading(true);
       const uploaded = await uploadFile(files[0]);
@@ -170,8 +187,14 @@ const PostEditor: React.FC = () => {
           }<p><img src="${url}" alt="image" /></p>`,
         }));
       }
-    } catch (err) {
-      console.error("❌ Upload ảnh lỗi:", err);
+    } catch (err: any) {
+      console.error("Upload ảnh lỗi:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Upload ảnh thất bại. Vui lòng thử lại."
+      );
     } finally {
       setUploading(false);
     }
@@ -222,16 +245,31 @@ const PostEditor: React.FC = () => {
 
       if (isEdit) {
         await postService.update(id!, payload);
-        alert("Bài viết đã được cập nhật thành công!");
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Bài viết đã được cập nhật thành công."
+        );
       } else {
         await postService.create(payload);
-        alert("Bài viết đã được tạo thành công!");
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Bài viết đã được tạo thành công."
+        );
       }
 
       navigate("/admin/posts");
-    } catch (err) {
-      console.error("❌ Lỗi khi lưu bài viết:", err);
-      alert("Đã xảy ra lỗi khi lưu bài viết!");
+    } catch (err: any) {
+      console.error("Lỗi khi lưu bài viết:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Lỗi khi lưu bài viết."
+      );
     } finally {
       setLoading(false);
     }

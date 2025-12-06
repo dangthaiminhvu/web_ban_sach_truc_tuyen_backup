@@ -1,4 +1,3 @@
-// 📁 src/services/cartItemService.ts
 import { AppConfig } from "../config/appConfig";
 import type { CartItem } from "../types/CartItem";
 

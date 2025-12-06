@@ -7,8 +7,6 @@ import {
   Button,
   TextField,
   CircularProgress,
-  Snackbar,
-  Alert,
   Grid,
   Box,
   Typography,
@@ -16,6 +14,7 @@ import {
 import type { BookCover } from "../../../../../types/BookCover";
 import { bookCoverService } from "../../../../../services/bookCoverService";
 import { uploadFile } from "../../../../../services/uploadService";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface Props {
   open: boolean;
@@ -36,13 +35,10 @@ const BookCoverModal: React.FC<Props> = ({
     imageUrl: "",
   });
 
+  const notification = useNotification();
+
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: "success" | "error";
-  }>({ open: false, message: "", severity: "success" });
 
   const [errors, setErrors] = useState<any>({});
 
@@ -53,8 +49,22 @@ const BookCoverModal: React.FC<Props> = ({
       newErrors.name = "Tên loại bìa là bắt buộc";
     }
 
-    if (formData.description && formData.description.length < 3) {
-      newErrors.description = "Mô tả phải có ít nhất 3 ký tự";
+    if (
+      formData.name &&
+      formData.name.length < 3 &&
+      formData.name.length > 400
+    ) {
+      newErrors.description =
+        "Tên loại bìa phải có ít nhất 3 ký tự và không vượt quá 400 ký tự";
+    }
+
+    if (
+      formData.description &&
+      formData.description.length < 3 &&
+      formData.description.length > 400
+    ) {
+      newErrors.description =
+        "Mô tả phải có ít nhất 3 ký tự và không vượt quá 400 ký tự";
     }
 
     if (formData.imageUrl && formData.imageUrl.length < 5) {
@@ -88,12 +98,12 @@ const BookCoverModal: React.FC<Props> = ({
         ...prev,
         imageUrl: uploaded.file || uploaded.url,
       }));
-    } catch (err) {
-      setSnackbar({
-        open: true,
-        message: "Upload ảnh thất bại",
-        severity: "error",
-      });
+    } catch (err: any) {
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Upload ảnh thất bại."
+      );
     } finally {
       setUploading(false);
     }
@@ -115,27 +125,27 @@ const BookCoverModal: React.FC<Props> = ({
       else res = await bookCoverService.create(payload);
 
       if (res.success) {
-        setSnackbar({
-          open: true,
-          message: editData ? "Cập nhật thành công" : "Thêm thành công",
-          severity: "success",
-        });
+        notification.showModal(
+          "success",
+          "Thành công!",
+          editData ? "Cập nhật loại bìa thành công" : "Thêm loại bìa thành công"
+        );
 
         onSuccess?.();
         onClose();
       } else {
-        setSnackbar({
-          open: true,
-          message: res.message || "Có lỗi xảy ra",
-          severity: "error",
-        });
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          res.message || "Có lỗi xảy ra khi lưu loại bìa"
+        );
       }
     } catch (err: any) {
-      setSnackbar({
-        open: true,
-        message: err.message || "Lỗi khi lưu loại bìa",
-        severity: "error",
-      });
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err.message || "Có lỗi xảy ra khi lưu loại bìa"
+      );
     } finally {
       setLoading(false);
     }
@@ -253,16 +263,6 @@ const BookCoverModal: React.FC<Props> = ({
           </Button>
         </DialogActions>
       </Dialog>
-
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-      >
-        <Alert severity={snackbar.severity} sx={{ width: "100%" }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
     </>
   );
 };

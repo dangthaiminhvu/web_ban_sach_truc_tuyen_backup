@@ -10,6 +10,7 @@ import { roleService } from "../../../services/roleService";
 import RoleAddModal from "./components/RoleAddModal/RoleAddModal";
 import { usePermissions } from "../../../hooks/usePermissions";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const resources = [
   "accounts",
@@ -47,15 +48,29 @@ const Roles: React.FC = () => {
   const [permissions, setPermissions] = useState<Record<string, Permission>>(
     {}
   );
+  const notification = useNotification();
 
-  // fetch all roles
+  /// fetch all roles
   const fetchRoles = async () => {
     setLoading(true);
     try {
       const res = await roleService.getAll();
-      if (res.success) setRoles(res.data);
-    } catch (err) {
-      console.error("Lỗi tải role:", err);
+      if (res.success) {
+        setRoles(res.data);
+      } else {
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          res.message || "Không thể tải danh sách quyền."
+        );
+      }
+    } catch (err: any) {
+      const errorMessage =
+        err.response?.data?.message ||
+        err.message ||
+        "Không thể tải danh sách quyền.";
+
+      notification.showModal("error", "Lỗi!", errorMessage);
     } finally {
       setLoading(false);
     }
@@ -68,15 +83,24 @@ const Roles: React.FC = () => {
   const handleDeleteSelectedRoles = async () => {
     if (selectedIds.length === 0) return;
     if (!window.confirm("Bạn có chắc muốn xóa các Role đã chọn?")) return;
+
     try {
-      for (const id of selectedIds) {
-        await roleService.delete(id); // cần có roleService tương tự bookTypeService
-      }
-      fetchRoles(); // refresh lại danh sách
+      await Promise.all(selectedIds.map((id) => roleService.delete(id)));
+
+      // Refresh danh sách
+      fetchRoles();
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa ${selectedIds.length} Role.`
+      );
+    } catch (err: any) {
+      const errorMessage =
+        err.response?.data?.message || err.message || "Không thể xóa Role.";
+
+      notification.showModal("error", "Lỗi!", errorMessage);
     }
   };
 
@@ -131,26 +155,45 @@ const Roles: React.FC = () => {
       },
     }));
   };
-
   const handleSaveRole = async () => {
     try {
       setLoading(true);
       const permsArray = Object.values(permissions);
+
       if (editingRole) {
         await roleService.update(editingRole._id!, {
           name: roleName.toUpperCase(),
           permissions: permsArray,
         });
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Cập nhật vai trò thành công."
+        );
       } else {
         await roleService.create({
           name: roleName.toUpperCase(),
           permissions: permsArray,
         });
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Tạo vai trò mới thành công."
+        );
       }
+
       setOpenModal(false);
       fetchRoles();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi lưu role:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không thể lưu vai trò. Vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }

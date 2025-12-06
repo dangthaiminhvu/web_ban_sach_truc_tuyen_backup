@@ -21,6 +21,7 @@ import { usePermissions } from "../../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../../themes/theme";
 import { companyService } from "../../../../services/companyService";
+import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 
 const DistributorPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -52,6 +53,8 @@ const DistributorPage: React.FC = () => {
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Distributor | null>(null);
   const [companyNames, setCompanyNames] = useState<Record<string, string>>({});
+
+  const notification = useNotification();
 
   // Debounce search
   useEffect(() => {
@@ -121,8 +124,14 @@ const DistributorPage: React.FC = () => {
 
         setCompanyNames(nameMap); // Cập nhật map
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải nhà phân phối:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách nhà phân phối."
+      );
     } finally {
       setLoading(false);
     }
@@ -166,8 +175,14 @@ const DistributorPage: React.FC = () => {
       );
       setSelectedIds([]);
       fetchDistributors();
-    } catch (err) {
-      alert("Xóa thất bại!");
+    } catch (err: any) {
+      console.error("Lỗi xóa nhà phân phối:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không xóa được các nhà phân phối đã chọn."
+      );
     }
   };
 

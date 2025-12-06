@@ -8,8 +8,8 @@ const router = express.Router();
 
 /**
  * @route   GET /api/book-covers
- * @desc    Lấy danh sách tất cả loại bìa sách
- * @access  Tất cả mọi người đều có quyền xem
+ * @desc    Lấy danh sách loại bìa sách + tìm kiếm + phân trang
+ * @access  Public
  */
 router.get("/", async (req, res) => {
   try {
@@ -18,25 +18,10 @@ router.get("/", async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Build dynamic match
-    const matchStage = {};
-
-    // Search text fields
-    if (search) {
-      matchStage.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { description: { $regex: search, $options: "i" } },
-      ];
-    }
-    if (description)
-      matchStage.description = { $regex: description, $options: "i" };
-
-    // No range filters
-
-    // Kết hợp search + column filters
+    // === Tất cả filter đều là field gốc → để TRƯỚC lookup (không cần lookup gì cả) ===
     const filters = [];
 
-    // search text
+    // Global search
     if (search) {
       filters.push({
         $or: [
@@ -46,20 +31,24 @@ router.get("/", async (req, res) => {
       });
     }
 
-    // column filters
+    // Filter theo từng cột
     if (name) {
-      filters.push({
-        name: { $regex: name, $options: "i" },
-      });
+      filters.push({ name: { $regex: name, $options: "i" } });
+    }
+    if (description) {
+      filters.push({ description: { $regex: description, $options: "i" } });
     }
 
-    if (filters.length > 0) {
-      matchStage.$and = filters;
-    }
+    // Tạo matchStage đúng cách (xử lý cả trường hợp chỉ có 1 filter)
+    const matchStage = filters.length > 0 ? { $and: filters } : {};
 
+    // === Pipeline ===
     const result = await BookCover.aggregate([
       { $match: matchStage },
-      { $sort: { orderDate: -1 } },
+
+      // Không cần lookup → đơn giản nhất dự án
+      { $sort: { createdAt: -1 } }, // Dùng createdAt, không có orderDate
+
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -68,19 +57,20 @@ router.get("/", async (req, res) => {
       },
     ]);
 
-    const total =
-      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({
       success: true,
       totalCount: total,
-      data: result[0].data,
+      data: result[0].data || [],
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-    await logService.error(`Lỗi khi xem danh sách loại bìa`, null, {
+    console.error(err);
+    await logService.error(`Lỗi khi xem danh sách loại bìa sách`, null, {
       error: err.message,
+      stack: err.stack,
     });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

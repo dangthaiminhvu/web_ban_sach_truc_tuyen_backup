@@ -31,6 +31,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import { roleService } from "../../../services/roleService";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -71,6 +72,8 @@ const AdminUsers: React.FC = () => {
   const [editData, setEditData] = useState<Account | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+
+  const notification = useNotification();
 
   // Dữ liệu cho autocomplete
   const [roles, setRoles] = useState<any[]>([]);
@@ -288,14 +291,23 @@ const AdminUsers: React.FC = () => {
     if (!window.confirm("Bạn có chắc muốn xóa các tài khoản đã chọn?")) return;
 
     try {
-      for (const id of selectedIds) {
-        await accountService.delete(id);
-      }
+      await Promise.all(selectedIds.map((id) => accountService.delete(id)));
+
       setUsers((prev) => prev.filter((u) => !selectedIds.includes(u._id)));
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa ${selectedIds.length} tài khoản.`
+      );
+    } catch (err: any) {
+      const errorMessage =
+        err.response?.data?.message ||
+        err.message ||
+        "Không thể xóa tài khoản.";
+
+      notification.showModal("error", "Lỗi!", errorMessage);
     }
   };
 

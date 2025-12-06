@@ -22,6 +22,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface Props {
   open: boolean;
@@ -31,6 +32,7 @@ interface Props {
 }
 
 const positions = ["HOME_TOP", "HOME_MIDDLE", "SIDEBAR", "FOOTER"];
+const notification = useNotification();
 
 const BannerAddModal: React.FC<Props> = ({
   open,
@@ -69,18 +71,22 @@ const BannerAddModal: React.FC<Props> = ({
   const [errors, setErrors] = useState<any>({});
 
   const validate = () => {
-    const newErrors: any = {};
+    const errs: any = {};
 
     // Tiêu đề
     if (!formData.title?.trim()) {
-      newErrors.title = "Vui lòng nhập tiêu đề banner";
-    } else if (formData.title.trim().length < 3) {
-      newErrors.title = "Tiêu đề phải có ít nhất 3 ký tự";
+      errs.title = "Vui lòng nhập tiêu đề banner";
+    } else if (
+      formData.title.trim().length < 3 ||
+      formData.title.trim().length > 400
+    ) {
+      errs.title =
+        "Tiêu đề phải có ít nhất 3 ký tự và không được vượt quá 400 ký tự";
     }
 
     // Vị trí
     if (!formData.position || !positions.includes(formData.position)) {
-      newErrors.position = "Vui lòng chọn vị trí hiển thị hợp lệ";
+      errs.position = "Vui lòng chọn vị trí hiển thị hợp lệ";
     }
 
     // Ngày bắt đầu & kết thúc
@@ -88,21 +94,21 @@ const BannerAddModal: React.FC<Props> = ({
     const end = formData.endDate ? dayjs(formData.endDate) : null;
 
     if (start && end && end.isBefore(start, "day")) {
-      newErrors.endDate = "Ngày kết thúc không được trước ngày bắt đầu";
+      errs.endDate = "Ngày kết thúc không được trước ngày bắt đầu";
     }
 
     // Ảnh
     if (!formData.imageUrl) {
-      newErrors.imageUrl = "Vui lòng tải lên ảnh banner";
+      errs.imageUrl = "Vui lòng tải lên ảnh banner";
     }
 
     // LinkUrl (nếu nhập phải hợp lệ)
     if (formData.linkUrl && !/^https?:\/\/.+\..+/.test(formData.linkUrl)) {
-      newErrors.linkUrl =
+      errs.linkUrl =
         "Liên kết không hợp lệ, phải là URL bắt đầu bằng http:// hoặc https://";
     }
 
-    return newErrors;
+    return errs;
   };
 
   const handleChange = (field: keyof Banner, value: any) => {
@@ -117,17 +123,15 @@ const BannerAddModal: React.FC<Props> = ({
     try {
       const res = await uploadFile(file);
       setFormData((prev) => ({ ...prev, imageUrl: res.file }));
-      setSnackbar({
-        open: true,
-        message: "Tải ảnh thành công",
-        severity: "success",
-      });
+
+      // Thay setSnackbar bằng notification
+      notification.showModal("success", "Thành công!", "Tải ảnh thành công");
     } catch (err: any) {
-      setSnackbar({
-        open: true,
-        message: "Upload ảnh thất bại",
-        severity: "error",
-      });
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Upload ảnh thất bại"
+      );
     } finally {
       setUploading(false);
     }
@@ -142,11 +146,7 @@ const BannerAddModal: React.FC<Props> = ({
     setErrors({});
 
     if (!formData.title) {
-      setSnackbar({
-        open: true,
-        message: "Tiêu đề banner là bắt buộc",
-        severity: "error",
-      });
+      notification.showModal("error", "Lỗi!", "Tiêu đề banner là bắt buộc");
       return;
     }
 
@@ -166,26 +166,22 @@ const BannerAddModal: React.FC<Props> = ({
         : await bannerService.create(payload);
 
       if (res.success) {
-        setSnackbar({
-          open: true,
-          message: editData ? "Cập nhật thành công" : "Thêm thành công",
-          severity: "success",
-        });
+        notification.showModal(
+          "success",
+          "Thành công!",
+          editData ? "Cập nhật banner thành công" : "Thêm banner thành công"
+        );
         onSuccess();
         onClose();
       } else {
-        setSnackbar({
-          open: true,
-          message: res.message || "Có lỗi xảy ra",
-          severity: "error",
-        });
+        notification.showModal("error", "Lỗi!", res.message || "Có lỗi xảy ra");
       }
     } catch (err: any) {
-      setSnackbar({
-        open: true,
-        message: err.message || "Lỗi khi lưu banner",
-        severity: "error",
-      });
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err.message || "Lỗi khi lưu banner"
+      );
     } finally {
       setLoading(false);
     }

@@ -40,7 +40,11 @@ const router = express.Router();
  *
  * @access  Không yêu cầu quyền.
  */
-
+/**
+ * @route   GET /api/distributors
+ * @desc    Lấy danh sách nhà phân phối + lọc động + phân trang
+ * @access  Private (tùy bạn thêm verifyToken + permission nếu cần)
+ */
 router.get("/", async (req, res) => {
   try {
     const {
@@ -57,32 +61,64 @@ router.get("/", async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    const matchStage = {};
+    // === 1. Filter TRƯỚC lookup (chỉ dùng field gốc của Distributor) ===
+    const preLookupFilters = [];
 
-    // Search text fields
+    // Global search
     if (search) {
-      matchStage.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { address: { $regex: search, $options: "i" } },
-        { phone: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { contactPerson: { $regex: search, $options: "i" } },
-      ];
+      preLookupFilters.push({
+        $or: [
+          { name: { $regex: search, $options: "i" } },
+          { address: { $regex: search, $options: "i" } },
+          { phone: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+          { contactPerson: { $regex: search, $options: "i" } },
+        ],
+      });
     }
 
-    if (name) matchStage.name = { $regex: name, $options: "i" };
-    if (address) matchStage.address = { $regex: address, $options: "i" };
-    if (phone) matchStage.phone = { $regex: phone, $options: "i" };
-    if (email) matchStage.email = { $regex: email, $options: "i" };
-    if (contactPerson)
-      matchStage.contactPerson = {
-        $regex: contactPerson,
-        $options: "i",
-      };
+    // Filter theo từng cột
+    if (name) {
+      preLookupFilters.push({ name: { $regex: name, $options: "i" } });
+    }
+    if (address) {
+      preLookupFilters.push({ address: { $regex: address, $options: "i" } });
+    }
+    if (phone) {
+      preLookupFilters.push({ phone: { $regex: phone, $options: "i" } });
+    }
+    if (email) {
+      preLookupFilters.push({ email: { $regex: email, $options: "i" } });
+    }
+    if (contactPerson) {
+      preLookupFilters.push({
+        contactPerson: { $regex: contactPerson, $options: "i" },
+      });
+    }
+    if (status) {
+      preLookupFilters.push({ status: status.toUpperCase() });
+    }
 
-    if (status) matchStage.status = status.toUpperCase();
+    const preMatch =
+      preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
 
-    const lookupStages = [
+    // === 2. Filter SAU lookup (dùng field từ Company) ===
+    const postLookupFilters = [];
+
+    if (companyName) {
+      postLookupFilters.push({
+        "company.name": { $regex: companyName, $options: "i" },
+      });
+    }
+
+    const postMatch =
+      postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+    // === 3. Aggregation pipeline ===
+    const pipeline = [
+      { $match: preMatch },
+
+      // Join với Company
       {
         $lookup: {
           from: "companies",
@@ -92,43 +128,38 @@ router.get("/", async (req, res) => {
         },
       },
       { $unwind: { path: "$company", preserveNullAndEmptyArrays: true } },
-    ];
 
-    const postLookupMatch = {};
+      // Lọc theo company.name (nếu có)
+      ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
 
-    if (companyName) {
-      postLookupMatch["company.name"] = {
-        $regex: companyName,
-        $options: "i",
-      };
-    }
+      // Sắp xếp (dùng createdAt vì Distributor không có orderDate)
+      { $sort: { createdAt: -1 } },
 
-    const result = await Distributor.aggregate([
-      { $match: matchStage },
-      ...lookupStages,
-      { $match: postLookupMatch },
-      { $sort: { orderDate: -1 } },
+      // Phân trang + đếm tổng
       {
         $facet: {
           metadata: [{ $count: "total" }],
           data: [{ $skip: page * pageSize }, { $limit: pageSize }],
         },
       },
-    ]);
+    ];
 
-    const total =
-      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const result = await Distributor.aggregate(pipeline);
+
+    const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({
       success: true,
       totalCount: total,
-      data: result[0].data,
+      data: result[0].data || [],
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-    await logService.error(`Lỗi khi xem danh sách distributors`, null, {
+    console.error(err);
+    await logService.error(`Lỗi khi xem danh sách nhà phân phối`, null, {
       error: err.message,
+      stack: err.stack,
     });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

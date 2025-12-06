@@ -18,6 +18,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface Props {
   open: boolean;
@@ -49,27 +50,42 @@ const AuthorAddModal: React.FC<Props> = ({
   const [errors, setErrors] = useState<Partial<Record<keyof Author, string>>>(
     {}
   );
+  const notification = useNotification();
 
   const validate = () => {
-    const newErrors: Partial<Record<keyof Author, string>> = {};
+    const errs: Partial<Record<keyof Author, string>> = {};
 
-    if (!formData.firstName || formData.firstName.trim().length < 2) {
-      newErrors.firstName = "Họ phải có ít nhất 2 ký tự";
+    if (
+      !formData.firstName ||
+      formData.firstName.trim().length < 2 ||
+      formData.firstName.trim().length > 300
+    ) {
+      errs.firstName =
+        "Họ phải có ít nhất 2 ký tự và không được vượt quá 300 ký tự";
     }
 
-    if (!formData.lastName || formData.lastName.trim().length < 2) {
-      newErrors.lastName = "Tên phải có ít nhất 2 ký tự";
+    if (
+      !formData.lastName ||
+      formData.lastName.trim().length < 2 ||
+      formData.lastName.trim().length > 300
+    ) {
+      errs.lastName =
+        "Tên phải có ít nhất 2 ký tự và không được vượt quá 300 ký tự";
+    }
+
+    if (formData.email && formData.email.length > 300) {
+      errs.email = "Email không được vượt quá 300 ký tự";
     }
 
     if (formData.email && !/^\S+@\S+\.\S+$/.test(formData.email)) {
-      newErrors.email = "Email không hợp lệ";
+      errs.email = "Email không hợp lệ";
     }
 
     if (formData.dateOfBirth && dayjs(formData.dateOfBirth).isAfter(dayjs())) {
-      newErrors.dateOfBirth = "Ngày sinh không được ở tương lai";
+      errs.dateOfBirth = "Ngày sinh không được ở tương lai";
     }
 
-    return newErrors;
+    return errs;
   };
 
   // Khi modal mở hoặc editData thay đổi, cập nhật formData
@@ -124,28 +140,22 @@ const AuthorAddModal: React.FC<Props> = ({
       else res = await authorService.create(payload);
 
       if (res.success) {
-        setSnackbar({
-          open: true,
-          message: editData
-            ? "Cập nhật tác giả thành công"
-            : "Thêm tác giả thành công",
-          severity: "success",
-        });
+        notification.showModal(
+          "success",
+          "Thành công!",
+          editData ? "Cập nhật tác giả thành công" : "Thêm tác giả thành công"
+        );
         onSuccess?.();
         onClose();
       } else {
-        setSnackbar({
-          open: true,
-          message: res.message || "Có lỗi xảy ra",
-          severity: "error",
-        });
+        notification.showModal("error", "Lỗi!", res.message || "Có lỗi xảy ra");
       }
     } catch (err: any) {
-      setSnackbar({
-        open: true,
-        message: err.message || "Lỗi khi lưu tác giả",
-        severity: "error",
-      });
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Lỗi khi lưu tác giả"
+      );
     } finally {
       setLoading(false);
     }

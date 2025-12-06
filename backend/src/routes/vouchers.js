@@ -7,9 +7,9 @@ import checkPermission from "../middlewares/checkPermission.js";
 const router = express.Router();
 
 /**
- * @route GET /api/vouchers
- * @desc Lấy danh sách voucher
- * @access Public
+ * @route   GET /api/vouchers
+ * @desc    Lấy danh sách voucher + filter cực mạnh + phân trang
+ * @access  Private (tùy bạn thêm verifyToken + permission)
  */
 router.get("/", async (req, res) => {
   try {
@@ -20,6 +20,8 @@ router.get("/", async (req, res) => {
       discountType,
       status,
       isActive,
+
+      // Numeric ranges
       minDiscountValue,
       maxDiscountValue,
       minMinOrderAmount,
@@ -32,6 +34,8 @@ router.get("/", async (req, res) => {
       maxUsageLimit,
       minUsedCount,
       maxUsedCount,
+
+      // Date ranges
       minStartDate,
       maxStartDate,
       minEndDate,
@@ -41,55 +45,10 @@ router.get("/", async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Build dynamic match
-    const matchStage = {};
-
-    // Search text fields
-    if (search) {
-      matchStage.$or = [
-        { code: { $regex: search, $options: "i" } },
-        { description: { $regex: search, $options: "i" } },
-      ];
-    }
-    if (code) matchStage.code = { $regex: code, $options: "i" };
-    if (description)
-      matchStage.description = { $regex: description, $options: "i" };
-    if (discountType) matchStage.discountType = discountType.toUpperCase();
-    if (status) matchStage.status = status.toUpperCase();
-    if (isActive !== undefined) matchStage.isActive = isActive === "true";
-
-    // Range numeric filters helper
-    const addRangeFilter = (field, min, max) => {
-      if (min || max) {
-        matchStage[field] = {};
-        if (min) matchStage[field].$gte = parseFloat(min);
-        if (max) matchStage[field].$lte = parseFloat(max);
-      }
-    };
-
-    addRangeFilter("discountValue", minDiscountValue, maxDiscountValue);
-    addRangeFilter("minOrderAmount", minMinOrderAmount, maxMinOrderAmount);
-    addRangeFilter("maxDiscount", minMaxDiscount, maxMaxDiscount);
-    addRangeFilter("quantity", minQuantity, maxQuantity);
-    addRangeFilter("usageLimit", minUsageLimit, maxUsageLimit);
-    addRangeFilter("usedCount", minUsedCount, maxUsedCount);
-
-    // Date range filters
-    const addDateRangeFilter = (field, min, max) => {
-      if (min || max) {
-        matchStage[field] = {};
-        if (min) matchStage[field].$gte = new Date(min);
-        if (max) matchStage[field].$lte = new Date(max);
-      }
-    };
-
-    addDateRangeFilter("startDate", minStartDate, maxStartDate);
-    addDateRangeFilter("endDate", minEndDate, maxEndDate);
-
-    // Kết hợp search + column filters
+    // === Tất cả filter đều là field gốc → để trước (không cần lookup) ===
     const filters = [];
 
-    // search text
+    // 1. Global search
     if (search) {
       filters.push({
         $or: [
@@ -99,14 +58,55 @@ router.get("/", async (req, res) => {
       });
     }
 
-    // column filters
-    if (filters.length > 0) {
-      matchStage.$and = filters;
-    }
+    // 2. Filter từng cột
+    if (code) filters.push({ code: { $regex: code, $options: "i" } });
+    if (description)
+      filters.push({ description: { $regex: description, $options: "i" } });
+    if (discountType)
+      filters.push({ discountType: discountType.toUpperCase() });
+    if (status) filters.push({ status: status.toUpperCase() });
+    if (isActive !== undefined) filters.push({ isActive: isActive === "true" });
 
+    // 3. Helper range numeric
+    const addRange = (field, min, max, isFloat = true) => {
+      if (min !== undefined || max !== undefined) {
+        const range = {};
+        if (min !== undefined)
+          range.$gte = isFloat ? parseFloat(min) : parseInt(min);
+        if (max !== undefined)
+          range.$lte = isFloat ? parseFloat(max) : parseInt(max);
+        filters.push({ [field]: range });
+      }
+    };
+
+    addRange("discountValue", minDiscountValue, maxDiscountValue);
+    addRange("minOrderAmount", minMinOrderAmount, maxMinOrderAmount);
+    addRange("maxDiscount", minMaxDiscount, maxMaxDiscount);
+    addRange("quantity", minQuantity, maxQuantity, false);
+    addRange("usageLimit", minUsageLimit, maxUsageLimit, false);
+    addRange("usedCount", minUsedCount, maxUsedCount, false);
+
+    // 4. Helper range date
+    const addDateRange = (field, min, max) => {
+      if (min || max) {
+        const range = {};
+        if (min) range.$gte = new Date(min);
+        if (max) range.$lte = new Date(max);
+        filters.push({ [field]: range });
+      }
+    };
+
+    addDateRange("startDate", minStartDate, maxStartDate);
+    addDateRange("endDate", minEndDate, maxEndDate);
+
+    // 5. Match stage
+    const matchStage = filters.length > 0 ? { $and: filters } : {};
+
+    // 6. Pipeline
     const result = await Voucher.aggregate([
       { $match: matchStage },
-      { $sort: { orderDate: -1 } },
+      { $sort: { createdAt: -1 } }, // chuẩn nhất cho Voucher
+
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -115,19 +115,20 @@ router.get("/", async (req, res) => {
       },
     ]);
 
-    const total =
-      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({
       success: true,
       totalCount: total,
-      data: result[0].data,
+      data: result[0].data || [],
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error(err);
     await logService.error(`Lỗi khi xem danh sách vouchers`, null, {
       error: err.message,
+      stack: err.stack,
     });
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import type { Publisher } from "../../../../../types/Publisher";
 import { publisherService } from "../../../../../services/publisherService";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface PublisherAddModalProps {
   open: boolean;
@@ -31,6 +32,7 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
     email: "",
     taxCode: "",
   });
+  const notification = useNotification();
 
   useEffect(() => {
     if (editData) setFormData(editData);
@@ -39,17 +41,30 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
   }, [editData]);
 
   const validate = () => {
-    const newErrors: any = {};
+    const errs: any = {};
 
     if (!formData.name || formData.name.trim() === "") {
-      newErrors.name = "Tên nhà xuất bản là bắt buộc";
+      errs.name = "Tên nhà xuất bản là bắt buộc";
     }
 
-    if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = "Email không hợp lệ";
+    if (formData.name && formData.name.length > 400)
+      errs.name = "Tên nhà xuất bản không được dài quá 400 ký tự";
+
+    if (formData.address && formData.address.length > 400)
+      errs.address = "Địa chỉ không được dài quá 400 ký tự";
+
+    if (formData.taxCode && formData.taxCode.length > 400)
+      errs.taxCode = "Mã số thuế không được dài quá 400 ký tự";
+
+    if (formData.email) {
+      if (formData.email.length > 400) {
+        errs.email = "Email không được dài quá 400 ký tự";
+      } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+        errs.email = "Email không hợp lệ";
+      }
     }
 
-    return newErrors;
+    return errs;
   };
 
   const [loading, setLoading] = useState(false);
@@ -71,13 +86,28 @@ const PublisherAddModal: React.FC<PublisherAddModalProps> = ({
     try {
       if (editData?._id) {
         await publisherService.update(editData._id, formData);
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Cập nhật nhà xuất bản thành công."
+        );
       } else {
         await publisherService.create(formData);
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Tạo nhà xuất bản thành công."
+        );
       }
+
       onSuccess();
-    } catch (err) {
-      console.error(err);
-      alert("Lỗi khi lưu nhà xuất bản");
+    } catch (err: any) {
+      console.error("Lỗi lưu nhà xuất bản:", err);
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Lưu nhà xuất bản thất bại. Vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }

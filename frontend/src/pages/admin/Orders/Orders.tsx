@@ -26,6 +26,7 @@ import OrderDetailViewModal from "./components/OrderDetailViewModal/OrderDetailV
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Eye, Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const Orders: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -61,6 +62,8 @@ const Orders: React.FC = () => {
   const [editData, setEditData] = useState<Order | null>(null);
   const [openDetailModal, setOpenDetailModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  const notification = useNotification();
 
   // Debounce search
   useEffect(() => {
@@ -113,8 +116,14 @@ const Orders: React.FC = () => {
         setOrders(mapped);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi khi tải đơn hàng:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách đơn hàng."
+      );
     } finally {
       setLoading(false);
     }
@@ -159,8 +168,14 @@ const Orders: React.FC = () => {
       setOrders((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
       setSelectedIds([]);
       setTotalCount((prev) => prev - selectedIds.length);
-    } catch (err) {
-      alert("Xóa thất bại!");
+    } catch (err: any) {
+      console.error("Lỗi xóa đơn hàng:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

@@ -19,6 +19,7 @@ import { branchService } from "../../../../services/branchService";
 import { usePermissions } from "../../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../../themes/theme";
+import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 
 const BranchPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -49,6 +50,8 @@ const BranchPage: React.FC = () => {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Branch | null>(null);
+
+  const notification = useNotification();
 
   // Debounce search
   useEffect(() => {
@@ -88,8 +91,14 @@ const BranchPage: React.FC = () => {
         setBranches(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải chi nhánh:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách chi nhánh."
+      );
     } finally {
       setLoading(false);
     }
@@ -126,10 +135,24 @@ const BranchPage: React.FC = () => {
 
     try {
       await Promise.all(selectedIds.map((id) => branchService.delete(id)));
-      fetchBranches();
+
+      const deletedCount = selectedIds.length;
       setSelectedIds([]);
-    } catch (err) {
-      alert("Xóa thất bại!");
+      fetchBranches();
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} chi nhánh.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa chi nhánh:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 
