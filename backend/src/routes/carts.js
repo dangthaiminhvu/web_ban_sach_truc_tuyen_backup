@@ -10,180 +10,150 @@ const router = express.Router();
  * @desc    Lấy danh sách giỏ hàng (admin thấy hết, user chỉ thấy của mình)
  * @access  Protected + permission "admin_panel.read"
  */
-router.get("/", verifyToken, async (req, res) => {
-  try {
-    const { search, accountName, minTotalAmount, maxTotalAmount } = req.query;
 
-<<<<<<< Updated upstream
-// --- API LẤY GIỎ HÀNG ---
-router.get("/", verifyToken, checkPermission("carts", "read"), async (req, res) => {
-  try {
-    const userId = req.user._id;
-    // Tìm giỏ hàng của user
-    let carts = await Cart.find({ accountId: userId }).populate("accountId", "username email");
+router.get(
+  "/",
+  verifyToken,
+  checkPermission("carts", "read"),
+  async (req, res) => {
+    try {
+      const {
+        search,
+        accountName,
+        minTotalAmount,
+        maxTotalAmount,
+        page = 0,
+        pageSize = 10,
+      } = req.query;
 
-    // Lấy items và populate sách
-    const result = await Promise.all(carts.map(async (cart) => {
-      const items = await CartItem.find({ cartId: cart._id })
-        .populate("bookId", "title coverImage coverImageUrl price"); // Tự động map sang bảng Book
-      
-      return {
-        ...cart.toObject(),
-        items: items.map(item => ({
-          ...item.toObject(),
-          book: item.bookId // Mongoose tự gán object book vào đây
-        }))
-      };
-    }));
+      // Kiểm tra quyền admin
+      const hasAdminAccess = req.user.role.permissions.some(
+        (p) => p.resource === "admin_panel" && p.read
+      );
 
-    res.status(200).json({
-      success: true,
-      totalCount: result.length,
-      data: result,
-    });
+      // === 1. Filter TRƯỚC lookup (field gốc của Cart) ===
+      const preLookupFilters = [];
 
-  } catch (err) {
-    console.error("Lỗi lấy giỏ hàng:", err);
-=======
-    const page = parseInt(req.query.page) || 0;
-    const pageSize = parseInt(req.query.pageSize) || 10;
-
-    // Kiểm tra quyền admin
-    const hasAdminAccess = req.user.role.permissions.some(
-      (p) => p.resource === "admin_panel" && p.read
-    );
-
-    // === 1. Filter TRƯỚC lookup (field gốc của Cart) ===
-    const preLookupFilters = [];
-
-    // Phân quyền: user thường chỉ thấy giỏ của mình
-    if (!hasAdminAccess) {
-      preLookupFilters.push({
-        accountId: new mongoose.Types.ObjectId(req.user._id),
-      });
-    }
-
-    // Global search (trên totalAmount hoặc các field text nếu có)
-    if (search) {
-      const numSearch = parseFloat(search);
-      const searchConditions = [];
-
-      // Nếu search là số → tìm trong totalAmount
-      if (!isNaN(numSearch)) {
-        searchConditions.push({ totalAmount: numSearch });
+      // User thường chỉ thấy giỏ của chính họ (nhưng KHÔNG dùng find nữa)
+      if (!hasAdminAccess) {
+        preLookupFilters.push({
+          accountId: new mongoose.Types.ObjectId(req.user._id),
+        });
       }
 
-      // Có thể thêm tìm theo các field text khác nếu cần (hiện tại Cart ít field text)
-      // Ví dụ: tìm theo note nếu có field note trong tương lai
+      // Global search
+      if (search) {
+        const numSearch = parseFloat(search);
+        const searchConditions = [];
 
-      if (searchConditions.length > 0) {
-        preLookupFilters.push({ $or: searchConditions });
+        if (!isNaN(numSearch)) {
+          searchConditions.push({ totalAmount: numSearch });
+        }
+
+        if (searchConditions.length > 0) {
+          preLookupFilters.push({ $or: searchConditions });
+        }
       }
-    }
 
-    // Range totalAmount
-    if (minTotalAmount !== undefined || maxTotalAmount !== undefined) {
-      const range = {};
-      if (minTotalAmount !== undefined) range.$gte = parseFloat(minTotalAmount);
-      if (maxTotalAmount !== undefined) range.$lte = parseFloat(maxTotalAmount);
-      preLookupFilters.push({ totalAmount: range });
-    }
+      // Range totalAmount
+      if (minTotalAmount !== undefined || maxTotalAmount !== undefined) {
+        const range = {};
+        if (minTotalAmount !== undefined)
+          range.$gte = parseFloat(minTotalAmount);
+        if (maxTotalAmount !== undefined)
+          range.$lte = parseFloat(maxTotalAmount);
+        preLookupFilters.push({ totalAmount: range });
+      }
 
-    const preMatch =
-      preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
 
-    // === 2. Filter SAU lookup (dùng field từ account) ===
-    const postLookupFilters = [];
+      // === 2. Filter SAU lookup (field account) ===
+      const postLookupFilters = [];
 
-    if (accountName) {
-      postLookupFilters.push({
-        $or: [
-          { "account.username": { $regex: accountName, $options: "i" } },
-          { "account.email": { $regex: accountName, $options: "i" } },
-          { "account.firstName": { $regex: accountName, $options: "i" } },
-          { "account.lastName": { $regex: accountName, $options: "i" } },
-        ],
-      });
-    }
-
-    const postMatch =
-      postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
-
-    // === 3. Pipeline chính ===
-    const pipeline = [
-      { $match: preMatch },
-
-      // Lookup account
-      {
-        $lookup: {
-          from: "accounts",
-          localField: "accountId",
-          foreignField: "_id",
-          as: "account",
-        },
-      },
-      { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
-
-      // Lookup cart items + book
-      {
-        $lookup: {
-          from: "cartitems",
-          localField: "_id",
-          foreignField: "cartId",
-          as: "items",
-          pipeline: [
-            {
-              $lookup: {
-                from: "books",
-                localField: "bookId",
-                foreignField: "_id",
-                as: "book",
-              },
-            },
-            { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
-            // Optional: $project để chọn field cần thiết
+      if (accountName) {
+        postLookupFilters.push({
+          $or: [
+            { "account.username": { $regex: accountName, $options: "i" } },
+            { "account.email": { $regex: accountName, $options: "i" } },
+            { "account.firstName": { $regex: accountName, $options: "i" } },
+            { "account.lastName": { $regex: accountName, $options: "i" } },
           ],
+        });
+      }
+
+      const postMatch =
+        postLookupFilters.length > 0
+          ? [{ $match: { $and: postLookupFilters } }]
+          : [];
+
+      // === 3. Pipeline chính ===
+      const pipeline = [
+        { $match: preMatch },
+
+        // Lookup account
+        {
+          $lookup: {
+            from: "accounts",
+            localField: "accountId",
+            foreignField: "_id",
+            as: "account",
+          },
         },
-      },
+        { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
 
-      // Lọc theo accountName (nếu có)
-      ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
-
-      // Sắp xếp theo thời gian cập nhật gần nhất
-      { $sort: { updatedAt: -1 } },
-
-      // Phân trang
-      {
-        $facet: {
-          metadata: [{ $count: "total" }],
-          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        // Lookup cart items + book
+        {
+          $lookup: {
+            from: "cartitems",
+            localField: "_id",
+            foreignField: "cartId",
+            as: "items",
+            pipeline: [
+              {
+                $lookup: {
+                  from: "books",
+                  localField: "bookId",
+                  foreignField: "_id",
+                  as: "book",
+                },
+              },
+              { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
+            ],
+          },
         },
-      },
-    ];
 
-    const result = await Cart.aggregate(pipeline);
-    const total = result[0]?.metadata[0]?.total || 0;
+        ...postMatch,
 
-    res.status(200).json({
-      success: true,
-      totalCount: total,
-      data: result[0].data || [],
-    });
-  } catch (err) {
-    console.error(err);
-    await logService.error(`Lỗi khi xem danh sách giỏ hàng`, req.user?._id, {
-      error: err.message,
-      stack: err.stack,
-    });
->>>>>>> Stashed changes
-    res.status(500).json({ success: false, message: err.message });
+        { $sort: { updatedAt: -1 } },
+
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await Cart.aggregate(pipeline);
+      const total = result[0]?.metadata[0]?.total || 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data || [],
+      });
+    } catch (err) {
+      console.error(err);
+      await logService.error(`Lỗi khi xem danh sách giỏ hàng`, req.user?._id, {
+        error: err.message,
+        stack: err.stack,
+      });
+      res.status(500).json({ success: false, message: err.message });
+    }
   }
-});
+);
 
-<<<<<<< Updated upstream
-// --- CÁC ROUTE KHÁC GIỮ NGUYÊN ---
-router.get("/:id", verifyToken, checkPermission("carts", "read"), async (req, res) => {
-=======
 /**
  * @route   GET /api/carts/:id
  * @desc    Lấy chi tiết 1 giỏ
@@ -348,47 +318,70 @@ router.delete(
   verifyToken,
   checkPermission("carts", "delete"),
   async (req, res) => {
->>>>>>> Stashed changes
     try {
       const cart = await Cart.findById(req.params.id);
-      if(!cart) return res.status(404).json({success: false, message: "Not found"});
-      const items = await CartItem.find({ cartId: cart._id }).populate("bookId");
-      res.status(200).json({ success: true, data: { ...cart.toObject(), items } });
+      if (!cart)
+        return res.status(404).json({ success: false, message: "Not found" });
+      const items = await CartItem.find({ cartId: cart._id }).populate(
+        "bookId"
+      );
+      res
+        .status(200)
+        .json({ success: true, data: { ...cart.toObject(), items } });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
     }
-});
+  }
+);
 
 router.post("/", verifyToken, async (req, res) => {
   try {
     const existingCart = await Cart.findOne({ accountId: req.user._id });
     if (existingCart) {
-      return res.status(200).json({ success: true, message: "Đã có giỏ", data: existingCart });
+      return res
+        .status(200)
+        .json({ success: true, message: "Đã có giỏ", data: existingCart });
     }
     const newCart = new Cart({ accountId: req.user._id });
     await newCart.save();
-    res.status(201).json({ success: true, message: "Tạo giỏ thành công", data: newCart });
+    res
+      .status(201)
+      .json({ success: true, message: "Tạo giỏ thành công", data: newCart });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
 });
 
-router.put("/:id", verifyToken, checkPermission("carts", "update"), async (req, res) => {
-  try {
-    const updatedCart = await Cart.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    res.status(200).json({ success: true, data: updatedCart });
-  } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
+router.put(
+  "/:id",
+  verifyToken,
+  checkPermission("carts", "update"),
+  async (req, res) => {
+    try {
+      const updatedCart = await Cart.findByIdAndUpdate(
+        req.params.id,
+        req.body,
+        { new: true }
+      );
+      res.status(200).json({ success: true, data: updatedCart });
+    } catch (err) {
+      res.status(400).json({ success: false, message: err.message });
+    }
   }
-});
+);
 
-router.delete("/:id", verifyToken, checkPermission("carts", "delete"), async (req, res) => {
-  try {
-    await Cart.findByIdAndDelete(req.params.id);
-    res.status(200).json({ success: true, message: "Xóa giỏ thành công" });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+router.delete(
+  "/:id",
+  verifyToken,
+  checkPermission("carts", "delete"),
+  async (req, res) => {
+    try {
+      await Cart.findByIdAndDelete(req.params.id);
+      res.status(200).json({ success: true, message: "Xóa giỏ thành công" });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
   }
-});
+);
 
 export default router;
