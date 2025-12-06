@@ -32,7 +32,6 @@ interface Props {
 }
 
 const positions = ["HOME_TOP", "HOME_MIDDLE", "SIDEBAR", "FOOTER"];
-const notification = useNotification();
 
 const BannerAddModal: React.FC<Props> = ({
   open,
@@ -40,6 +39,7 @@ const BannerAddModal: React.FC<Props> = ({
   editData,
   onSuccess,
 }) => {
+  const notification = useNotification();
   const [formData, setFormData] = useState<Partial<Banner>>({
     title: "",
     position: "HOME_TOP",
