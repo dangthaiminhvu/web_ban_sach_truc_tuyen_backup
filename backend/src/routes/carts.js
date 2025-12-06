@@ -1,4 +1,5 @@
 import express from "express";
+import mongoose from "mongoose";
 import Cart from "../models/Cart.js";
 import CartItem from "../models/CartItem.js";
 import verifyToken from "../middlewares/verifyToken.js";
@@ -153,6 +154,60 @@ router.get(
     }
   }
 );
+
+/**
+ * @route   GET /api/carts/me
+ * @desc    Lấy giỏ của chính user đang đăng nhập
+ * @access  Protected
+ */
+router.get("/me", verifyToken, async (req, res) => {
+  try {
+    const cart = await Cart.aggregate([
+      { $match: { accountId: new mongoose.Types.ObjectId(req.user._id) } },
+
+      {
+        $lookup: {
+          from: "accounts",
+          localField: "accountId",
+          foreignField: "_id",
+          as: "account",
+        },
+      },
+      { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
+
+      {
+        $lookup: {
+          from: "cartitems",
+          localField: "_id",
+          foreignField: "cartId",
+          as: "items",
+          pipeline: [
+            {
+              $lookup: {
+                from: "books",
+                localField: "bookId",
+                foreignField: "_id",
+                as: "book",
+              },
+            },
+            {
+              $unwind: { path: "$book", preserveNullAndEmptyArrays: true },
+            },
+          ],
+        },
+      },
+    ]);
+
+    const result = cart?.[0] || null;
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 
 /**
  * @route   GET /api/carts/:id
