@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import type { Company } from "../../../../../types/Company";
 import { companyService } from "../../../../../services/companyService";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface CompanyAddModalProps {
   open: boolean;
@@ -36,6 +37,8 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
     mainEmail: "",
     status: "ACTIVE",
   });
+
+  const notification = useNotification();
 
   // Khi mở dialog thì load dữ liệu
   useEffect(() => {
@@ -62,16 +65,24 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
     if (!formData.mainPhone) errs.mainPhone = "Vui lòng nhập số điện thoại";
     if (!formData.mainEmail) errs.mainEmail = "Vui lòng nhập email";
 
-    if (formData.mainEmail && !/\S+@\S+\.\S+/.test(formData.mainEmail)) {
-      errs.mainEmail = "Email không hợp lệ";
+    if (formData.mainEmail) {
+      if (formData.mainEmail.length > 400) {
+        errs.mainEmail = "Email không được dài quá 400 ký tự";
+      } else if (!/\S+@\S+\.\S+/.test(formData.mainEmail)) {
+        errs.mainEmail = "Email không hợp lệ";
+      }
     }
 
-    if (
-      formData.mainPhone &&
-      !/^(\d{9,12})(\s-\s\d{9,12})*$/.test(formData.mainPhone)
-    ) {
-      errs.mainPhone =
-        "Số điện thoại không hợp lệ (dùng định dạng: 0901234567 - 0912345678)";
+    if (formData.name && formData.name.length > 400)
+      errs.name = "Tên công ty không được dài hơn 400 ký tự";
+
+    if (formData.mainPhone) {
+      if (formData.mainPhone.length > 400) {
+        errs.mainPhone = "Các số điện thoại không được dài hơn 400 ký tự";
+      } else if (!/^(\d{9,12})(\s-\s\d{9,12})*$/.test(formData.mainPhone)) {
+        errs.mainPhone =
+          "Số điện thoại không hợp lệ (dùng định dạng: 0901234567 - 0912345678)";
+      }
     }
 
     return errs;
@@ -101,14 +112,31 @@ const CompanyAddModal: React.FC<CompanyAddModalProps> = ({
     try {
       if (editData) {
         await companyService.update(editData._id!, formData);
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Cập nhật công ty thành công."
+        );
       } else {
         await companyService.create(formData);
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Tạo công ty thành công."
+        );
       }
+
       onSuccess?.();
-    } catch (err) {
-      console.error("❌ Lỗi khi lưu công ty:", err);
-    } finally {
-      setLoading(false);
+    } catch (err: any) {
+      console.error("Lỗi khi lưu công ty:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không thể lưu công ty. Vui lòng thử lại."
+      );
     }
   };
 

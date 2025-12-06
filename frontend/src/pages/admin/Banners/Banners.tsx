@@ -25,6 +25,7 @@ import { bannerService } from "../../../services/bannerService";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const BannerPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -54,6 +55,8 @@ const BannerPage: React.FC = () => {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Banner | null>(null);
+
+  const notification = useNotification();
 
   // Debounce search
   useEffect(() => {
@@ -97,8 +100,13 @@ const BannerPage: React.FC = () => {
         setBanners(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải banner:", err);
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được banner"
+      );
     } finally {
       setLoading(false);
     }
@@ -133,12 +141,25 @@ const BannerPage: React.FC = () => {
   const handleDeleteSelected = async () => {
     if (!selectedIds.length || !window.confirm("Xóa các banner đã chọn?"))
       return;
+
     try {
-      for (const id of selectedIds) await bannerService.delete(id);
+      await Promise.all(selectedIds.map((id) => bannerService.delete(id)));
+
       setBanners((prev) => prev.filter((b) => !selectedIds.includes(b._id)));
       setSelectedIds([]);
-    } catch (err) {
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa ${selectedIds.length} banner.`
+      );
+    } catch (err: any) {
+      console.error("Xóa banner thất bại:", err);
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại, vui lòng thử lại."
+      );
     }
   };
 

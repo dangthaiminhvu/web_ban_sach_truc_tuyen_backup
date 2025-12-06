@@ -24,6 +24,7 @@ import { accountService } from "../../../../../services/accountService";
 import { useAuth } from "../../../../../hooks/useAuth";
 import { usePermissions } from "../../../../../hooks/usePermissions";
 import { cartItemService } from "../../../../../services/cartItemService";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface CartAddModalProps {
   open: boolean;
@@ -55,6 +56,8 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
   const { can } = usePermissions(currentUser ?? undefined);
   const [removedItemIds, setRemovedItemIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<any>({});
+
+  const notification = useNotification();
 
   const validate = () => {
     const errs: any = {};
@@ -94,8 +97,14 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
 
         setUsers(userRes?.data || []);
         setBooks(bookRes?.data || []);
-      } catch (err) {
-        console.error(err);
+      } catch (err: any) {
+        console.error("Lỗi khi tải dữ liệu:", err);
+
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message || "Không tải được dữ liệu người dùng hoặc sách."
+        );
       }
     };
 
@@ -236,10 +245,22 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
         await cartItemService.delete(id);
       }
 
+      notification.showModal(
+        "success",
+        "Thành công!",
+        cartId ? "Cập nhật giỏ hàng thành công." : "Tạo giỏ hàng thành công."
+      );
+
       onSuccess?.();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Submit error:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không thể lưu giỏ hàng. Vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }

@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const Posts: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -50,6 +51,8 @@ const Posts: React.FC = () => {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [authorOptions, setAuthorOptions] = useState<string[]>([]);
 
+  const notification = useNotification();
+
   // Load danh sách tác giả chỉ khi mở drawer (tối ưu)
   useEffect(() => {
     if (!filterDrawerOpen) return;
@@ -58,8 +61,14 @@ const Posts: React.FC = () => {
       try {
         const res = await accountService.getListForFilter();
         setAuthorOptions(res.map((a) => a.name));
-      } catch (err) {
+      } catch (err: any) {
         console.error("Lỗi load danh sách tác giả:", err);
+
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message || "Không thể tải danh sách tác giả."
+        );
       }
     };
 
@@ -112,8 +121,13 @@ const Posts: React.FC = () => {
         setPosts(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải bài viết:", err);
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không thể tải danh sách tác giả."
+      );
     } finally {
       setLoading(false);
     }
@@ -145,12 +159,28 @@ const Posts: React.FC = () => {
       !window.confirm("Xóa các bài viết đã chọn?")
     )
       return;
+
     try {
-      for (const id of selectedIds) await postService.delete(id);
+      for (const id of selectedIds) {
+        await postService.delete(id);
+      }
+
       setPosts((prev) => prev.filter((p) => !selectedIds.includes(p._id)));
       setSelectedIds([]);
-    } catch (err) {
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        "Xóa các bài viết đã chọn thành công."
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa bài viết:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

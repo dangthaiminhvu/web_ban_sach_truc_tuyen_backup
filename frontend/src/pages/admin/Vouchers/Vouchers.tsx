@@ -18,6 +18,7 @@ import CustomDataGrid, {
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
 import { usePermissions } from "../../../hooks/usePermissions";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const Vouchers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -60,6 +61,8 @@ const Vouchers: React.FC = () => {
   const [editData, setEditData] = useState<Voucher | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+
+  const notification = useNotification();
 
   // Debounce search
   useEffect(() => {
@@ -942,6 +945,13 @@ const Vouchers: React.FC = () => {
         editData={editData}
         onSuccess={() => {
           fetchVouchers();
+          notification.showModal(
+            "success",
+            "Thành công!",
+            editData
+              ? "Cập nhật đánh giá thành công!"
+              : "Thêm đánh giá thành công!"
+          );
           setOpenModal(false);
         }}
       />

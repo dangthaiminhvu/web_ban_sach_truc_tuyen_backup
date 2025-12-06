@@ -26,6 +26,7 @@ import { bookTypeService } from "../../../../../services/bookTypeService.ts";
 import { uploadFile } from "../../../../../services/uploadService";
 import { bookCoverService } from "../../../../../services/bookCoverService.ts";
 import { X } from "lucide-react";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider.tsx";
 
 interface BookAddModalProps {
   open: boolean;
@@ -48,6 +49,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
   const [uploading, setUploading] = useState(false);
   const [useDiscountPrice, setUseDiscountPrice] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof Book, string>>>({});
+  const notification = useNotification();
 
   const validate = () => {
     const newErrors: Partial<Record<keyof Book, string>> = {};
@@ -55,15 +57,15 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     // --- Tên sách ---
     if (!formData.title || formData.title.trim().length < 3) {
       newErrors.title = "Tên sách phải có ít nhất 3 ký tự";
-    } else if (formData.title.length > 300) {
-      newErrors.title = "Tên sách quá dài, tối đa 300 ký tự";
+    } else if (formData.title.length > 400) {
+      newErrors.title = "Tên sách quá dài, tối đa 400 ký tự";
     }
 
     // --- Ngôn ngữ ---
     if (!formData.language) {
       newErrors.language = "Vui lòng nhập ngôn ngữ";
-    } else if (formData.language.length > 50) {
-      newErrors.language = "Ngôn ngữ quá dài, tối đa 50 ký tự";
+    } else if (formData.language.length > 300) {
+      newErrors.language = "Ngôn ngữ quá dài, tối đa 300 ký tự";
     }
 
     // --- Thể loại, tác giả, nhà xuất bản ---
@@ -250,8 +252,14 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           // Đồng bộ tags
           setTagsInput(loadedData.tags?.join(" ") || "");
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error("❌ Lỗi tải dữ liệu:", err);
+
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message || "Không tải được dữ liệu sách."
+        );
       }
     };
 
@@ -321,8 +329,13 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
             }
           : { ...prev, coverImageUrl: uploadedUrls[0] }
       );
-    } catch (err) {
+    } catch (err: any) {
       console.error("❌ Lỗi upload file:", err);
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Upload ảnh thất bại."
+      );
     } finally {
       setUploading(false);
     }
@@ -355,10 +368,21 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
         await bookService.create(dataToSend);
       }
 
+      notification.showModal(
+        "success",
+        "Thành công!",
+        editData ? "Cập nhật sách thành công" : "Thêm sách thành công"
+      );
+
       onSuccess?.();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error("❌ Lỗi khi lưu sách:", err);
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Có lỗi xảy ra khi lưu sách"
+      );
     } finally {
       setLoading(false);
     }

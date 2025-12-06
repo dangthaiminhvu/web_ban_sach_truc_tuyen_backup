@@ -7,13 +7,12 @@ import {
   Button,
   TextField,
   CircularProgress,
-  Snackbar,
-  Alert,
   Grid,
   Autocomplete,
 } from "@mui/material";
 import type { BookType } from "../../../../../types/BookType";
 import { bookTypeService } from "../../../../../services/bookTypeService";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface Props {
   open: boolean;
@@ -33,25 +32,25 @@ const BookTypeAddModal: React.FC<Props> = ({
     parent: null,
   });
   const [loading, setLoading] = useState(false);
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: "success" | "error";
-  }>({ open: false, message: "", severity: "success" });
   const [errors, setErrors] = useState<any>({});
   const [parentOptions, setParentOptions] = useState<BookType[]>([]); // thay thế cho bookTypes + filter
   const [parentLoading, setParentLoading] = useState(false); // loading khi tìm
   const [searchValue, setSearchValue] = useState(""); // giá trị người dùng đang gõ
   const [debouncedSearch, setDebouncedSearch] = useState(""); // giá trị đã debounce
 
+  const notification = useNotification();
+
   const validate = () => {
-    const newErrors: any = {};
+    const errs: any = {};
 
     if (!formData.name || formData.name.trim() === "") {
-      newErrors.name = "Tên thể loại là bắt buộc";
+      errs.name = "Tên thể loại là bắt buộc";
     }
 
-    return newErrors;
+    if (formData.name && formData.name.length > 400)
+      errs.name = "Tên thể loại sách không được dài quá 400 ký tự";
+
+    return errs;
   };
 
   // Debounce search
@@ -75,9 +74,15 @@ const BookTypeAddModal: React.FC<Props> = ({
           ? res.data.filter((t: BookType) => t._id !== editData._id)
           : res.data;
         setParentOptions(filtered);
-      } catch (err) {
+      } catch (err: any) {
         console.error("Lỗi tải thể loại cha:", err);
         setParentOptions([]);
+
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message || "Không tải được danh sách thể loại cha."
+        );
       } finally {
         setParentLoading(false);
       }
@@ -143,30 +148,25 @@ const BookTypeAddModal: React.FC<Props> = ({
         parent: formData.parent || null,
       };
       let res;
-      if (editData) res = await bookTypeService.update(editData._id!, payload);
-      else res = await bookTypeService.create(payload);
-
-      if (res.success) {
-        setSnackbar({
-          open: true,
-          message: editData ? "Cập nhật thành công" : "Thêm thành công",
-          severity: "success",
-        });
-        onSuccess?.();
-        onClose();
+      if (editData) {
+        res = await bookTypeService.update(editData._id!, payload);
       } else {
-        setSnackbar({
-          open: true,
-          message: res.message || "Có lỗi xảy ra",
-          severity: "error",
-        });
+        res = await bookTypeService.create(payload);
       }
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        editData ? "Cập nhật thể loại thành công" : "Thêm thể loại thành công"
+      );
+      onSuccess?.();
+      onClose();
     } catch (err: any) {
-      setSnackbar({
-        open: true,
-        message: err.message || "Lỗi khi lưu thể loại",
-        severity: "error",
-      });
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err.message || "Có lỗi xảy ra khi lưu thể loại"
+      );
     } finally {
       setLoading(false);
     }
@@ -254,16 +254,6 @@ const BookTypeAddModal: React.FC<Props> = ({
           </Button>
         </DialogActions>
       </Dialog>
-
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-      >
-        <Alert severity={snackbar.severity} sx={{ width: "100%" }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
     </>
   );
 };

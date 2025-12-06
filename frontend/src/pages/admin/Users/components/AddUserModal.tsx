@@ -26,6 +26,8 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
 import "dayjs/locale/vi";
 import utc from "dayjs/plugin/utc";
+import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
+
 dayjs.extend(utc);
 
 interface AddUserModalProps {
@@ -69,6 +71,8 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
 
   const storedUser = localStorage.getItem("user");
   const currentUser = storedUser ? JSON.parse(storedUser) : null;
+
+  const notification = useNotification();
 
   useEffect(() => {
     // reset form when modal opens/closes or editData changes
@@ -189,15 +193,13 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
         status: form.status || undefined,
       };
 
-      // role: backend expects role id or name depending on implementation
       if (form.role) payload.role = form.role;
-
-      // password only on create or if provided on edit
       if (!editData && form.password) payload.password = form.password;
       if (editData && form.password) payload.password = form.password;
 
       if (form.dateOfBirth)
-        payload.dateOfBirth = form.dateOfBirth?.format("YYYY-MM-DD");
+        payload.dateOfBirth = form.dateOfBirth.format("YYYY-MM-DD");
+
       payload.isVerified = !!form.isVerified;
 
       // upload avatar if new file selected
@@ -205,9 +207,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
         const up = await uploadFile(avatarFile);
         if (up?.file) payload.avatarUrl = up.file;
         else if (up?.data?.file) payload.avatarUrl = up.data.file;
-      } else if (form.avatarUrl && form.avatarUrl.startsWith("blob:")) {
-        // user picked a file then removed it — do nothing
-      } else if (form.avatarUrl) {
+      } else if (form.avatarUrl && !form.avatarUrl.startsWith("blob:")) {
         payload.avatarUrl = form.avatarUrl;
       }
 
@@ -219,14 +219,29 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
       }
 
       if (res?.success) {
+        notification.showModal(
+          "success",
+          "Thành công!",
+          editData
+            ? "Cập nhật tài khoản thành công."
+            : "Tạo tài khoản thành công."
+        );
+
         onSuccess?.();
         onClose();
       } else {
-        setError(res?.message ?? "Thao tác thất bại");
+        const msg = res?.message ?? "Thao tác thất bại";
+        setError(msg);
+
+        notification.showModal("error", "Lỗi!", msg);
       }
     } catch (err: any) {
-      console.error(err);
-      setError(err?.message ?? "Lỗi server");
+      const errorMessage =
+        err.response?.data?.message || err.message || "Lỗi server";
+
+      setError(errorMessage);
+
+      notification.showModal("error", "Lỗi!", errorMessage);
     } finally {
       setLoading(false);
     }

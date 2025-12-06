@@ -32,28 +32,50 @@ router.get("/", async (req, res) => {
     // Build dynamic match
     const matchStage = {};
 
-    // Search text fields
-    if (search) {
-      matchStage.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { content: { $regex: search, $options: "i" } },
-      ];
-    }
-    if (slug) matchStage.slug = { $regex: slug, $options: "i" };
-    if (status) matchStage.status = status.toUpperCase();
-    if (type) matchStage.type = type;
+    // Build filters array and combine later so we don't lose other criteria
+    const filters = [];
 
-    // Range filters helper
-    const addRangeFilter = (field, min, max) => {
+    // Search text fields (global search)
+    if (search) {
+      filters.push({
+        $or: [
+          { title: { $regex: search, $options: "i" } },
+          { content: { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    // Specific column filters
+    if (title) {
+      filters.push({ title: { $regex: title, $options: "i" } });
+    }
+
+    if (slug) {
+      filters.push({ slug: { $regex: slug, $options: "i" } });
+    }
+
+    if (status) {
+      filters.push({ status: status.toUpperCase() });
+    }
+
+    if (type) {
+      filters.push({ type: type });
+    }
+
+    // Range numeric / date filters helper
+    const addRangeFilterToFilters = (field, min, max, isRating = false) => {
       if (min || max) {
-        matchStage[field] = {};
-        if (min) matchStage[field].$gte = new Date(min);
-        if (max) matchStage[field].$lte = new Date(max);
+        const range = {};
+        if (min) range.$gte = isRating ? parseFloat(min) : new Date(min);
+        if (max) range.$lte = isRating ? parseFloat(max) : new Date(max);
+        const obj = {};
+        obj[field] = range;
+        filters.push(obj);
       }
     };
 
-    addRangeFilter("createdAt", minCreatedAt, maxCreatedAt);
-    addRangeFilter("updatedAt", minUpdatedAt, maxUpdatedAt);
+    addRangeFilterToFilters("createdAt", minCreatedAt, maxCreatedAt, false);
+    addRangeFilterToFilters("updatedAt", minUpdatedAt, maxUpdatedAt, false);
 
     // Lookup stages
     const lookups = [
@@ -70,41 +92,22 @@ router.get("/", async (req, res) => {
       { $unwind: { path: `$${l.as}`, preserveNullAndEmptyArrays: true } },
     ]);
 
-    // Kết hợp search + column filters
-    const filters = [];
-
-    // search text
-    if (search) {
+    // Column-specific filters
+    if (authorName) {
       filters.push({
-        $or: [
-          { title: { $regex: search, $options: "i" } },
-          { content: { $regex: search, $options: "i" } },
-        ],
+        "author.username": { $regex: authorName, $options: "i" },
       });
     }
 
-    // column filters
-    if (authorName)
-      filters.push({
-        $or: [
-          { "author.firstName": { $regex: authorName, $options: "i" } },
-          { "author.lastName": { $regex: authorName, $options: "i" } },
-        ],
-      });
-
-    if (title) {
-      filters.push({
-        title: { $regex: title, $options: "i" },
-      });
-    }
-
+    // Combine into matchStage
     if (filters.length > 0) {
+      if (filters.length === 1) matchStage.$match = filters[0];
       matchStage.$and = filters;
     }
 
     const result = await Post.aggregate([
       ...lookupStages,
-      { $match: matchStage },
+      { $match: matchStage.$and ? { $and: matchStage.$and } : {} },
       { $sort: { createdAt: -1 } },
       {
         $facet: {

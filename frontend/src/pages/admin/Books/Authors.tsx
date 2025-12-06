@@ -18,6 +18,7 @@ import { authorService } from "../../../services/authorService";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Filter, Pencil, Plus, X } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const Authors: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -49,6 +50,8 @@ const Authors: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
+  const notification = useNotification();
+
   const fetchAuthors = async () => {
     setLoading(true);
     try {
@@ -66,8 +69,14 @@ const Authors: React.FC = () => {
         setAuthors(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải tác giả:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách tác giả."
+      );
     } finally {
       setLoading(false);
     }
@@ -126,14 +135,25 @@ const Authors: React.FC = () => {
     if (selectedIds.length === 0) return;
     if (!window.confirm("Bạn có chắc muốn xóa các tác giả đã chọn?")) return;
     try {
-      for (const id of selectedIds) {
-        await authorService.delete(id);
-      }
-      setAuthors((prev) => prev.filter((b) => !selectedIds.includes(b._id)));
+      await Promise.all(selectedIds.map((id) => authorService.delete(id)));
+
+      const deletedCount = selectedIds.length;
+      setAuthors((prev) => prev.filter((a) => !selectedIds.includes(a._id)));
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} tác giả.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa tác giả:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

@@ -20,6 +20,7 @@ import { companyService } from "../../../../services/companyService";
 import { usePermissions } from "../../../../hooks/usePermissions";
 import { Pencil } from "lucide-react";
 import theme from "../../../../themes/theme";
+import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 
 const CompanyPage: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -49,6 +50,8 @@ const CompanyPage: React.FC = () => {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Company | null>(null);
+
+  const notification = useNotification();
 
   // Debounce search
   useEffect(() => {
@@ -88,8 +91,14 @@ const CompanyPage: React.FC = () => {
         setCompanies(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải công ty:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách công ty."
+      );
     } finally {
       setLoading(false);
     }
@@ -124,11 +133,26 @@ const CompanyPage: React.FC = () => {
       return;
     try {
       for (const id of selectedIds) await companyService.delete(id);
+
+      const deletedCount = selectedIds.length;
+
       setCompanies((prev) => prev.filter((c) => !selectedIds.includes(c._id)));
       setSelectedIds([]);
       fetchCompanies(); // reload lại phân trang
-    } catch (err) {
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} công ty.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa công ty:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

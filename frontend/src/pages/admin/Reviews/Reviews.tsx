@@ -20,6 +20,7 @@ import { Filter, Pencil, Plus, Star, X } from "lucide-react";
 import theme from "../../../themes/theme";
 import { bookService } from "../../../services/bookService";
 import { accountService } from "../../../services/accountService";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const Reviews: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -46,29 +47,22 @@ const Reviews: React.FC = () => {
   const [editData, setEditData] = useState<Review | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
-  const [bookOptions, setBookOptions] = useState<string[]>([]);
-  const [accountOptions, setAccountOptions] = useState<string[]>([]);
+  const [bookOptions, setBookOptions] = useState<
+    { _id: string; title: string }[]
+  >([]);
+  const [accountOptions, setAccountOptions] = useState<
+    { _id: string; name: string }[]
+  >([]);
+  const [bookFilterSearch, setBookFilterSearch] = useState("");
+  const [accountFilterSearch, setAccountFilterSearch] = useState("");
+  const [debouncedBookFilterSearch, setDebouncedBookFilterSearch] =
+    useState("");
+  const [debouncedAccountFilterSearch, setDebouncedAccountFilterSearch] =
+    useState("");
+  const [bookFilterLoading, setBookFilterLoading] = useState(false);
+  const [accountFilterLoading, setAccountFilterLoading] = useState(false);
 
-  // Load sách và người dùng khi mở drawer (chỉ 1 lần)
-  useEffect(() => {
-    if (!filterDrawerOpen) return;
-
-    const loadFilterData = async () => {
-      try {
-        const [booksRes, accountsRes] = await Promise.all([
-          bookService.getListForFilter(),
-          accountService.getListForFilter(),
-        ]);
-
-        setBookOptions(booksRes.map((b) => b.title));
-        setAccountOptions(accountsRes.map((a) => a.name));
-      } catch (err) {
-        console.error("Lỗi load dữ liệu filter:", err);
-      }
-    };
-
-    loadFilterData();
-  }, [filterDrawerOpen]);
+  const notification = useNotification();
 
   /** Lấy danh sách đánh giá */
   const fetchReviews = async () => {
@@ -153,14 +147,19 @@ const Reviews: React.FC = () => {
     if (!window.confirm("Bạn có chắc muốn xóa các đánh giá đã chọn?")) return;
 
     try {
-      for (const id of selectedIds) {
-        await reviewService.delete(id);
-      }
-      setReviews((prev) => prev.filter((r) => !selectedIds.includes(r._id)));
+      await Promise.all(selectedIds.map((id) => reviewService.delete(id)));
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa ${selectedIds.length} đánh giá.`
+      );
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+      fetchReviews();
+    } catch (err: any) {
+      const errorMessage =
+        err.response?.data?.message || err.message || "Không thể xóa đánh giá.";
+
+      notification.showModal("error", "Lỗi!", errorMessage);
     }
   };
 
@@ -198,6 +197,10 @@ const Reviews: React.FC = () => {
     setMaxRating("");
     setMinCreatedAt("");
     setMaxCreatedAt("");
+    setBookFilterSearch("");
+    setAccountFilterSearch("");
+    setBookOptions([]);
+    setAccountOptions([]);
   };
 
   const activeFilters = useMemo(() => {
@@ -260,7 +263,10 @@ const Reviews: React.FC = () => {
         id: "account",
         label: "Người đánh giá",
         flex: 1,
-        renderCell: (params) => params.row.account?.username,
+        renderCell: (params) => {
+          const a = params.row.account || "-";
+          return `${a.username} (${a.firstName} ${a.lastName})`;
+        },
       },
       {
         id: "rating",
@@ -312,6 +318,73 @@ const Reviews: React.FC = () => {
 
     return baseColumns;
   }, [can]);
+
+  // Debounce cho ô tìm sách trong filter
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedBookFilterSearch(bookFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [bookFilterSearch]);
+
+  // Debounce cho ô tìm người dùng trong filter
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedAccountFilterSearch(accountFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [accountFilterSearch]);
+
+  // Load + tìm sách trong filter drawer
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+
+    const fetchBooks = async () => {
+      setBookFilterLoading(true);
+      try {
+        const res = await bookService.get(0, 100, {
+          search: debouncedBookFilterSearch || undefined,
+        });
+        setBookOptions(
+          res.data.map((b: any) => ({ _id: b._id, title: b.title }))
+        );
+      } catch (err) {
+        setBookOptions([]);
+      } finally {
+        setBookFilterLoading(false);
+      }
+    };
+
+    fetchBooks();
+  }, [filterDrawerOpen, debouncedBookFilterSearch]);
+
+  // Load + tìm người dùng trong filter drawer
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+
+    const fetchAccounts = async () => {
+      setAccountFilterLoading(true);
+      try {
+        const res = await accountService.get(0, 100, {
+          search: debouncedAccountFilterSearch || undefined,
+        });
+        setAccountOptions(
+          res.data.map((a: any) => ({
+            _id: a._id,
+            name: `${a.username}`,
+          }))
+        );
+      } catch (err) {
+        setAccountOptions([]);
+      } finally {
+        setAccountFilterLoading(false);
+      }
+    };
+
+    fetchAccounts();
+  }, [filterDrawerOpen, debouncedAccountFilterSearch]);
 
   return (
     <Box>
@@ -435,35 +508,82 @@ const Reviews: React.FC = () => {
             fullWidth
             sx={{ mb: 2 }}
           />
+
           <Autocomplete
             size="small"
             options={bookOptions}
-            value={bookTitleFilter}
-            onChange={(_, newValue) => setBookTitleFilter(newValue ?? "")}
+            getOptionLabel={(option) =>
+              typeof option === "string" ? option : option.title
+            }
+            value={bookOptions.find((b) => b.title === bookTitleFilter) || null}
+            onChange={(_, newValue) => {
+              setBookTitleFilter(
+                typeof newValue === "string" ? newValue : newValue?.title || ""
+              );
+            }}
+            onInputChange={(_, newInputValue) =>
+              setBookFilterSearch(newInputValue)
+            }
+            loading={bookFilterLoading}
+            freeSolo
             renderInput={(params) => (
               <TextField
                 {...params}
+                sx={{ mb: 2 }}
                 label="Tên sách"
-                placeholder="Chọn sách..."
+                placeholder="Gõ để tìm sách..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {bookFilterLoading && (
+                        <CircularProgress color="inherit" size={20} />
+                      )}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
               />
             )}
-            freeSolo
-            sx={{ mb: 2 }}
           />
+
           <Autocomplete
             size="small"
             options={accountOptions}
-            value={accountNameFilter}
-            onChange={(_, newValue) => setAccountNameFilter(newValue ?? "")}
+            getOptionLabel={(option) =>
+              typeof option === "string" ? option : option.name
+            }
+            value={
+              accountOptions.find((a) => a.name === accountNameFilter) || null
+            }
+            onChange={(_, newValue) => {
+              setAccountNameFilter(
+                typeof newValue === "string" ? newValue : newValue?.name || ""
+              );
+            }}
+            onInputChange={(_, newInputValue) =>
+              setAccountFilterSearch(newInputValue)
+            }
+            loading={accountFilterLoading}
+            freeSolo
             renderInput={(params) => (
               <TextField
                 {...params}
                 label="Người đánh giá"
-                placeholder="Chọn người dùng..."
+                placeholder="Gõ để tìm người dùng..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {accountFilterLoading && (
+                        <CircularProgress color="inherit" size={20} />
+                      )}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
               />
             )}
-            freeSolo
-            sx={{ mb: 2 }}
           />
 
           <Typography

@@ -30,11 +30,10 @@ async function generateUniqueSlug(name, excludeId = null) {
 
   return slug;
 }
-
 /**
  * @route   GET /api/book-types
- * @desc    Lấy danh sách tất cả loại sách
- * @access  Phụ thuộc permission "read" của resource "book-types"
+ * @desc    Lấy danh sách loại sách + hỗ trợ tìm tên cha
+ * @access  Protected (nên thêm verifyToken nếu cần)
  */
 router.get("/", async (req, res) => {
   try {
@@ -42,26 +41,43 @@ router.get("/", async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Build dynamic match
-    const matchStage = {};
+    // === 1. Filter TRƯỚC lookup (chỉ dùng field gốc: name, status, v.v.) ===
+    const preLookupFilters = [];
 
     if (search) {
-      matchStage.name = { $regex: search, $options: "i" };
+      preLookupFilters.push({
+        name: { $regex: search, $options: "i" },
+      });
     }
 
-    // Nếu muốn filter theo tên parent
-    const filters = [];
+    const preMatch =
+      preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+    // === 2. Filter SAU lookup (dùng parent.name) ===
+    const postLookupFilters = [];
+
     if (parentName) {
-      filters.push({ "parent.name": { $regex: parentName, $options: "i" } });
+      postLookupFilters.push({
+        "parent.name": { $regex: parentName, $options: "i" },
+      });
     }
 
-    if (filters.length > 0) {
-      matchStage.$and = filters;
+    // Nếu muốn search cả tên cha (bonus)
+    if (search) {
+      postLookupFilters.push({
+        "parent.name": { $regex: search, $options: "i" },
+      });
     }
 
-    // Aggregation để vừa populate parent vừa phân trang + total
-    const result = await BookType.aggregate([
-      { $match: matchStage },
+    const postMatch =
+      postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+    // === 3. Pipeline ===
+    const pipeline = [
+      // Lọc tên loại sách (nếu có)
+      ...(Object.keys(preMatch).length > 0 ? [{ $match: preMatch }] : []),
+
+      // Join với chính nó để lấy parent
       {
         $lookup: {
           from: "booktypes",
@@ -71,39 +87,49 @@ router.get("/", async (req, res) => {
         },
       },
       { $unwind: { path: "$parent", preserveNullAndEmptyArrays: true } },
-      { $sort: { orderDate: -1 } },
+
+      // Lọc theo tên parent (nếu có) + search tên cha
+      ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+
+      // Sắp xếp
+      { $sort: { createdAt: -1 } },
+
+      // Phân trang
       {
         $facet: {
           metadata: [{ $count: "total" }],
           data: [{ $skip: page * pageSize }, { $limit: pageSize }],
         },
       },
-    ]);
+    ];
 
-    const total =
-      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const result = await BookType.aggregate(pipeline);
+    const total = result[0]?.metadata[0]?.total || 0;
+    const totalPages = Math.ceil(total / pageSize);
 
     res.status(200).json({
       success: true,
       page,
       pageSize,
-      total,
-      totalPages: Math.ceil(total / pageSize),
-      data: result[0].data,
+      totalCount: total,
+      totalPages,
+      data: result[0].data || [],
     });
 
+    // Log info
     await logService.info(
       `User ${req.user?.username ?? "Guest"} xem danh sách loại sách`,
       req.user?._id ?? null,
-      { page, pageSize, count: result[0].data.length }
+      { page, pageSize, total, filteredBy: { search, parentName } }
     );
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error(err);
     await logService.error(
       `Lỗi khi User ${req.user?.username ?? "Guest"} xem danh sách loại sách`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.message, stack: err.stack }
     );
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

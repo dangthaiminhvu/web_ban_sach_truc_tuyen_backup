@@ -18,6 +18,7 @@ import PublisherAddModal from "./components/PublisherAddModal/PublisherAddModal"
 import { usePermissions } from "../../../hooks/usePermissions";
 import { Filter, Pencil, Plus, X } from "lucide-react";
 import theme from "../../../themes/theme";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const Publishers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -44,6 +45,8 @@ const Publishers: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
+  const notification = useNotification();
+
   const fetchPublishers = async () => {
     setLoading(true);
     try {
@@ -59,8 +62,14 @@ const Publishers: React.FC = () => {
         setPublishers(res.data);
         setTotalCount(res.totalCount);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi tải nhà xuất bản:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách nhà xuất bản."
+      );
     } finally {
       setLoading(false);
     }
@@ -116,14 +125,25 @@ const Publishers: React.FC = () => {
     if (!window.confirm("Bạn có chắc muốn xóa các đơn hàng đã chọn?")) return;
 
     try {
-      for (const id of selectedIds) {
-        await publisherService.delete(id);
-      }
+      await Promise.all(selectedIds.map((id) => publisherService.delete(id)));
+
+      const deletedCount = selectedIds.length;
       setPublishers((prev) => prev.filter((o) => !selectedIds.includes(o._id)));
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} nhà xuất bản.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa nhà xuất bản:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

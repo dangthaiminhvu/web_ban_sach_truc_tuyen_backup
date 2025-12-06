@@ -35,13 +35,33 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Dữ liệu cho autocomplete
   const [bookOptions, setBookOptions] = useState<
     { _id: string; title: string }[]
   >([]);
   const [accountOptions, setAccountOptions] = useState<
     { _id: string; name: string }[]
   >([]);
+  const [bookLoading, setBookLoading] = useState(false);
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [bookSearch, setBookSearch] = useState("");
+  const [accountSearch, setAccountSearch] = useState("");
+  const [debouncedBookSearch, setDebouncedBookSearch] = useState("");
+  const [debouncedAccountSearch, setDebouncedAccountSearch] = useState("");
+
+  // Debounce cho sách
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedBookSearch(bookSearch), 400);
+    return () => clearTimeout(timer);
+  }, [bookSearch]);
+
+  // Debounce cho người dùng
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedAccountSearch(accountSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [accountSearch]);
 
   const [formData, setFormData] = useState({
     bookId: "",
@@ -59,22 +79,31 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
 
   const notification = useNotification();
 
-  // Load dữ liệu khi mở modal
+  // Load dữ liệu khi mở modal + khi search thay đổi
   useEffect(() => {
     if (!open) return;
 
-    const loadData = async () => {
+    const loadInitialData = async () => {
       setLoading(true);
       try {
         const [booksRes, accountsRes] = await Promise.all([
-          bookService.getListForFilter(),
-          accountService.getListForFilter(),
+          bookService.get(0, 100, {}),
+          accountService.get(0, 100, {}),
         ]);
 
-        setBookOptions(booksRes);
-        setAccountOptions(accountsRes);
+        const bookList = booksRes.data.map((b: any) => ({
+          _id: b._id,
+          title: b.title,
+        }));
+        setBookOptions(bookList);
 
-        // Reset form khi thêm mới
+        const accountList = accountsRes.data.map((a: any) => ({
+          _id: a._id,
+          name: `${a.username}`,
+        }));
+        setAccountOptions(accountList);
+
+        // Reset form khi thêm mới hoặc edit
         if (!editData) {
           setFormData({ bookId: "", accountId: "", rating: 5, comment: "" });
         } else {
@@ -90,6 +119,35 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
             rating: editData.rating || 5,
             comment: editData.comment || "",
           });
+
+          // Nếu đang edit và bookId/accountId là object đầy đủ thì thêm vào options để hiển thị tên
+          if (
+            editData?.bookId &&
+            typeof editData.bookId === "object" &&
+            "_id" in editData.bookId
+          ) {
+            const bookObj = editData.bookId as { _id: string; title: string };
+            setBookOptions((prev) =>
+              prev.some((b) => b._id === bookObj._id)
+                ? prev
+                : [...prev, bookObj]
+            );
+          }
+          if (
+            editData?.accountId &&
+            typeof editData.accountId === "object" &&
+            "_id" in editData.accountId
+          ) {
+            const accountObj = editData.accountId as {
+              _id: string;
+              name: string;
+            };
+            setAccountOptions((prev) =>
+              prev.some((a) => a._id === accountObj._id)
+                ? prev
+                : [...prev, accountObj]
+            );
+          }
         }
       } catch (err) {
         console.error("Lỗi tải dữ liệu modal:", err);
@@ -98,8 +156,58 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
       }
     };
 
-    loadData();
+    loadInitialData();
   }, [open, editData]);
+
+  // Tìm sách server-side khi gõ
+  useEffect(() => {
+    if (!open) return;
+
+    const fetchBooks = async () => {
+      setBookLoading(true);
+      try {
+        const res = await bookService.get(0, 100, {
+          search: debouncedBookSearch || undefined,
+        });
+        const list = res.data.map((b: any) => ({
+          _id: b._id,
+          title: b.title,
+        }));
+        setBookOptions(list);
+      } catch (err) {
+        setBookOptions([]);
+      } finally {
+        setBookLoading(false);
+      }
+    };
+
+    fetchBooks();
+  }, [debouncedBookSearch, open]);
+
+  // Tìm người dùng server-side khi gõ
+  useEffect(() => {
+    if (!open) return;
+
+    const fetchAccounts = async () => {
+      setAccountLoading(true);
+      try {
+        const res = await accountService.get(0, 100, {
+          search: debouncedAccountSearch || undefined,
+        });
+        const list = res.data.map((a: any) => ({
+          _id: a._id,
+          name: `${a.username}`,
+        }));
+        setAccountOptions(list);
+      } catch (err) {
+        setAccountOptions([]);
+      } finally {
+        setAccountLoading(false);
+      }
+    };
+
+    fetchAccounts();
+  }, [debouncedAccountSearch, open]);
 
   const validate = () => {
     const newErrors = { bookId: "", accountId: "", rating: "", comment: "" };
@@ -183,6 +291,13 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
                   }));
                   setErrors((prev) => ({ ...prev, bookId: "" }));
                 }}
+                onInputChange={(_, newInputValue) =>
+                  setBookSearch(newInputValue)
+                }
+                loading={bookLoading}
+                noOptionsText={
+                  bookLoading ? "Đang tìm..." : "Không tìm thấy sách"
+                }
                 renderInput={(params) => (
                   <TextField
                     {...params}
@@ -191,10 +306,19 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
                     error={!!errors.bookId}
                     helperText={errors.bookId}
                     placeholder="Tìm tên sách..."
+                    InputProps={{
+                      ...params.InputProps,
+                      endAdornment: (
+                        <>
+                          {bookLoading && (
+                            <CircularProgress color="inherit" size={20} />
+                          )}
+                          {params.InputProps.endAdornment}
+                        </>
+                      ),
+                    }}
                   />
                 )}
-                loading={loading}
-                noOptionsText="Không tìm thấy sách"
               />
             </Grid>
 
@@ -214,6 +338,13 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
                   }));
                   setErrors((prev) => ({ ...prev, accountId: "" }));
                 }}
+                onInputChange={(_, newInputValue) =>
+                  setAccountSearch(newInputValue)
+                }
+                loading={accountLoading}
+                noOptionsText={
+                  accountLoading ? "Đang tìm..." : "Không tìm thấy người dùng"
+                }
                 renderInput={(params) => (
                   <TextField
                     {...params}
@@ -222,10 +353,19 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
                     error={!!errors.accountId}
                     helperText={errors.accountId}
                     placeholder="Tìm tên người dùng..."
+                    InputProps={{
+                      ...params.InputProps,
+                      endAdornment: (
+                        <>
+                          {accountLoading && (
+                            <CircularProgress color="inherit" size={20} />
+                          )}
+                          {params.InputProps.endAdornment}
+                        </>
+                      ),
+                    }}
                   />
                 )}
-                loading={loading}
-                noOptionsText="Không tìm thấy người dùng"
               />
             </Grid>
 

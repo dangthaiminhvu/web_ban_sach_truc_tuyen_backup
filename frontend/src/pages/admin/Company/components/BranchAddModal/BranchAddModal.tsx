@@ -15,6 +15,7 @@ import type { Branch } from "../../../../../types/Branch";
 import type { Company } from "../../../../../types/Company";
 import { branchService } from "../../../../../services/branchService";
 import { companyService } from "../../../../../services/companyService";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 
 interface BranchAddModalProps {
   open: boolean;
@@ -41,6 +42,8 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
   });
 
   const [errors, setErrors] = useState<any>({});
+
+  const notification = useNotification();
 
   const validate = () => {
     const errs: any = {};
@@ -86,6 +89,12 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
         .catch((err) => {
           console.error("Lỗi khi tải danh sách công ty:", err);
           setCompanies([]);
+
+          notification.showModal(
+            "error",
+            "Lỗi!",
+            err?.message || "Không tải được danh sách công ty."
+          );
         });
 
       setFormData({
@@ -128,13 +137,32 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
     try {
       if (editData) {
         await branchService.update(editData._id!, formData);
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Cập nhật chi nhánh thành công."
+        );
       } else {
         await branchService.create(formData);
+
+        notification.showModal(
+          "success",
+          "Thành công!",
+          "Tạo chi nhánh thành công."
+        );
       }
+
       onSuccess?.();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error("❌ Lỗi khi lưu chi nhánh:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không thể lưu chi nhánh. Vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }

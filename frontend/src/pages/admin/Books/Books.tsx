@@ -27,6 +27,7 @@ import type { BookType } from "../../../types/BookType";
 import type { BookCover } from "../../../types/BookCover";
 import { publisherService } from "../../../services/publisherService";
 import { bookCoverService } from "../../../services/bookCoverService";
+import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 
 const Books: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -87,6 +88,8 @@ const Books: React.FC = () => {
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [bookCovers, setBookCovers] = useState<BookCover[]>([]);
 
+  const notification = useNotification();
+
   useEffect(() => {
     const fetchFiltersData = async () => {
       try {
@@ -102,8 +105,15 @@ const Books: React.FC = () => {
         if (publisherRes.success) setPublishers(publisherRes.data);
         if (bookTypeRes.success) setBookTypes(bookTypeRes.data);
         if (bookCoverRes.success) setBookCovers(bookCoverRes.data);
-      } catch (err) {
+      } catch (err: any) {
         console.error("Lỗi khi tải filter data:", err);
+
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          err?.message ||
+            "Không tải được dữ liệu lọc (authors, publishers, types, covers)."
+        );
       }
     };
 
@@ -164,8 +174,14 @@ const Books: React.FC = () => {
       } else {
         console.warn("Không tải được sách:", res.data);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Lỗi khi tải danh sách sách:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Không tải được danh sách sách."
+      );
     } finally {
       setLoading(false);
     }
@@ -257,14 +273,25 @@ const Books: React.FC = () => {
     if (selectedIds.length === 0) return;
     if (!window.confirm("Bạn có chắc muốn xóa các sách đã chọn?")) return;
     try {
-      for (const id of selectedIds) {
-        await bookService.delete(id);
-      }
+      await Promise.all(selectedIds.map((id) => bookService.delete(id)));
+
+      const deletedCount = selectedIds.length;
       setBooks((prev) => prev.filter((b) => !selectedIds.includes(b._id)));
       setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      alert("Xóa thất bại!");
+
+      notification.showModal(
+        "success",
+        "Thành công!",
+        `Đã xóa thành công ${deletedCount} sách.`
+      );
+    } catch (err: any) {
+      console.error("Lỗi xóa sách:", err);
+
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err?.message || "Xóa thất bại. Vui lòng thử lại."
+      );
     }
   };
 

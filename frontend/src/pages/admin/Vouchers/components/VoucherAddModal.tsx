@@ -18,6 +18,7 @@ import type { Voucher } from "../../../../types/Voucher";
 import { voucherService } from "../../../../services/voucherService";
 import dayjs from "dayjs";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 
 interface VoucherAddModalProps {
   open: boolean;
@@ -50,6 +51,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
     isActive: true,
   });
   const [errors, setErrors] = useState<any>({});
+  const notification = useNotification();
 
   const validate = () => {
     const newErrors: any = {};
@@ -127,27 +129,44 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
         : value || "",
     }));
   };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const errors = validate();
     if (Object.keys(errors).length > 0) {
-      console.error("❌ Có lỗi validate:", errors);
       setErrors(errors);
       return;
     }
+
     setLoading(true);
     try {
+      let resData;
+
       if (editData) {
-        await voucherService.update(editData._id!, formData);
+        resData = await voucherService.update(editData._id!, formData);
       } else {
-        await voucherService.create(formData);
+        resData = await voucherService.create(formData);
       }
+
+      // Show success modal
+      notification.showModal(
+        "success",
+        resData.message || "Thành công!",
+        resData.message ||
+          (editData
+            ? "Cập nhật voucher thành công."
+            : "Tạo voucher thành công.")
+      );
+
       onSuccess?.();
       onClose();
-    } catch (err) {
-      console.error("❌ Lỗi khi lưu voucher:", err);
+    } catch (err: any) {
+      const errorMessage =
+        err.response?.data?.message || // message do backend gửi lên
+        err.message ||
+        (editData ? "Lỗi cập nhật voucher!" : "Lỗi tạo voucher!");
+
+      notification.showModal("error", "Lỗi!", errorMessage);
     } finally {
       setLoading(false);
     }

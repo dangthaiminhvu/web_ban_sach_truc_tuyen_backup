@@ -21,26 +21,10 @@ router.get("/", async (req, res) => {
     // Build dynamic match
     const matchStage = {};
 
-    // Search text fields
-    if (search) {
-      matchStage.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { address: { $regex: search, $options: "i" } },
-        { phone: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { taxCode: { $regex: search, $options: "i" } },
-      ];
-    }
-    if (name) matchStage.name = { $regex: name, $options: "i" };
-    if (address) matchStage.address = { $regex: address, $options: "i" };
-    if (phone) matchStage.phone = { $regex: phone, $options: "i" };
-    if (email) matchStage.email = { $regex: email, $options: "i" };
-    if (taxCode) matchStage.taxCode = { $regex: taxCode, $options: "i" };
-
-    // Kết hợp search + column filters
+    // Build filters array and combine later so we don't lose other criteria
     const filters = [];
 
-    // search text
+    // Search text fields (global search)
     if (search) {
       filters.push({
         $or: [
@@ -53,13 +37,35 @@ router.get("/", async (req, res) => {
       });
     }
 
-    // column filters
+    // Specific column filters
+    if (name) {
+      filters.push({ name: { $regex: name, $options: "i" } });
+    }
+
+    if (address) {
+      filters.push({ address: { $regex: address, $options: "i" } });
+    }
+
+    if (phone) {
+      filters.push({ phone: { $regex: phone, $options: "i" } });
+    }
+
+    if (email) {
+      filters.push({ email: { $regex: email, $options: "i" } });
+    }
+
+    if (taxCode) {
+      filters.push({ taxCode: { $regex: taxCode, $options: "i" } });
+    }
+
+    // Combine into matchStage
     if (filters.length > 0) {
+      if (filters.length === 1) matchStage.$match = filters[0];
       matchStage.$and = filters;
     }
 
     const result = await Publisher.aggregate([
-      { $match: matchStage },
+      { $match: matchStage.$and ? { $and: matchStage.$and } : {} },
       { $sort: { orderDate: -1 } },
       {
         $facet: {
