@@ -32,7 +32,6 @@ interface Props {
 }
 
 const positions = ["HOME_TOP", "HOME_MIDDLE", "SIDEBAR", "FOOTER"];
-const notification = useNotification();
 
 const BannerAddModal: React.FC<Props> = ({
   open,
@@ -69,6 +68,8 @@ const BannerAddModal: React.FC<Props> = ({
     severity: "success" | "error";
   }>({ open: false, message: "", severity: "success" });
   const [errors, setErrors] = useState<any>({});
+
+  const notification = useNotification();
 
   const validate = () => {
     const errs: any = {};

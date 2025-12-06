@@ -19,6 +19,7 @@ import Logo1 from "../../assets/LOGO_DHXD.png";
 import type { Post } from "../../types/Post";
 import { postService } from "../../services/postService";
 import { useSplash } from "../../contexts/SplashContext";
+import BestSellerSection from "../../components/common/BestSellerSection/BestSellerSection";
 
 const Home = () => {
   const { setHomeLoaded } = useSplash();
@@ -56,7 +57,7 @@ const Home = () => {
         const resTop = await bookService.get();
         setBooksTop(
           resTop?.success && Array.isArray(resTop.data)
-            ? resTop.data.slice(0, 12)
+            ? resTop.data.slice(0, 10)
             : []
         );
 
@@ -164,6 +165,16 @@ const Home = () => {
         </Box>
       </Container>
 
+      {/* Top bán chạy */}
+      <Box
+        sx={{
+          background: (theme) =>
+            `linear-gradient(to right, ${theme.palette.primary.main} 50%, white 50%)`,
+        }}
+      >
+        <BestSellerSection title="SÁCH BÁN CHẠY" books={booksTop} />
+      </Box>
+
       <Container maxWidth="lg" sx={{ py: 3 }}>
         <Grid container spacing={2}>
           {/* Cột trái: 3 showcase */}
@@ -204,13 +215,6 @@ const Home = () => {
                   </Grid>
                 ))}
             </Grid>
-
-            {/* Top bán chạy */}
-            <Box
-              sx={{ display: "flex", flexDirection: "column", gap: 3, mt: 3 }}
-            >
-              <ProductCarousel title="TOP SÁCH BÁN CHẠY" books={booksTop} />
-            </Box>
 
             {/* Carousel 1 */}
             {firstCarouselGroup.map((g) => (

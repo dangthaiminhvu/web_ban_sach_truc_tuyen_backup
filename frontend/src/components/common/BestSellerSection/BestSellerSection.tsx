@@ -1,0 +1,182 @@
+import React, { useState } from "react";
+import { Typography, Box, Grid, Container, Divider } from "@mui/material";
+import type { Book } from "../../../types/Book";
+import DecayCarousel from "../DecayCarousel/DecayCarousel";
+
+interface CarouselItem {
+  image: string;
+  title?: string;
+  book: Book;
+}
+
+interface BestSellerSectionProps {
+  title: string;
+  books: Book[];
+}
+
+const BestSellerSection: React.FC<BestSellerSectionProps> = ({
+  title,
+  books,
+}) => {
+  const [activeBook, setActiveBook] = useState<Book | null>(books[0] || null);
+
+  const DESCRIPTION_LINES = 10;
+  const DESCRIPTION_LINE_HEIGHT = 1.6;
+
+  const handleSlideChange = (swiper: any) => {
+    const activeIndex = swiper.activeIndex;
+    setActiveBook(books[activeIndex] || null);
+  };
+
+  const carouselItems: CarouselItem[] = books.map((book) => ({
+    image: book.coverImageUrl || "https://picsum.photos/300/400",
+    book,
+  }));
+
+  const containerPadding = { xs: 2, sm: 3, md: 3, lg: 3 };
+
+  return (
+    <Box sx={{ width: "100%" }}>
+      <Container maxWidth="lg" disableGutters>
+        <Grid
+          container
+          sx={{
+            width: "100%",
+            alignItems: "stretch",
+            minHeight: { xs: "auto", md: 480 },
+          }}
+        >
+          {/* LEFT: nền xanh chiếm full chiều cao; nội dung bên trong có padding (Container có gutters) */}
+          <Grid
+            size={{ xs: 12, md: 4 }}
+            sx={{ bgcolor: "primary.main", display: "flex", zIndex: 100 }}
+          >
+            <Box
+              sx={{
+                color: "#fff",
+                px: containerPadding,
+                py: { xs: 2, md: 3 },
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                width: "100%",
+              }}
+            >
+              <Typography variant="h4" sx={{ mb: 1 }}>
+                {title}
+              </Typography>
+              <Divider sx={{ borderColor: "#fff", mb: 2 }}></Divider>
+
+              {activeBook && (
+                <>
+                  {/* ...existing info markup... */}
+                  <Typography
+                    variant="h6"
+                    sx={{
+                      mb: 1,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {activeBook.title}
+                  </Typography>
+
+                  <Typography
+                    variant="body1"
+                    sx={{
+                      mb: 1,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Tác giả: {activeBook.author?.firstName}{" "}
+                    {activeBook.author?.lastName}
+                  </Typography>
+
+                  <Typography
+                    variant="body1"
+                    sx={{
+                      mb: 2,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Nhà xuất bản: {activeBook.publisher?.name}
+                  </Typography>
+
+                  <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
+                    <Typography
+                      variant="h5"
+                      sx={{
+                        mr: 1,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {activeBook.price?.toLocaleString("vi-VN")} đ
+                    </Typography>
+                    <Typography
+                      variant="body1"
+                      sx={{
+                        color: "#ffeb3b",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      -{activeBook.discount}%
+                    </Typography>
+                  </Box>
+
+                  <Typography sx={{ mb: 2 }}>Mô tả:</Typography>
+
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      mb: 2,
+                      display: "-webkit-box",
+                      WebkitLineClamp: DESCRIPTION_LINES,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      lineHeight: DESCRIPTION_LINE_HEIGHT,
+                      minHeight: `calc(${DESCRIPTION_LINE_HEIGHT}em * ${DESCRIPTION_LINES})`,
+                    }}
+                  >
+                    {activeBook.description}
+                  </Typography>
+                </>
+              )}
+            </Box>
+          </Grid>
+
+          {/* RIGHT: nền trắng chiếm full chiều cao; nội dung carousel có padding riêng */}
+          <Grid
+            size={{ xs: 12, md: 8 }}
+            sx={{ bgcolor: "#fff", display: "flex" }}
+          >
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                width: "100%",
+                height: "100%",
+              }}
+            >
+              <DecayCarousel
+                items={carouselItems}
+                onSlideChange={handleSlideChange}
+              />
+            </Box>
+          </Grid>
+        </Grid>
+      </Container>
+    </Box>
+  );
+};
+
+export default BestSellerSection;
