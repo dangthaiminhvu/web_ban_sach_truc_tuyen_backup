@@ -68,6 +68,25 @@ const AdminUsers: React.FC = () => {
   const [dateOfBirthFrom, setDateOfBirthFrom] = useState("");
   const [dateOfBirthTo, setDateOfBirthTo] = useState("");
 
+  const [debouncedUsername, setDebouncedUsername] = useState("");
+  const [debouncedEmail, setDebouncedEmail] = useState("");
+  const [debouncedPhone, setDebouncedPhone] = useState("");
+  const [debouncedFirstName, setDebouncedFirstName] = useState("");
+  const [debouncedLastName, setDebouncedLastName] = useState("");
+  const [debouncedAddress, setDebouncedAddress] = useState("");
+  const [debouncedGender, setDebouncedGender] = useState<
+    "MALE" | "FEMALE" | "OTHER" | ""
+  >("");
+  const [debouncedRole, setDebouncedRole] = useState("");
+  const [debouncedStatus, setDebouncedStatus] = useState<
+    "ACTIVE" | "SUSPENDED" | "DELETED" | ""
+  >("");
+  const [debouncedIsVerified, setDebouncedIsVerified] = useState<
+    "true" | "false" | ""
+  >("");
+  const [debouncedDateOfBirthFrom, setDebouncedDateOfBirthFrom] = useState("");
+  const [debouncedDateOfBirthTo, setDebouncedDateOfBirthTo] = useState("");
+
   const [openModal, setOpenModal] = useState(false);
   const [editData, setEditData] = useState<Account | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -98,25 +117,99 @@ const AdminUsers: React.FC = () => {
     return () => clearTimeout(handler);
   }, [searchValue]);
 
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedUsername(usernameFilter), 400);
+    return () => clearTimeout(handler);
+  }, [usernameFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedEmail(emailFilter), 400);
+    return () => clearTimeout(handler);
+  }, [emailFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedPhone(phoneFilter), 400);
+    return () => clearTimeout(handler);
+  }, [phoneFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedFirstName(firstNameFilter),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [firstNameFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedLastName(lastNameFilter), 400);
+    return () => clearTimeout(handler);
+  }, [lastNameFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedAddress(addressFilter), 400);
+    return () => clearTimeout(handler);
+  }, [addressFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedGender(genderFilter), 400);
+    return () => clearTimeout(handler);
+  }, [genderFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedRole(roleFilter), 400);
+    return () => clearTimeout(handler);
+  }, [roleFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedStatus(statusFilter), 400);
+    return () => clearTimeout(handler);
+  }, [statusFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedIsVerified(isVerifiedFilter),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [isVerifiedFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedDateOfBirthFrom(dateOfBirthFrom),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [dateOfBirthFrom]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedDateOfBirthTo(dateOfBirthTo),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [dateOfBirthTo]);
+
   /** Lấy danh sách user */
   const fetchUsers = async () => {
     setLoading(true);
     try {
       const res = await accountService.get(page, pageSize, {
         search: debouncedSearch || undefined,
-        username: usernameFilter || undefined,
-        email: emailFilter || undefined,
-        firstName: firstNameFilter || undefined,
-        lastName: lastNameFilter || undefined,
-        phone: phoneFilter || undefined,
-        address: addressFilter || undefined,
-        gender: genderFilter || undefined,
-        roleName: roleFilter || undefined,
-        status: statusFilter || undefined,
+        username: debouncedUsername || undefined,
+        email: debouncedEmail || undefined,
+        firstName: debouncedFirstName || undefined,
+        lastName: debouncedLastName || undefined,
+        phone: debouncedPhone || undefined,
+        address: debouncedAddress || undefined,
+        gender: debouncedGender || undefined,
+        roleName: debouncedRole || undefined,
+        status: debouncedStatus || undefined,
         isVerified:
-          isVerifiedFilter === "" ? undefined : isVerifiedFilter === "true",
-        dateOfBirthFrom: dateOfBirthFrom || undefined,
-        dateOfBirthTo: dateOfBirthTo || undefined,
+          debouncedIsVerified === ""
+            ? undefined
+            : debouncedIsVerified === "true",
+        dateOfBirthFrom: debouncedDateOfBirthFrom || undefined,
+        dateOfBirthTo: debouncedDateOfBirthTo || undefined,
       });
 
       if (res.success) {
@@ -135,25 +228,20 @@ const AdminUsers: React.FC = () => {
     setPage(0);
   }, [
     debouncedSearch,
-    usernameFilter,
-    emailFilter,
-    phoneFilter,
-    firstNameFilter,
-    lastNameFilter,
-    addressFilter,
-    genderFilter,
-    roleFilter,
-    statusFilter,
-    isVerifiedFilter,
-    dateOfBirthFrom,
-    dateOfBirthTo,
+    debouncedUsername,
+    debouncedEmail,
+    debouncedPhone,
+    debouncedFirstName,
+    debouncedLastName,
+    debouncedAddress,
+    debouncedGender,
+    debouncedRole,
+    debouncedStatus,
+    debouncedIsVerified,
+    debouncedDateOfBirthFrom,
+    debouncedDateOfBirthTo,
     pageSize,
   ]);
-
-  // Gọi API khi page thay đổi
-  useEffect(() => {
-    fetchUsers();
-  }, [page, pageSize, debouncedSearch]);
 
   useEffect(() => {
     fetchUsers();
@@ -161,18 +249,18 @@ const AdminUsers: React.FC = () => {
     page,
     pageSize,
     debouncedSearch,
-    usernameFilter,
-    emailFilter,
-    phoneFilter,
-    firstNameFilter,
-    lastNameFilter,
-    addressFilter,
-    genderFilter,
-    roleFilter,
-    statusFilter,
-    isVerifiedFilter,
-    dateOfBirthFrom,
-    dateOfBirthTo,
+    debouncedUsername,
+    debouncedEmail,
+    debouncedPhone,
+    debouncedFirstName,
+    debouncedLastName,
+    debouncedAddress,
+    debouncedGender,
+    debouncedRole,
+    debouncedStatus,
+    debouncedIsVerified,
+    debouncedDateOfBirthFrom,
+    debouncedDateOfBirthTo,
   ]);
 
   const handleRemoveFilter = (key: string) => {

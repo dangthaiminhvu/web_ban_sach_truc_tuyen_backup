@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Typography, Box, Grid, Container, Divider } from "@mui/material";
 import type { Book } from "../../../types/Book";
 import DecayCarousel from "../DecayCarousel/DecayCarousel";
+import "./BestSellerSection.css";
 
 interface CarouselItem {
   image: string;
@@ -24,9 +25,12 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
   const DESCRIPTION_LINE_HEIGHT = 1.6;
 
   const handleSlideChange = (swiper: any) => {
-    const activeIndex = swiper.activeIndex;
-    setActiveBook(books[activeIndex] || null);
+    setActiveBook(books[swiper.realIndex] || null);
   };
+
+  useEffect(() => {
+    if (books.length > 0) setActiveBook(books[0]);
+  }, [books]);
 
   const carouselItems: CarouselItem[] = books.map((book) => ({
     image: book.coverImageUrl || "https://picsum.photos/300/400",
@@ -160,11 +164,13 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
             sx={{ bgcolor: "#fff", display: "flex" }}
           >
             <Box
+              className="carousel-container"
               sx={{
                 display: "flex",
                 alignItems: "center",
                 width: "100%",
                 height: "100%",
+                flex: 1,
               }}
             >
               <DecayCarousel
