@@ -60,7 +60,7 @@ const BookActionButtons: React.FC<BookActionButtonsProps> = ({
             "& svg": { width: 20, height: 20, color: "#222" },
             transition: "all 0.75s ease",
             "&:hover": {
-              backgroundColor: "#1976d2",
+              backgroundColor: "primary.main",
               "& svg": { color: "#fff" },
               transform: "scale(1.1) rotate(360deg)",
               boxShadow: "0 0 12px rgba(25,118,210,0.4)",

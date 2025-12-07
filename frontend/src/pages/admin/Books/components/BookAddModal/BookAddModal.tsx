@@ -223,6 +223,33 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
 
     const fetchData = async () => {
       try {
+        if (!editData) {
+          setFormData({
+            title: "",
+            language: "",
+            translator: "",
+            bookTypeId: "",
+            publisherId: "",
+            authorId: "",
+            description: "",
+            size: "",
+            pageNumber: 0,
+            weight: 0,
+            bookCoverId: "",
+            coverImageUrl: "",
+            reviewImageUrls: [],
+            averageRating: 0,
+            tags: [],
+            quantity: 0,
+            price: 0,
+            oldPrice: 0,
+            discount: 0,
+          });
+          setTagsInput("");
+          setUseDiscountPrice(false);
+          setErrors({});
+        }
+
         if (editData) {
           const formDataDefaults: Partial<Book> = {
             title: "",
@@ -417,6 +444,15 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     fetchPublishers();
   }, [debouncedPublisherSearch, open]);
 
+  useEffect(() => {
+    if (!open) {
+      setAuthorSearch("");
+      setBookTypeSearch("");
+      setBookCoverSearch("");
+      setPublisherSearch("");
+    }
+  }, [open]);
+
   // Cập nhật input form
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -540,7 +576,18 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog
+      open={open}
+      onClose={() => {
+        onClose();
+        setAuthorSearch("");
+        setBookTypeSearch("");
+        setBookCoverSearch("");
+        setPublisherSearch("");
+      }}
+      maxWidth="md"
+      fullWidth
+    >
       <DialogTitle>{editData ? "Chỉnh sửa sách" : "Thêm sách mới"}</DialogTitle>
       <DialogContent dividers>
         <form onSubmit={handleSubmit}>
@@ -630,7 +677,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
               <Autocomplete
                 options={authorOptions}
                 getOptionLabel={(option) =>
-                  `${option.firstName} ${option.lastName}`
+                  `${option.firstName} ${option.lastName}`.trim()
                 }
                 value={
                   authorOptions.find((a) => a._id === formData.authorId) || null

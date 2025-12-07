@@ -115,7 +115,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
                     <Typography
                       variant="h5"
                       sx={{
-                        mr: 1,
+                        mr: 2,
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -136,7 +136,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
                     </Typography>
                   </Box>
 
-                  <Typography sx={{ mb: 2 }}>Mô tả:</Typography>
+                  <Typography sx={{ mb: 1 }}>Mô tả:</Typography>
 
                   <Typography
                     variant="body2"

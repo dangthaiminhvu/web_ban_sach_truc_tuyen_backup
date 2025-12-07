@@ -40,6 +40,25 @@ const Books: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
+  const [authorFilterSearch, setAuthorFilterSearch] = useState("");
+  const [publisherFilterSearch, setPublisherFilterSearch] = useState("");
+  const [bookTypeFilterSearch, setBookTypeFilterSearch] = useState("");
+  const [bookCoverFilterSearch, setBookCoverFilterSearch] = useState("");
+
+  const [debouncedAuthorFilterSearch, setDebouncedAuthorFilterSearch] =
+    useState("");
+  const [debouncedPublisherFilterSearch, setDebouncedPublisherFilterSearch] =
+    useState("");
+  const [debouncedBookTypeFilterSearch, setDebouncedBookTypeFilterSearch] =
+    useState("");
+  const [debouncedBookCoverFilterSearch, setDebouncedBookCoverFilterSearch] =
+    useState("");
+
+  const [authorLoading, setAuthorLoading] = useState(false);
+  const [publisherLoading, setPublisherLoading] = useState(false);
+  const [bookTypeLoading, setBookTypeLoading] = useState(false);
+  const [bookCoverLoading, setBookCoverLoading] = useState(false);
+
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
@@ -47,10 +66,6 @@ const Books: React.FC = () => {
   const [searchValue, setSearchValue] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState(searchValue);
 
-  const [debouncedAuthor, setDebouncedAuthor] = useState("");
-  const [debouncedPublisher, setDebouncedPublisher] = useState("");
-  const [debouncedBookType, setDebouncedBookType] = useState("");
-  const [debouncedBookCover, setDebouncedBookCover] = useState("");
   const [debouncedLanguage, setDebouncedLanguage] = useState("");
   const [debouncedTranslator, setDebouncedTranslator] = useState("");
   const [debouncedSize, setDebouncedSize] = useState("");
@@ -135,81 +150,79 @@ const Books: React.FC = () => {
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [bookCovers, setBookCovers] = useState<BookCover[]>([]);
-
-  const [authorLoading, setAuthorLoading] = useState(false);
-  const [publisherLoading, setPublisherLoading] = useState(false);
-  const [bookTypeLoading, setBookTypeLoading] = useState(false);
-  const [bookCoverLoading, setBookCoverLoading] = useState(false);
-
   const notification = useNotification();
 
   useEffect(() => {
+    if (!filterDrawerOpen) return;
     const fetchAuthors = async () => {
       setAuthorLoading(true);
       try {
         const res = await authorService.get(0, 100, {
-          search: debouncedAuthor || undefined,
+          search: debouncedAuthorFilterSearch || undefined,
         });
-        if (res.success) setAuthors(res.data);
-      } catch (err) {
+        setAuthors(res.success ? res.data : []);
+      } catch {
         setAuthors([]);
       } finally {
         setAuthorLoading(false);
       }
     };
     fetchAuthors();
-  }, [debouncedAuthor]);
+  }, [filterDrawerOpen, debouncedAuthorFilterSearch]);
 
   useEffect(() => {
+    if (!filterDrawerOpen) return;
     const fetchPublishers = async () => {
       setPublisherLoading(true);
       try {
         const res = await publisherService.get(0, 100, {
-          search: debouncedPublisher || undefined,
+          search: debouncedPublisherFilterSearch || undefined,
         });
-        if (res.success) setPublishers(res.data);
-      } catch (err) {
+        setPublishers(res.success ? res.data : []);
+      } catch {
         setPublishers([]);
       } finally {
         setPublisherLoading(false);
       }
     };
     fetchPublishers();
-  }, [debouncedPublisher]);
+  }, [filterDrawerOpen, debouncedPublisherFilterSearch]);
 
   useEffect(() => {
+    if (!filterDrawerOpen) return;
     const fetchBookTypes = async () => {
       setBookTypeLoading(true);
       try {
         const res = await bookTypeService.get(0, 100, {
-          search: debouncedBookType || undefined,
+          search: debouncedBookTypeFilterSearch || undefined,
         });
-        if (res.success) setBookTypes(res.data);
-      } catch (err) {
+        setBookTypes(res.success ? res.data : []);
+      } catch {
         setBookTypes([]);
       } finally {
         setBookTypeLoading(false);
       }
     };
     fetchBookTypes();
-  }, [debouncedBookType]);
+  }, [filterDrawerOpen, debouncedBookTypeFilterSearch]);
 
   useEffect(() => {
+    if (!filterDrawerOpen) return;
     const fetchBookCovers = async () => {
       setBookCoverLoading(true);
       try {
         const res = await bookCoverService.get(0, 100, {
-          search: debouncedBookCover || undefined,
+          search: debouncedBookCoverFilterSearch || undefined,
         });
-        if (res.success) setBookCovers(res.data);
-      } catch (err) {
+        setBookCovers(res.success ? res.data : []);
+      } catch {
         setBookCovers([]);
       } finally {
         setBookCoverLoading(false);
       }
     };
     fetchBookCovers();
-  }, [debouncedBookCover]);
+  }, [filterDrawerOpen, debouncedBookCoverFilterSearch]);
 
   // debounce effect
   useEffect(() => {
@@ -221,30 +234,36 @@ const Books: React.FC = () => {
   }, [searchValue]);
 
   useEffect(() => {
-    const handler = setTimeout(() => setDebouncedAuthor(authorFilter), 400);
-    return () => clearTimeout(handler);
-  }, [authorFilter]);
-
-  useEffect(() => {
-    const handler = setTimeout(
-      () => setDebouncedPublisher(publisherFilter),
+    const timer = setTimeout(
+      () => setDebouncedAuthorFilterSearch(authorFilterSearch),
       400
     );
-    return () => clearTimeout(handler);
-  }, [publisherFilter]);
+    return () => clearTimeout(timer);
+  }, [authorFilterSearch]);
 
   useEffect(() => {
-    const handler = setTimeout(() => setDebouncedBookType(bookTypeFilter), 400);
-    return () => clearTimeout(handler);
-  }, [bookTypeFilter]);
-
-  useEffect(() => {
-    const handler = setTimeout(
-      () => setDebouncedBookCover(bookCoverFilter),
+    const timer = setTimeout(
+      () => setDebouncedPublisherFilterSearch(publisherFilterSearch),
       400
     );
-    return () => clearTimeout(handler);
-  }, [bookCoverFilter]);
+    return () => clearTimeout(timer);
+  }, [publisherFilterSearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedBookTypeFilterSearch(bookTypeFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [bookTypeFilterSearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedBookCoverFilterSearch(bookCoverFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [bookCoverFilterSearch]);
 
   useEffect(() => {
     const handler = setTimeout(() => setDebouncedLanguage(languageFilter), 400);
@@ -368,10 +387,10 @@ const Books: React.FC = () => {
     try {
       const res = await bookService.get(page, pageSize, {
         search: debouncedSearch || undefined,
-        authorName: debouncedAuthor || undefined,
-        publisherName: debouncedPublisher || undefined,
-        bookTypeName: debouncedBookType || undefined,
-        bookCoverName: debouncedBookCover || undefined,
+        authorName: authorFilter ? authorFilter.trim() : undefined,
+        bookTypeName: bookTypeFilter ? bookTypeFilter.trim() : undefined,
+        publisherName: publisherFilter || undefined,
+        bookCoverName: bookCoverFilter || undefined,
         language: debouncedLanguage || undefined,
         translator: debouncedTranslator || undefined,
         size: debouncedSize || undefined,
@@ -462,10 +481,10 @@ const Books: React.FC = () => {
   }, [
     pageSize,
     debouncedSearch,
-    debouncedAuthor,
-    debouncedPublisher,
-    debouncedBookType,
-    debouncedBookCover,
+    authorFilter,
+    publisherFilter,
+    bookTypeFilter,
+    bookCoverFilter,
     debouncedLanguage,
     debouncedTranslator,
     debouncedSize,
@@ -493,10 +512,10 @@ const Books: React.FC = () => {
     page,
     pageSize,
     debouncedSearch,
-    debouncedAuthor,
-    debouncedPublisher,
-    debouncedBookType,
-    debouncedBookCover,
+    authorFilter,
+    publisherFilter,
+    bookTypeFilter,
+    bookCoverFilter,
     debouncedLanguage,
     debouncedTranslator,
     debouncedSize,
@@ -655,6 +674,10 @@ const Books: React.FC = () => {
     setMaxQuantity("");
     setMinSoldCount("");
     setMaxSoldCount("");
+    setAuthorFilterSearch("");
+    setPublisherFilterSearch("");
+    setBookTypeFilterSearch("");
+    setBookCoverFilterSearch("");
   };
 
   /** Lấy danh sách active filters để hiển thị Chips */
@@ -980,7 +1003,13 @@ const Books: React.FC = () => {
           <Button
             variant="outlined"
             startIcon={<Filter size={20} />}
-            onClick={() => setFilterDrawerOpen(true)}
+            onClick={() => {
+              setFilterDrawerOpen(true);
+              setAuthorFilterSearch("");
+              setPublisherFilterSearch("");
+              setBookTypeFilterSearch("");
+              setBookCoverFilterSearch("");
+            }}
             sx={{ borderRadius: 2 }}
           >
             Lọc
@@ -1081,7 +1110,13 @@ const Books: React.FC = () => {
       <Drawer
         anchor="right"
         open={filterDrawerOpen}
-        onClose={() => setFilterDrawerOpen(false)}
+        onClose={() => {
+          setFilterDrawerOpen(false);
+          setAuthorFilterSearch("");
+          setPublisherFilterSearch("");
+          setBookTypeFilterSearch("");
+          setBookCoverFilterSearch("");
+        }}
       >
         <Box
           sx={{
@@ -1103,7 +1138,13 @@ const Books: React.FC = () => {
             <Button
               size="small"
               variant="text"
-              onClick={() => setFilterDrawerOpen(false)}
+              onClick={() => {
+                setFilterDrawerOpen(false);
+                setAuthorFilterSearch("");
+                setPublisherFilterSearch("");
+                setBookTypeFilterSearch("");
+                setBookCoverFilterSearch("");
+              }}
               sx={{ minWidth: "auto" }}
             >
               <X size={20} />
@@ -1124,23 +1165,27 @@ const Books: React.FC = () => {
             size="small"
             options={authors}
             getOptionLabel={(option) =>
-              typeof option === "string"
-                ? option
-                : `${option.firstName} ${option.lastName}`
+              option.fullName || `${option.firstName} ${option.lastName}`
             }
+            isOptionEqualToValue={(option, value) => option._id === value?._id}
             value={
               authors.find(
-                (a) => `${a.firstName} ${a.lastName}` === authorFilter
+                (a) =>
+                  a.fullName === authorFilter ||
+                  `${a.firstName} ${a.lastName}`.trim() === authorFilter.trim()
               ) || null
             }
-            onChange={(_, newValue) =>
+            onChange={(_, newValue) => {
               setAuthorFilter(
-                typeof newValue === "string"
-                  ? newValue
-                  : `${newValue?.firstName} ${newValue?.lastName}`
-              )
+                newValue
+                  ? newValue.fullName ||
+                      `${newValue.firstName} ${newValue.lastName}`.trim()
+                  : ""
+              );
+            }}
+            onInputChange={(_, newInputValue) =>
+              setAuthorFilterSearch(newInputValue)
             }
-            onInputChange={(_, newInputValue) => setAuthorFilter(newInputValue)}
             loading={authorLoading}
             noOptionsText={
               authorLoading ? "Đang tìm..." : "Không tìm thấy tác giả"
@@ -1163,10 +1208,6 @@ const Books: React.FC = () => {
                 }}
               />
             )}
-            slotProps={{
-              paper: { sx: { overflow: "visible", maxHeight: "none" } },
-              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
-            }}
           />
 
           <Autocomplete
@@ -1182,7 +1223,7 @@ const Books: React.FC = () => {
               )
             }
             onInputChange={(_, newInputValue) =>
-              setPublisherFilter(newInputValue)
+              setPublisherFilterSearch(newInputValue)
             }
             loading={publisherLoading}
             noOptionsText={
@@ -1215,17 +1256,14 @@ const Books: React.FC = () => {
           <Autocomplete
             size="small"
             options={bookTypes}
-            getOptionLabel={(option) =>
-              typeof option === "string" ? option : option.name
-            }
+            getOptionLabel={(option) => option.name}
+            isOptionEqualToValue={(option, value) => option._id === value?._id}
             value={bookTypes.find((bt) => bt.name === bookTypeFilter) || null}
-            onChange={(_, newValue) =>
-              setBookTypeFilter(
-                typeof newValue === "string" ? newValue : newValue?.name ?? ""
-              )
-            }
+            onChange={(_, newValue) => {
+              setBookTypeFilter(newValue?.name || "");
+            }}
             onInputChange={(_, newInputValue) =>
-              setBookTypeFilter(newInputValue)
+              setBookTypeFilterSearch(newInputValue)
             }
             loading={bookTypeLoading}
             noOptionsText={
@@ -1249,10 +1287,6 @@ const Books: React.FC = () => {
                 }}
               />
             )}
-            slotProps={{
-              paper: { sx: { overflow: "visible", maxHeight: "none" } },
-              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
-            }}
           />
 
           <Autocomplete
@@ -1268,7 +1302,7 @@ const Books: React.FC = () => {
               )
             }
             onInputChange={(_, newInputValue) =>
-              setBookCoverFilter(newInputValue)
+              setBookCoverFilterSearch(newInputValue)
             }
             loading={bookCoverLoading}
             noOptionsText={
@@ -1572,7 +1606,13 @@ const Books: React.FC = () => {
               variant="contained"
               color="primary"
               fullWidth
-              onClick={() => setFilterDrawerOpen(false)}
+              onClick={() => {
+                setFilterDrawerOpen(false);
+                setAuthorFilterSearch("");
+                setPublisherFilterSearch("");
+                setBookTypeFilterSearch("");
+                setBookCoverFilterSearch("");
+              }}
             >
               Áp dụng
             </Button>

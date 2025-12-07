@@ -98,10 +98,18 @@ router.get("/", async (req, res) => {
     if (authorName) {
       postLookupFilters.push({
         $or: [
-          { "author.firstName": { $regex: authorName, $options: "i" } },
-          { "author.lastName": { $regex: authorName, $options: "i" } },
-          // Bonus: tìm cả họ + tên đầy đủ
-          { "author.fullName": { $regex: authorName, $options: "i" } },
+          { "author.fullName": { $regex: authorName.trim(), $options: "i" } },
+          {
+            $expr: {
+              $regexMatch: {
+                input: {
+                  $concat: ["$author.firstName", " ", "$author.lastName"],
+                },
+                regex: authorName.trim(),
+                options: "i",
+              },
+            },
+          },
         ],
       });
     }
