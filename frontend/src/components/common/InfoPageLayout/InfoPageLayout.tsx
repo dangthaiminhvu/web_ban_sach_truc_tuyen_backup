@@ -1,3 +1,4 @@
+// Đây là component layout cho các trang sử dụng bố cục như các trang: "Điều khoản sử dụng, Hướng dẫn mua hàng, ..."
 import { type ReactNode } from "react"; 
 import { Box, Container, Grid, Paper, Typography } from "@mui/material"; 
 import Breadcrumbs, { type BreadcrumbItem } from "../Breadcrumbs/Breadcrumbs";

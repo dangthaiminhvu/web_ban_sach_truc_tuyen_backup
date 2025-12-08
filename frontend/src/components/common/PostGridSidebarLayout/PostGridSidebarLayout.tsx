@@ -7,10 +7,10 @@ type PostGridSidebarLayoutProps = {
   children: ReactNode;      
   title: string;            
   breadcrumbItems?: BreadcrumbItem[]; 
-  pagination?: ReactNode; // <--- Thêm prop này để nhận component Pagination
+  pagination?: ReactNode;
+  singleColumn?: boolean; // <--- THÊM PROP NÀY (Để bật chế độ 1 cột)
 };
 
-// DỮ LIỆU SIDEBAR (GIỮ NGUYÊN KHÔNG ĐỔI)
 const SIDEBAR_MENU_ITEMS = [
   { label: "TRANG CHỦ", to: "/" },
   { label: "TẤT CẢ SẢN PHẨM", to: "/products" },
@@ -39,12 +39,14 @@ const PostGridSidebarLayout = ({
   children, 
   title, 
   breadcrumbItems = [],
-  pagination // <--- Nhận prop này
+  pagination,
+  singleColumn = false // Mặc định là false (chia 2 cột so le)
 }: PostGridSidebarLayoutProps) => {
   
+  // Chỉ tính toán chia cột khi không phải chế độ singleColumn
   const arrayChildren = Children.toArray(children);
-  const leftColumnChildren = arrayChildren.filter((_, index) => index % 2 === 0);
-  const rightColumnChildren = arrayChildren.filter((_, index) => index % 2 !== 0);
+  const leftColumnChildren = !singleColumn ? arrayChildren.filter((_, index) => index % 2 === 0) : [];
+  const rightColumnChildren = !singleColumn ? arrayChildren.filter((_, index) => index % 2 !== 0) : [];
 
   return (
     <Box sx={{ backgroundColor: "#F5F5F5", minHeight: "100vh", pb: 8 }}>
@@ -72,24 +74,30 @@ const PostGridSidebarLayout = ({
               </Typography>
             </Box>
 
-            {/* Layout Grid 2 Cột thủ công */}
-            <Grid container spacing={2}>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <Stack spacing={3}>
-                  {leftColumnChildren}
-                </Stack>
-              </Grid>
+            {/* LOGIC HIỂN THỊ QUAN TRỌNG */}
+            {singleColumn ? (
+              // Case 1: Hiển thị 1 cột (Dùng cho Loading, Error, Empty State)
+              <Box>{children}</Box>
+            ) : (
+              // Case 2: Hiển thị 2 cột so le (Dùng khi có bài viết)
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Stack spacing={3}>
+                    {leftColumnChildren}
+                  </Stack>
+                </Grid>
 
-              <Grid size={{ xs: 12, md: 6 }} sx={{ mt: { xs: 0, md: 6 } }}> 
-                <Stack spacing={3}>
-                  {rightColumnChildren}
-                </Stack>
+                <Grid size={{ xs: 12, md: 6 }} sx={{ mt: { xs: 0, md: 6 } }}> 
+                  <Stack spacing={3}>
+                    {rightColumnChildren}
+                  </Stack>
+                </Grid>
               </Grid>
-            </Grid>
+            )}
 
-            {/* Hiển thị phân trang ở đây */}
-            <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end' }}> {/* Sửa center thành flex-end */}
-              {pagination}
+            {/* Phân trang */}
+            <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end' }}>
+               {pagination}
             </Box>
 
           </Grid>
