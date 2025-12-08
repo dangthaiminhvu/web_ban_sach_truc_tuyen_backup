@@ -1,17 +1,17 @@
+import { useEffect } from "react";
 import { Box, Typography } from "@mui/material";
 import InfoPageLayout from "../../components/common/InfoPageLayout";
-
 import logoTrang from "../../assets/logo_xanh_dam.png";
 
 const Contact = () => {
+  // --- SỬA THÀNH SMOOTH ---
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
   return (
-    <InfoPageLayout 
-      title="Liên hệ" 
-      breadcrumbItems={[{ label: "Liên hệ" }]}
-    >
+    <InfoPageLayout title="Liên hệ" breadcrumbItems={[{ label: "Liên hệ" }]}>
       <Box sx={{ color: "#333", fontSize: "14px", lineHeight: 1.8 }}>
-        
-        {/* 1. Hình ảnh Logo trung tâm */}
         <Box sx={{ display: "flex", justifyContent: "center", mb: 4 }}>
           <img 
             src={logoTrang} 
@@ -19,8 +19,6 @@ const Contact = () => {
             style={{ maxWidth: "100%", height: "auto", maxHeight: "200px" }} 
           />
         </Box>
-
-        {/* 2. Thông tin công ty */}
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
             Công ty TNHH Một Thành Viên Thương Mại & Dịch Vụ Văn Hóa Mùi Mực
@@ -32,8 +30,6 @@ const Contact = () => {
             Tên viết tắt: MuiMuc – TDV Co.,Ltd
           </Typography>
         </Box>
-
-        {/* 3. Địa chỉ trụ sở & Tài khoản */}
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ mb: 0.5 }}>
             🔰 Địa chỉ: Phòng 501B, Nhà H2, Tập thể Văn Chương, phường Khâm Thiên, quận Đống Đa, Thành phố Hà Nội
@@ -51,8 +47,6 @@ const Contact = () => {
             - Số: 94573391 – Ngân Hàng TMCP Á Châu – Chi nhánh Hà Nội.
           </Typography>
         </Box>
-
-        {/* 4. Văn phòng Hà Nội */}
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
             🏠 - Văn phòng tại Hà Nội
@@ -67,8 +61,6 @@ const Contact = () => {
             🖱️ Website: www.muimuc.com.vn
           </Typography>
         </Box>
-
-        {/* 5. Truyền thông */}
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
             ✅ Phòng truyền thông - <span style={{ fontWeight: 400 }}>Hotline: 0966.160.925</span>
@@ -77,8 +69,6 @@ const Contact = () => {
             📧 Email: truyenthong@muimuc.com.vn
           </Typography>
         </Box>
-
-        {/* 6. Kinh doanh HN */}
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
             ✅ Phụ trách Kinh doanh: <span style={{ fontWeight: 400 }}>Phạm Văn Huy</span>
@@ -90,8 +80,6 @@ const Contact = () => {
             📧 Email: kinhdoanh.pt@muimuc.com.vn
           </Typography>
         </Box>
-
-        {/* 7. Chi nhánh HCM */}
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
             🏠 - Chi nhánh tại Tp. Hồ Chí Minh
@@ -106,8 +94,6 @@ const Contact = () => {
             📧 Email: cnmuimuc@gmail.com
           </Typography>
         </Box>
-
-        {/* 8. Kinh doanh HCM */}
         <Box>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
             ✅ Phụ trách Kinh doanh: <span style={{ fontWeight: 400 }}>Nguyễn Quang Tùng</span>
@@ -116,7 +102,6 @@ const Contact = () => {
             ☎️ Mobile: 0988.349.179
           </Typography>
         </Box>
-
       </Box>
     </InfoPageLayout>
   );

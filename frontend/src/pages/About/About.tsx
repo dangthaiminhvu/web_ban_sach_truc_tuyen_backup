@@ -1,12 +1,16 @@
+import { useEffect } from "react";
 import { Box, Typography, Divider } from "@mui/material";
 import InfoPageLayout from "../../components/common/InfoPageLayout";
 
 const About = () => {
+  // --- SỬA THÀNH SMOOTH ---
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
   return (
-    <InfoPageLayout 
-      title="GIỚI THIỆU" 
-      breadcrumbItems={[{ label: "Giới thiệu" }]}
-    >
+    <InfoPageLayout title="GIỚI THIỆU" breadcrumbItems={[{ label: "Giới thiệu" }]}>
+      {/* (Nội dung bên trong giữ nguyên không đổi) */}
       <Box sx={{ textAlign: "justify" }}>
         <Typography paragraph>
           Có lịch sử gần chục năm gắn bó với làng xuất bản sách, Mùi Mực đã và đang chinh phục được ngày càng đông đảo độc giả ở mọi lứa tuổi trên cả nước.
@@ -20,17 +24,13 @@ const About = () => {
         <Typography paragraph>
           Năm 2015, Văn phòng chính thức trở thành Chi nhánh tại Thành phố Hồ Chí Minh của Mùi Mực, địa chỉ là số 33 Đỗ Thừa Tự, phường Tân Quý, quận Tân Phú, Tp. Hồ Chí Minh, đã đánh dấu bước phát triển mới của Mùi Mực, chăm sóc hiệu quả hơn các đối tác và độc giả trên cả nước.
         </Typography>
-
-        {/* Đường phân cách nét đứt */}
         <Divider sx={{ borderStyle: "dashed", my: 3 }} />
-
         <Typography paragraph>
           Với tôn chỉ "Ươm mầm tri thức", Mùi Mực không ngừng nỗ lực hoàn thiện mình, để gieo những hạt mầm nhỏ bé nhưng hữu ích, chia sẻ những tri thức hay của nhân loại, để gặt lấy tự tin tưởng và ủng hộ của độc giả cả nước.
         </Typography>
         <Typography paragraph>
           Mùi Mực khởi đầu với thế mạnh là các dòng sách thiếu nhi, và là một trong những đơn vị xuất bản tiên phong phát triển dòng sách tâm lí, giáo dục trẻ, chăm sóc mẹ và bé. Những ấn phẩm thuộc chủ đề:
         </Typography>
-        
         <ul>
           <li>Cẩm nang nuôi dạy con theo phương pháp giáo dục Montessori,</li>
           <li>Các phương pháp giáo dục con khoa học trên thế giới,</li>
@@ -38,7 +38,6 @@ const About = () => {
           <li>Nghệ thuật làm bố, làm mẹ và hiểu con,</li>
           <li>Bách khoa về dinh dưỡng, thai nghén, sinh nở, chăm sóc bé...</li>
         </ul>
-
         <Typography paragraph>
           Được đông đảo độc giả đón nhận, nhất là các bậc phụ huynh luôn có mong muốn tham khảo những tài liệu có chất lượng giúp có thêm tư liệu chăm sóc, giáo dục con.
         </Typography>
@@ -57,11 +56,7 @@ const About = () => {
         <Typography paragraph>
           Hợp tác mật thiết với Nhà xuất bản Văn học, Mùi Mực liên tục phát hành nhưng cuốn sách hay, có hình thức đẹp mắt của Tủ sách Văn học Việt Nam, Văn học trong nhà trường, Văn học Nước ngoài, tạo nên những bước đột phá trong xuất bản.
         </Typography>
-
-        {/* Đường phân cách nét đứt */}
         <Divider sx={{ borderStyle: "dashed", my: 3 }} />
-
-        {/* Thông tin liên hệ */}
         <Typography variant="h6" sx={{ fontWeight: 700, mb: 1, textTransform: "uppercase", fontSize: "16px" }}>
           THÔNG TIN LIÊN HỆ
         </Typography>
@@ -75,8 +70,6 @@ const About = () => {
           <li>- Số: 170 214 851 003 641 – Ngân hàng Eximbank – Chi nhánh Thủ Đô – Hà Nội.</li>
           <li>- Số: 12410005555686 - Ngân Hàng Thương Mại Cổ Phần Đầu Tư và Phát Triển Việt Nam – Chi nhánh Hoàn Kiếm - Hà Nội</li>
         </ul>
-
-        {/* Văn phòng HN */}
         <Typography variant="body1" sx={{ fontWeight: 700, mt: 2, fontStyle: "italic" }}>
           - Văn phòng tại Hà Nội
         </Typography>
@@ -85,8 +78,6 @@ const About = () => {
         <Typography paragraph>Website: www.muimuc.com.vn</Typography>
         <Typography paragraph>Phòng truyền thông - Hotline: 0966.160.925 – Email: truyenthong@muimuc.com.vn</Typography>
         <Typography paragraph>Phụ trách KD Lê Trung Kiên: 0987.319.688 – 0982.665.855 - Email: muimuc@gmail.com</Typography>
-
-        {/* Chi nhánh HCM */}
         <Typography variant="body1" sx={{ fontWeight: 700, mt: 2, fontStyle: "italic" }}>
           - Chi nhánh tại Tp. Hồ Chí Minh
         </Typography>
@@ -94,8 +85,6 @@ const About = () => {
         <Typography paragraph>Điện thoại: (84-8) 6675.1142 – Fax: (84-8) 6267.8342</Typography>
         <Typography paragraph>Email: muimuc@gmail.com</Typography>
         <Typography paragraph>Liên hệ nhanh - Phụ trách KD Phạm Văn Huy: 0988.349.179</Typography>
-
-        {/* Lĩnh vực hoạt động */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, textTransform: "uppercase", fontSize: "16px" }}>
           LĨNH VỰC HOẠT ĐỘNG
         </Typography>
@@ -107,7 +96,6 @@ const About = () => {
           <li>Môi giới thương mại, quảng cáo thương mại.</li>
           <li>Đại lý mua bán và ký gửi hàng hóa.</li>
         </ul>
-
       </Box>
     </InfoPageLayout>
   );

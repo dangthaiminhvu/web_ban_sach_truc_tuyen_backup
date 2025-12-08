@@ -4,11 +4,10 @@ import axios from "axios";
 import { format } from "date-fns";
 import PostGridSidebarLayout from "../../components/common/PostGridSidebarLayout";
 import PostCard from "../../components/common/PostCard/PostCard";
-import Pagination from "../../components/common/Pagination/Pagination"; // Giả sử bạn để file Pagination ở đây
+import Pagination from "../../components/common/Pagination/Pagination"; 
 
-// URL API Backend
 const API_BASE_URL = "http://localhost:5000/api"; 
-const PAGE_SIZE = 6; // Số bài viết mỗi trang
+const PAGE_SIZE = 6; 
 
 interface PostData {
   _id: string;
@@ -28,29 +27,24 @@ const Recruitment = () => {
   const [posts, setPosts] = useState<PostData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  
-  // State phân trang
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
 
-  // Hàm gọi API
   const fetchRecruitments = async (page: number) => {
     try {
       setLoading(true);
-      // Gọi API với tham số phân trang
       const response = await axios.get(`${API_BASE_URL}/posts`, {
         params: {
           type: "RECRUITMENTS",
           status: "PUBLISHED",
           sort: "-createdAt",
-          page: page - 1, // Backend tính page từ 0
+          page: page - 1, 
           pageSize: PAGE_SIZE
         }
       });
 
       if (response.data && response.data.success) {
         setPosts(response.data.data);
-        // Tính tổng số trang dựa trên totalCount trả về
         const totalCount = response.data.totalCount || 0;
         setTotalPages(Math.ceil(totalCount / PAGE_SIZE));
       } else {
@@ -64,10 +58,8 @@ const Recruitment = () => {
     }
   };
 
-  // Gọi lại API mỗi khi currentPage thay đổi
   useEffect(() => {
     fetchRecruitments(currentPage);
-    // Scroll lên đầu trang khi chuyển trang
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
@@ -83,11 +75,12 @@ const Recruitment = () => {
     return author.username || "Admin";
   };
 
+  const isSingleColumn = loading || !!error || posts.length === 0;
+
   return (
     <PostGridSidebarLayout 
       title="Tuyển dụng" 
       breadcrumbItems={[{ label: "Tuyển dụng" }]}
-      // Truyền component Pagination vào Layout
       pagination={
         totalPages > 1 ? (
           <Pagination 
@@ -97,27 +90,25 @@ const Recruitment = () => {
           />
         ) : null
       }
+      singleColumn={isSingleColumn}
     >
-      {/* Loading */}
       {loading && (
         <Box sx={{ display: "flex", justifyContent: "center", py: 5, width: "100%" }}>
           <CircularProgress />
         </Box>
       )}
 
-      {/* Error */}
       {!loading && error && (
         <Typography color="error" align="center">{error}</Typography>
       )}
 
-      {/* Empty */}
       {!loading && !error && posts.length === 0 && (
-        <Typography align="center" color="text.secondary">
-          Hiện chưa có tin tuyển dụng nào.
-        </Typography>
+        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", width: "100%", minHeight: "200px" }}>
+            <Typography align="center" color="text.secondary">Hiện chưa có tin tuyển dụng nào.</Typography>
+        </Box>
       )}
 
-      {/* List Posts */}
+      {/* ĐÃ XÓA: Phần override sx={{ "& .MuiCardMedia-root": ... }} */}
       {!loading && posts.map((post) => (
         <Box key={post._id}>
           <PostCard

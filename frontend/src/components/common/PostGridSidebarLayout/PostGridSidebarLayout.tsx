@@ -8,9 +8,10 @@ type PostGridSidebarLayoutProps = {
   title: string;            
   breadcrumbItems?: BreadcrumbItem[]; 
   pagination?: ReactNode;
-  singleColumn?: boolean; // <--- THÊM PROP NÀY (Để bật chế độ 1 cột)
+  singleColumn?: boolean; 
 };
 
+// Dữ liệu Sidebar (Giữ nguyên)
 const SIDEBAR_MENU_ITEMS = [
   { label: "TRANG CHỦ", to: "/" },
   { label: "TẤT CẢ SẢN PHẨM", to: "/products" },
@@ -40,10 +41,9 @@ const PostGridSidebarLayout = ({
   title, 
   breadcrumbItems = [],
   pagination,
-  singleColumn = false // Mặc định là false (chia 2 cột so le)
+  singleColumn = false 
 }: PostGridSidebarLayoutProps) => {
   
-  // Chỉ tính toán chia cột khi không phải chế độ singleColumn
   const arrayChildren = Children.toArray(children);
   const leftColumnChildren = !singleColumn ? arrayChildren.filter((_, index) => index % 2 === 0) : [];
   const rightColumnChildren = !singleColumn ? arrayChildren.filter((_, index) => index % 2 !== 0) : [];
@@ -56,11 +56,16 @@ const PostGridSidebarLayout = ({
 
         <Grid container spacing={3}>
           {/* CỘT CONTENT (BÊN TRÁI) */}
-          <Grid size={{ xs: 12, md: 9 }}>
+          <Grid size={{ xs: 12, md: 9 }} 
+            sx={{ 
+              position: "relative", // Quan trọng: Thiết lập vị trí
+              zIndex: 0             // Quan trọng: Hạ thấp độ ưu tiên để Menu đè lên được
+            }}
+          >
             
             {/* Tiêu đề trang */}
             <Box sx={{ mb: 3, borderBottom: "1px solid #e0e0e0", pb: 1 }}>
-               <Typography 
+              <Typography 
                 variant="h4" 
                 component="h1" 
                 sx={{ 
@@ -74,12 +79,10 @@ const PostGridSidebarLayout = ({
               </Typography>
             </Box>
 
-            {/* LOGIC HIỂN THỊ QUAN TRỌNG */}
+            {/* LOGIC HIỂN THỊ */}
             {singleColumn ? (
-              // Case 1: Hiển thị 1 cột (Dùng cho Loading, Error, Empty State)
               <Box>{children}</Box>
             ) : (
-              // Case 2: Hiển thị 2 cột so le (Dùng khi có bài viết)
               <Grid container spacing={2}>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <Stack spacing={3}>
@@ -97,13 +100,13 @@ const PostGridSidebarLayout = ({
 
             {/* Phân trang */}
             <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end' }}>
-               {pagination}
+              {pagination}
             </Box>
 
           </Grid>
 
           {/* CỘT SIDEBAR (BÊN PHẢI) */}
-          <Grid size={{ xs: 12, md: 3 }}>
+          <Grid size={{ xs: 12, md: 3 }} sx={{ position: "relative", zIndex: 1 }}>
             <ProductSidebar 
               categories={SIDEBAR_CATEGORIES} 
               sidebarMenuItems={SIDEBAR_MENU_ITEMS} 

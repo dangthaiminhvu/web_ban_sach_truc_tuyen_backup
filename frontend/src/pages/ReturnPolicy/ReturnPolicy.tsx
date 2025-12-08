@@ -1,7 +1,12 @@
+import { useEffect } from "react";
 import { Box, Typography } from "@mui/material";
 import InfoPageLayout from "../../components/common/InfoPageLayout";
 
 const ReturnPolicy = () => {
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
   return (
     <InfoPageLayout 
       title="Chính sách trả đổi hàng" 

@@ -6,7 +6,6 @@ import PostGridSidebarLayout from "../../components/common/PostGridSidebarLayout
 import PostCard from "../../components/common/PostCard/PostCard";
 import Pagination from "../../components/common/Pagination/Pagination";
 
-// URL API Backend
 const API_BASE_URL = "http://localhost:5000/api"; 
 const PAGE_SIZE = 6; 
 
@@ -28,7 +27,6 @@ const Events = () => {
   const [posts, setPosts] = useState<PostData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
 
@@ -77,8 +75,6 @@ const Events = () => {
     return author.username || "Admin";
   };
 
-  // Xác định xem có nên dùng chế độ 1 cột không
-  // Dùng 1 cột khi: Đang tải, Có lỗi, hoặc Không có bài viết nào
   const isSingleColumn = loading || !!error || posts.length === 0;
 
   return (
@@ -94,36 +90,25 @@ const Events = () => {
           />
         ) : null
       }
-      singleColumn={isSingleColumn} // <--- Truyền prop này vào
+      singleColumn={isSingleColumn}
     >
-      {/* Loading */}
       {loading && (
         <Box sx={{ display: "flex", justifyContent: "center", py: 5, width: "100%" }}>
           <CircularProgress />
         </Box>
       )}
 
-      {/* Error */}
       {!loading && error && (
         <Typography color="error" align="center">{error}</Typography>
       )}
 
-      {/* Empty State */}
       {!loading && !error && posts.length === 0 && (
-        <Box sx={{ 
-            display: "flex", 
-            justifyContent: "center", 
-            alignItems: "center",
-            width: "100%",
-            minHeight: "200px" // Chiều cao tối thiểu để căn giữa đẹp
-        }}>
-            <Typography align="center" color="text.secondary" sx={{ fontSize: '16px' }}>
-                Hiện chưa có sự kiện nào.
-            </Typography>
+        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", width: "100%", minHeight: "200px" }}>
+            <Typography align="center" color="text.secondary">Hiện chưa có sự kiện nào.</Typography>
         </Box>
       )}
 
-      {/* Danh sách bài viết */}
+      {/* ĐÃ XÓA: Phần override sx={{ "& .MuiCardMedia-root": ... }} */}
       {!loading && posts.map((post) => (
         <Box key={post._id}>
           <PostCard
