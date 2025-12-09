@@ -70,8 +70,6 @@ const BannerAddModal: React.FC<Props> = ({
   }>({ open: false, message: "", severity: "success" });
   const [errors, setErrors] = useState<any>({});
 
-  const notification = useNotification();
-
   const validate = () => {
     const errs: any = {};
 
