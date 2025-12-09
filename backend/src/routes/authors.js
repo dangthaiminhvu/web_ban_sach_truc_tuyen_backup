@@ -94,11 +94,15 @@ router.get("/", async (req, res) => {
 
     const total =
       result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+    const data = result[0].data.map((i) => ({
+      ...i,
+      fullName: i?.firstName + " " + i?.lastName,
+    }));
 
     res.status(200).json({
       success: true,
       totalCount: total,
-      data: result[0].data,
+      data,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -124,12 +128,6 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy tác giả" });
       res.status(200).json({ success: true, data: author });
-      await logService.info(
-        `User ${req.user.username ?? "Guest"} xem chi tiết tác giả ${
-          author._id
-        }`,
-        req.user?._id ?? null
-      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(

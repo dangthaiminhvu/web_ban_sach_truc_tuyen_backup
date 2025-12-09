@@ -85,12 +85,6 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({ message: "Không tìm thấy loại bìa" });
 
     res.json({ success: true, data: cover });
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem chi tiết loại bìa ${
-        cover._id
-      }`,
-      req.user?._id ?? null
-    );
   } catch (err) {
     res.status(500).json({ error: err.message });
     await logService.error(

@@ -115,13 +115,6 @@ router.get("/", async (req, res) => {
       totalPages,
       data: result[0].data || [],
     });
-
-    // Log info
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách loại sách`,
-      req.user?._id ?? null,
-      { page, pageSize, total, filteredBy: { search, parentName } }
-    );
   } catch (err) {
     console.error(err);
     await logService.error(
@@ -144,11 +137,6 @@ router.get("/parents", async (req, res) => {
       .limit(7)
       .lean();
     res.json({ success: true, data: parents });
-    await logService.info(
-      `User ${req.user?.username ?? "Guest"} xem danh sách loại sách cha`,
-      req.user?._id ?? null,
-      { count: parents.length }
-    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
     await logService.error(

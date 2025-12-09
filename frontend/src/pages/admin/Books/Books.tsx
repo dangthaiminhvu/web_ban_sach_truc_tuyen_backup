@@ -40,12 +40,75 @@ const Books: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
+  const [authorFilterSearch, setAuthorFilterSearch] = useState("");
+  const [publisherFilterSearch, setPublisherFilterSearch] = useState("");
+  const [bookTypeFilterSearch, setBookTypeFilterSearch] = useState("");
+  const [bookCoverFilterSearch, setBookCoverFilterSearch] = useState("");
+
+  const [debouncedAuthorFilterSearch, setDebouncedAuthorFilterSearch] =
+    useState("");
+  const [debouncedPublisherFilterSearch, setDebouncedPublisherFilterSearch] =
+    useState("");
+  const [debouncedBookTypeFilterSearch, setDebouncedBookTypeFilterSearch] =
+    useState("");
+  const [debouncedBookCoverFilterSearch, setDebouncedBookCoverFilterSearch] =
+    useState("");
+
+  const [authorLoading, setAuthorLoading] = useState(false);
+  const [publisherLoading, setPublisherLoading] = useState(false);
+  const [bookTypeLoading, setBookTypeLoading] = useState(false);
+  const [bookCoverLoading, setBookCoverLoading] = useState(false);
+
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
 
   const [searchValue, setSearchValue] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState(searchValue);
+
+  const [debouncedLanguage, setDebouncedLanguage] = useState("");
+  const [debouncedTranslator, setDebouncedTranslator] = useState("");
+  const [debouncedSize, setDebouncedSize] = useState("");
+  const [debouncedMinPageNumber, setDebouncedMinPageNumber] = useState<
+    number | ""
+  >("");
+  const [debouncedMaxPageNumber, setDebouncedMaxPageNumber] = useState<
+    number | ""
+  >("");
+  const [debouncedMinWeight, setDebouncedMinWeight] = useState<number | "">("");
+  const [debouncedMaxWeight, setDebouncedMaxWeight] = useState<number | "">("");
+  const [debouncedMinPrice, setDebouncedMinPrice] = useState<number | "">("");
+  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState<number | "">("");
+  const [debouncedMinOldPrice, setDebouncedMinOldPrice] = useState<number | "">(
+    ""
+  );
+  const [debouncedMaxOldPrice, setDebouncedMaxOldPrice] = useState<number | "">(
+    ""
+  );
+  const [debouncedMinDiscount, setDebouncedMinDiscount] = useState<number | "">(
+    ""
+  );
+  const [debouncedMaxDiscount, setDebouncedMaxDiscount] = useState<number | "">(
+    ""
+  );
+  const [debouncedMinAverageRating, setDebouncedMinAverageRating] = useState<
+    number | ""
+  >("");
+  const [debouncedMaxAverageRating, setDebouncedMaxAverageRating] = useState<
+    number | ""
+  >("");
+  const [debouncedMinQuantity, setDebouncedMinQuantity] = useState<number | "">(
+    ""
+  );
+  const [debouncedMaxQuantity, setDebouncedMaxQuantity] = useState<number | "">(
+    ""
+  );
+  const [debouncedMinSoldCount, setDebouncedMinSoldCount] = useState<
+    number | ""
+  >("");
+  const [debouncedMaxSoldCount, setDebouncedMaxSoldCount] = useState<
+    number | ""
+  >("");
 
   const [authorFilter, setAuthorFilter] = useState("");
   const [publisherFilter, setPublisherFilter] = useState("");
@@ -87,77 +150,287 @@ const Books: React.FC = () => {
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [bookCovers, setBookCovers] = useState<BookCover[]>([]);
-
   const notification = useNotification();
 
   useEffect(() => {
-    const fetchFiltersData = async () => {
+    if (!filterDrawerOpen) return;
+    const fetchAuthors = async () => {
+      setAuthorLoading(true);
       try {
-        const [authorRes, publisherRes, bookTypeRes, bookCoverRes] =
-          await Promise.all([
-            authorService.getAll(),
-            publisherService.getAll(),
-            bookTypeService.get(),
-            bookCoverService.getAll(),
-          ]);
-
-        if (authorRes.success) setAuthors(authorRes.data);
-        if (publisherRes.success) setPublishers(publisherRes.data);
-        if (bookTypeRes.success) setBookTypes(bookTypeRes.data);
-        if (bookCoverRes.success) setBookCovers(bookCoverRes.data);
-      } catch (err: any) {
-        console.error("Lỗi khi tải filter data:", err);
-
-        notification.showModal(
-          "error",
-          "Lỗi!",
-          err?.message ||
-            "Không tải được dữ liệu lọc (authors, publishers, types, covers)."
-        );
+        // ADDED: Effective search to avoid refetch after select
+        const effectiveSearch =
+          debouncedAuthorFilterSearch === authorFilter
+            ? undefined
+            : debouncedAuthorFilterSearch || undefined;
+        const res = await authorService.get(0, 100, {
+          // CHANGED: limit to 100
+          search: effectiveSearch,
+        });
+        setAuthors(res.success ? res.data : []);
+      } catch {
+        setAuthors([]);
+      } finally {
+        setAuthorLoading(false);
       }
     };
+    fetchAuthors();
+  }, [filterDrawerOpen, debouncedAuthorFilterSearch]);
 
-    fetchFiltersData();
-  }, []);
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+    const fetchPublishers = async () => {
+      setPublisherLoading(true);
+      try {
+        // ADDED: Effective search
+        const effectiveSearch =
+          debouncedPublisherFilterSearch === publisherFilter
+            ? undefined
+            : debouncedPublisherFilterSearch || undefined;
+        const res = await publisherService.get(0, 100, {
+          search: effectiveSearch,
+        });
+        setPublishers(res.success ? res.data : []);
+      } catch {
+        setPublishers([]);
+      } finally {
+        setPublisherLoading(false);
+      }
+    };
+    fetchPublishers();
+  }, [filterDrawerOpen, debouncedPublisherFilterSearch]);
+
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+    const fetchBookTypes = async () => {
+      setBookTypeLoading(true);
+      try {
+        // ADDED: Effective search for thể loại (bookType)
+        const effectiveSearch =
+          debouncedBookTypeFilterSearch === bookTypeFilter
+            ? undefined
+            : debouncedBookTypeFilterSearch || undefined;
+        const res = await bookTypeService.get(0, 100, {
+          search: effectiveSearch,
+        });
+        setBookTypes(res.success ? res.data : []);
+      } catch {
+        setBookTypes([]);
+      } finally {
+        setBookTypeLoading(false);
+      }
+    };
+    fetchBookTypes();
+  }, [filterDrawerOpen, debouncedBookTypeFilterSearch]);
+
+  useEffect(() => {
+    if (!filterDrawerOpen) return;
+    const fetchBookCovers = async () => {
+      setBookCoverLoading(true);
+      try {
+        // ADDED: Effective search
+        const effectiveSearch =
+          debouncedBookCoverFilterSearch === bookCoverFilter
+            ? undefined
+            : debouncedBookCoverFilterSearch || undefined;
+        const res = await bookCoverService.get(0, 100, {
+          search: effectiveSearch,
+        });
+        setBookCovers(res.success ? res.data : []);
+      } catch {
+        setBookCovers([]);
+      } finally {
+        setBookCoverLoading(false);
+      }
+    };
+    fetchBookCovers();
+  }, [filterDrawerOpen, debouncedBookCoverFilterSearch]);
 
   // debounce effect
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(searchValue);
-    }, 400); // 400ms sau khi user ngừng gõ
+    }, 400);
 
     return () => clearTimeout(handler);
   }, [searchValue]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedAuthorFilterSearch(authorFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [authorFilterSearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedPublisherFilterSearch(publisherFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [publisherFilterSearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedBookTypeFilterSearch(bookTypeFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [bookTypeFilterSearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedBookCoverFilterSearch(bookCoverFilterSearch),
+      400
+    );
+    return () => clearTimeout(timer);
+  }, [bookCoverFilterSearch]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedLanguage(languageFilter), 400);
+    return () => clearTimeout(handler);
+  }, [languageFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedTranslator(translatorFilter),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [translatorFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedSize(sizeFilter), 400);
+    return () => clearTimeout(handler);
+  }, [sizeFilter]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedMinPageNumber(minPageNumber),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [minPageNumber]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedMaxPageNumber(maxPageNumber),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [maxPageNumber]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMinWeight(minWeight), 400);
+    return () => clearTimeout(handler);
+  }, [minWeight]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMaxWeight(maxWeight), 400);
+    return () => clearTimeout(handler);
+  }, [maxWeight]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMinPrice(minPrice), 400);
+    return () => clearTimeout(handler);
+  }, [minPrice]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMaxPrice(maxPrice), 400);
+    return () => clearTimeout(handler);
+  }, [maxPrice]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMinOldPrice(minOldPrice), 400);
+    return () => clearTimeout(handler);
+  }, [minOldPrice]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMaxOldPrice(maxOldPrice), 400);
+    return () => clearTimeout(handler);
+  }, [maxOldPrice]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMinDiscount(minDiscount), 400);
+    return () => clearTimeout(handler);
+  }, [minDiscount]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMaxDiscount(maxDiscount), 400);
+    return () => clearTimeout(handler);
+  }, [maxDiscount]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedMinAverageRating(minAverageRating),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [minAverageRating]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedMaxAverageRating(maxAverageRating),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [maxAverageRating]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMinQuantity(minQuantity), 400);
+    return () => clearTimeout(handler);
+  }, [minQuantity]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedMaxQuantity(maxQuantity), 400);
+    return () => clearTimeout(handler);
+  }, [maxQuantity]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedMinSoldCount(minSoldCount),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [minSoldCount]);
+
+  useEffect(() => {
+    const handler = setTimeout(
+      () => setDebouncedMaxSoldCount(maxSoldCount),
+      400
+    );
+    return () => clearTimeout(handler);
+  }, [maxSoldCount]);
 
   /** Lấy danh sách sách */
   const fetchBooks = async () => {
     setLoading(true);
     try {
       const res = await bookService.get(page, pageSize, {
-        search: debouncedSearch,
-        authorName: authorFilter,
-        publisherName: publisherFilter,
-        bookTypeName: bookTypeFilter,
-        bookCoverName: bookCoverFilter,
-        language: languageFilter,
-        translator: translatorFilter,
-        size: sizeFilter,
-        minPageNumber: minPageNumber || undefined,
-        maxPageNumber: maxPageNumber || undefined,
-        minWeight: minWeight || undefined,
-        maxWeight: maxWeight || undefined,
-        minPrice: minPrice || undefined,
-        maxPrice: maxPrice || undefined,
-        minOldPrice: minOldPrice || undefined,
-        maxOldPrice: maxOldPrice || undefined,
-        minDiscount: minDiscount || undefined,
-        maxDiscount: maxDiscount || undefined,
-        minAverageRating: minAverageRating || undefined,
-        maxAverageRating: maxAverageRating || undefined,
-        minQuantity: minQuantity || undefined,
-        maxQuantity: maxQuantity || undefined,
-        minSoldCount: minSoldCount || undefined,
-        maxSoldCount: maxSoldCount || undefined,
+        search: debouncedSearch || undefined,
+        authorName: authorFilter ? authorFilter.trim() : undefined,
+        bookTypeName: bookTypeFilter ? bookTypeFilter.trim() : undefined,
+        publisherName: publisherFilter || undefined,
+        bookCoverName: bookCoverFilter || undefined,
+        language: debouncedLanguage || undefined,
+        translator: debouncedTranslator || undefined,
+        size: debouncedSize || undefined,
+        minPageNumber: debouncedMinPageNumber || undefined,
+        maxPageNumber: debouncedMaxPageNumber || undefined,
+        minWeight: debouncedMinWeight || undefined,
+        maxWeight: debouncedMaxWeight || undefined,
+        minPrice: debouncedMinPrice || undefined,
+        maxPrice: debouncedMaxPrice || undefined,
+        minOldPrice: debouncedMinOldPrice || undefined,
+        maxOldPrice: debouncedMaxOldPrice || undefined,
+        minDiscount: debouncedMinDiscount || undefined,
+        maxDiscount: debouncedMaxDiscount || undefined,
+        minAverageRating: debouncedMinAverageRating || undefined,
+        maxAverageRating: debouncedMaxAverageRating || undefined,
+        minQuantity: debouncedMinQuantity || undefined,
+        maxQuantity: debouncedMaxQuantity || undefined,
+        minSoldCount: debouncedMinSoldCount || undefined,
+        maxSoldCount: debouncedMaxSoldCount || undefined,
       });
 
       if (res.success) {
@@ -170,6 +443,43 @@ const Books: React.FC = () => {
         }));
 
         setBooks(mappedBooks);
+
+        // Add editData to options if editing and not in list
+        if (editData) {
+          if (
+            editData.author &&
+            !authors.some(
+              (a) =>
+                `${a.firstName} ${a.lastName}` ===
+                `${editData.author?.firstName} ${editData.author?.lastName}`
+            )
+          ) {
+            const author = editData.author;
+            setAuthors((prev) => [...prev, author]);
+          }
+          if (
+            editData.publisher &&
+            !publishers.some((p) => p.name === editData.publisher?.name)
+          ) {
+            const publisher = editData.publisher;
+            setPublishers((prev) => [...prev, publisher]);
+          }
+          if (
+            editData.bookType &&
+            !bookTypes.some((bt) => bt.name === editData.bookType?.name)
+          ) {
+            const bookType = editData.bookType;
+            setBookTypes((prev) => [...prev, bookType]);
+          }
+          if (
+            editData.bookCover &&
+            !bookCovers.some((bc) => bc.name === editData.bookCover?.name)
+          ) {
+            const bookCover = editData.bookCover;
+            setBookCovers((prev) => [...prev, bookCover]);
+          }
+        }
+
         setTotalCount(res.totalCount);
       } else {
         console.warn("Không tải được sách:", res.data);
@@ -196,25 +506,25 @@ const Books: React.FC = () => {
     publisherFilter,
     bookTypeFilter,
     bookCoverFilter,
-    languageFilter,
-    translatorFilter,
-    sizeFilter,
-    minPageNumber,
-    maxPageNumber,
-    minWeight,
-    maxWeight,
-    minPrice,
-    maxPrice,
-    minOldPrice,
-    maxOldPrice,
-    minDiscount,
-    maxDiscount,
-    minAverageRating,
-    maxAverageRating,
-    minQuantity,
-    maxQuantity,
-    minSoldCount,
-    maxSoldCount,
+    debouncedLanguage,
+    debouncedTranslator,
+    debouncedSize,
+    debouncedMinPageNumber,
+    debouncedMaxPageNumber,
+    debouncedMinWeight,
+    debouncedMaxWeight,
+    debouncedMinPrice,
+    debouncedMaxPrice,
+    debouncedMinOldPrice,
+    debouncedMaxOldPrice,
+    debouncedMinDiscount,
+    debouncedMaxDiscount,
+    debouncedMinAverageRating,
+    debouncedMaxAverageRating,
+    debouncedMinQuantity,
+    debouncedMaxQuantity,
+    debouncedMinSoldCount,
+    debouncedMaxSoldCount,
   ]);
 
   useEffect(() => {
@@ -227,25 +537,25 @@ const Books: React.FC = () => {
     publisherFilter,
     bookTypeFilter,
     bookCoverFilter,
-    languageFilter,
-    translatorFilter,
-    sizeFilter,
-    minPageNumber,
-    maxPageNumber,
-    minWeight,
-    maxWeight,
-    minPrice,
-    maxPrice,
-    minOldPrice,
-    maxOldPrice,
-    minDiscount,
-    maxDiscount,
-    minAverageRating,
-    maxAverageRating,
-    minQuantity,
-    maxQuantity,
-    minSoldCount,
-    maxSoldCount,
+    debouncedLanguage,
+    debouncedTranslator,
+    debouncedSize,
+    debouncedMinPageNumber,
+    debouncedMaxPageNumber,
+    debouncedMinWeight,
+    debouncedMaxWeight,
+    debouncedMinPrice,
+    debouncedMaxPrice,
+    debouncedMinOldPrice,
+    debouncedMaxOldPrice,
+    debouncedMinDiscount,
+    debouncedMaxDiscount,
+    debouncedMinAverageRating,
+    debouncedMaxAverageRating,
+    debouncedMinQuantity,
+    debouncedMaxQuantity,
+    debouncedMinSoldCount,
+    debouncedMaxSoldCount,
   ]);
 
   /** Mở modal thêm mới */
@@ -385,6 +695,10 @@ const Books: React.FC = () => {
     setMaxQuantity("");
     setMinSoldCount("");
     setMaxSoldCount("");
+    setAuthorFilterSearch("");
+    setPublisherFilterSearch("");
+    setBookTypeFilterSearch("");
+    setBookCoverFilterSearch("");
   };
 
   /** Lấy danh sách active filters để hiển thị Chips */
@@ -710,7 +1024,13 @@ const Books: React.FC = () => {
           <Button
             variant="outlined"
             startIcon={<Filter size={20} />}
-            onClick={() => setFilterDrawerOpen(true)}
+            onClick={() => {
+              setFilterDrawerOpen(true);
+              setAuthorFilterSearch("");
+              setPublisherFilterSearch("");
+              setBookTypeFilterSearch("");
+              setBookCoverFilterSearch("");
+            }}
             sx={{ borderRadius: 2 }}
           >
             Lọc
@@ -811,7 +1131,13 @@ const Books: React.FC = () => {
       <Drawer
         anchor="right"
         open={filterDrawerOpen}
-        onClose={() => setFilterDrawerOpen(false)}
+        onClose={() => {
+          setFilterDrawerOpen(false);
+          setAuthorFilterSearch("");
+          setPublisherFilterSearch("");
+          setBookTypeFilterSearch("");
+          setBookCoverFilterSearch("");
+        }}
       >
         <Box
           sx={{
@@ -833,7 +1159,13 @@ const Books: React.FC = () => {
             <Button
               size="small"
               variant="text"
-              onClick={() => setFilterDrawerOpen(false)}
+              onClick={() => {
+                setFilterDrawerOpen(false);
+                setAuthorFilterSearch("");
+                setPublisherFilterSearch("");
+                setBookTypeFilterSearch("");
+                setBookCoverFilterSearch("");
+              }}
               sx={{ minWidth: "auto" }}
             >
               <X size={20} />
@@ -852,23 +1184,79 @@ const Books: React.FC = () => {
           {/* Autocomplete Filters */}
           <Autocomplete
             size="small"
-            options={authors.map((a) => `${a.firstName} ${a.lastName}`)}
-            value={authorFilter}
-            onChange={(_, newValue) => setAuthorFilter(newValue ?? "")}
-            renderInput={(params) => <TextField {...params} label="Tác giả" />}
-            slotProps={{
-              paper: { sx: { overflow: "visible", maxHeight: "none" } },
-              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
+            options={authors}
+            getOptionLabel={(option) => option.fullName?.trim() || ""}
+            value={
+              authors.find((a) => a.fullName?.trim() === authorFilter) || null
+            }
+            onChange={(_, newValue) => {
+              setAuthorFilter(newValue?.fullName?.trim() || "");
             }}
+            onInputChange={(_, newInputValue) => {
+              setAuthorFilterSearch(newInputValue);
+            }}
+            inputValue={authorFilterSearch} // ADDED: Control inputValue
+            loading={authorLoading}
+            noOptionsText={
+              authorLoading ? "Đang tìm..." : "Không tìm thấy tác giả"
+            }
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Tác giả"
+                placeholder="Tìm tên tác giả..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {authorLoading && (
+                        <CircularProgress color="inherit" size={20} />
+                      )}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
+              />
+            )}
           />
 
           <Autocomplete
             size="small"
-            options={publishers.map((p) => p.name)}
-            value={publisherFilter}
-            onChange={(_, newValue) => setPublisherFilter(newValue ?? "")}
+            options={publishers}
+            getOptionLabel={(option) =>
+              typeof option === "string" ? option : option.name
+            }
+            value={publishers.find((p) => p.name === publisherFilter) || null}
+            onChange={(_, newValue) =>
+              setPublisherFilter(
+                typeof newValue === "string" ? newValue : newValue?.name ?? ""
+              )
+            }
+            onInputChange={(_, newInputValue) =>
+              setPublisherFilterSearch(newInputValue)
+            }
+            inputValue={publisherFilterSearch} // ADDED: Control inputValue
+            loading={publisherLoading}
+            noOptionsText={
+              publisherLoading ? "Đang tìm..." : "Không tìm thấy NXB"
+            }
             renderInput={(params) => (
-              <TextField {...params} label="Nhà xuất bản" />
+              <TextField
+                {...params}
+                label="Nhà xuất bản"
+                placeholder="Tìm tên NXB..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {publisherLoading && (
+                        <CircularProgress color="inherit" size={20} />
+                      )}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
+              />
             )}
             slotProps={{
               paper: { sx: { overflow: "visible", maxHeight: "none" } },
@@ -878,22 +1266,78 @@ const Books: React.FC = () => {
 
           <Autocomplete
             size="small"
-            options={bookTypes.map((bt) => bt.name)}
-            value={bookTypeFilter}
-            onChange={(_, newValue) => setBookTypeFilter(newValue ?? "")}
-            renderInput={(params) => <TextField {...params} label="Thể loại" />}
-            slotProps={{
-              paper: { sx: { overflow: "visible", maxHeight: "none" } },
-              listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
+            options={bookTypes}
+            getOptionLabel={(option) => option.name}
+            value={bookTypes.find((bt) => bt.name === bookTypeFilter) || null}
+            onChange={(_, newValue) => {
+              setBookTypeFilter(newValue?.name || "");
             }}
+            onInputChange={(_, newInputValue) =>
+              setBookTypeFilterSearch(newInputValue)
+            }
+            inputValue={bookTypeFilterSearch} // ADDED: Control inputValue for thể loại
+            loading={bookTypeLoading}
+            noOptionsText={
+              bookTypeLoading ? "Đang tìm..." : "Không tìm thấy thể loại"
+            }
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Thể loại"
+                placeholder="Tìm tên thể loại..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {bookTypeLoading && (
+                        <CircularProgress color="inherit" size={20} />
+                      )}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
+              />
+            )}
           />
 
           <Autocomplete
             size="small"
-            options={bookCovers.map((p) => p.name)}
-            value={bookCoverFilter}
-            onChange={(_, newValue) => setBookCoverFilter(newValue ?? "")}
-            renderInput={(params) => <TextField {...params} label="Loại bìa" />}
+            options={bookCovers}
+            getOptionLabel={(option) =>
+              typeof option === "string" ? option : option.name
+            }
+            value={bookCovers.find((p) => p.name === bookCoverFilter) || null}
+            onChange={(_, newValue) =>
+              setBookCoverFilter(
+                typeof newValue === "string" ? newValue : newValue?.name ?? ""
+              )
+            }
+            onInputChange={(_, newInputValue) =>
+              setBookCoverFilterSearch(newInputValue)
+            }
+            inputValue={bookCoverFilterSearch} // ADDED: Control inputValue
+            loading={bookCoverLoading}
+            noOptionsText={
+              bookCoverLoading ? "Đang tìm..." : "Không tìm thấy loại bìa"
+            }
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Loại bìa"
+                placeholder="Tìm loại bìa..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {bookCoverLoading && (
+                        <CircularProgress color="inherit" size={20} />
+                      )}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
+              />
+            )}
             slotProps={{
               paper: { sx: { overflow: "visible", maxHeight: "none" } },
               listbox: { sx: { maxHeight: 4 * 40, overflow: "auto" } },
@@ -1174,7 +1618,13 @@ const Books: React.FC = () => {
               variant="contained"
               color="primary"
               fullWidth
-              onClick={() => setFilterDrawerOpen(false)}
+              onClick={() => {
+                setFilterDrawerOpen(false);
+                setAuthorFilterSearch("");
+                setPublisherFilterSearch("");
+                setBookTypeFilterSearch("");
+                setBookCoverFilterSearch("");
+              }}
             >
               Áp dụng
             </Button>

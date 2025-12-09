@@ -1,6 +1,7 @@
 import express from "express";
 import mongoose from "mongoose";
 import Cart from "../models/Cart.js";
+import logService from "../services/logService.js";
 import CartItem from "../models/CartItem.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
@@ -26,6 +27,9 @@ router.get(
         page = 0,
         pageSize = 10,
       } = req.query;
+
+      const pageNum = parseInt(page, 10) || 0;
+      const pageSizeNum = parseInt(pageSize, 10) || 10;
 
       // Kiểm tra quyền admin
       const hasAdminAccess = req.user.role.permissions.some(
@@ -131,7 +135,7 @@ router.get(
         {
           $facet: {
             metadata: [{ $count: "total" }],
-            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+            data: [{ $skip: pageNum * pageSizeNum }, { $limit: pageSizeNum }],
           },
         },
       ];
@@ -236,10 +240,6 @@ router.get("/:id", verifyToken, async (req, res) => {
     }
 
     res.status(200).json({ success: true, data: cart });
-    await logService.info(
-      `User ${req.user.username} xem chi tiết giỏ ${req.params.id}`,
-      req.user._id
-    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
     await logService.error(

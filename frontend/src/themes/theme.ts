@@ -1,17 +1,64 @@
 import { createTheme } from "@mui/material/styles";
 
+declare module "@mui/material/styles" {
+  interface Palette {
+    green: {
+      50: string;
+      100: string;
+      200: string;
+      300: string;
+      400: string;
+      500: string;
+      600: string;
+      700: string;
+      800: string;
+      900: string;
+      950: string;
+    };
+  }
+
+  interface PaletteOptions {
+    green?: {
+      50?: string;
+      100?: string;
+      200?: string;
+      300?: string;
+      400?: string;
+      500?: string;
+      600?: string;
+      700?: string;
+      800?: string;
+      900?: string;
+      950?: string;
+    };
+  }
+}
+
 export const lightTheme = createTheme({
   palette: {
     mode: "light",
     primary: {
-      main: "#046D35",
+      main: "#059448",
     },
     secondary: {
       main: "#81C784",
     },
     background: {
-      default: "#F4F4F4", // Nền mặc định cho toàn bộ trang
-      paper: "#FFFFFF", // Nền của thẻ Card, Paper, Dialog...
+      default: "#F4F4F4",
+      paper: "#FFFFFF",
+    },
+    green: {
+      50: "#E6FEF1",
+      100: "#CEFDE4",
+      200: "#9DFBC9",
+      300: "#6BFAAE",
+      400: "#3AF893",
+      500: "#09F678",
+      600: "#07C560",
+      700: "#059448", // Đây là màu main ('''0-0)
+      800: "#046D35",
+      900: "#023118",
+      950: "#012211",
     },
   },
   shape: {

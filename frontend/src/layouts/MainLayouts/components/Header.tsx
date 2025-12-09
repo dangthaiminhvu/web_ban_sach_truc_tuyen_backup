@@ -45,7 +45,7 @@ function buildPaths(
     children: node.children
       ? buildPaths(
           node.children,
-          parentPath ? `${parentPath}/${node.slug}` : node.slug
+          parentPath ? `${parentPath}/${node.slug}` : `/${node.slug}`
         )
       : [],
   }));

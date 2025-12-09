@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, IconButton } from "@mui/material";
+import { Box, IconButton, Tooltip } from "@mui/material";
 import { ZoomIn } from "lucide-react";
 import { ShoppingCartCheckout, Visibility } from "@mui/icons-material";
 
@@ -48,28 +48,48 @@ const BookActionButtons: React.FC<BookActionButtonsProps> = ({
       className={`product-action-buttons ${className || ""}`}
     >
       {icons.map(({ Icon, key }) => (
-        <IconButton
+        <Tooltip
           key={key}
-          onClick={handlers[key as keyof typeof handlers]}
-          sx={{
-            width: 38,
-            height: 38,
-            backgroundColor: "#fff",
-            border: "1px solid rgba(0,0,0,0.1)",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
-            "& svg": { width: 20, height: 20, color: "#222" },
-            transition: "all 0.75s ease",
-            "&:hover": {
-              backgroundColor: "#1976d2",
-              "& svg": { color: "#fff" },
-              transform: "scale(1.1) rotate(360deg)",
-              boxShadow: "0 0 12px rgba(25,118,210,0.4)",
-              animation: "pulseRing 0.8s ease-out",
+          title={
+            key === "search"
+              ? "Xem nhanh"
+              : key === "view"
+              ? "Chi tiết"
+              : "Thêm vào giỏ"
+          }
+          placement="top"
+          slotProps={{
+            popper: {
+              sx: {
+                "& .MuiTooltip-tooltip": {
+                  marginBottom: "- 4px",
+                },
+              },
             },
           }}
         >
-          <Icon />
-        </IconButton>
+          <IconButton
+            onClick={handlers[key as keyof typeof handlers]}
+            sx={{
+              width: 38,
+              height: 38,
+              backgroundColor: "#fff",
+              border: "1px solid rgba(0,0,0,0.1)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
+              "& svg": { width: 20, height: 20, color: "#222" },
+              transition: "all 0.75s ease",
+              "&:hover": {
+                backgroundColor: "primary.main",
+                "& svg": { color: "#fff" },
+                transform: "scale(1.1) rotate(360deg)",
+                boxShadow: "0 0 12px rgba(25,118,210,0.4)",
+                animation: "pulseRing 0.8s ease-out",
+              },
+            }}
+          >
+            <Icon />
+          </IconButton>
+        </Tooltip>
       ))}
     </Box>
   );

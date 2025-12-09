@@ -7,7 +7,7 @@ import testProductImage from "../../assets/test_product.png";
 import ProductSidebar from "../../components/common/ProductSidebar/ProductSidebar";
 import Breadcrumbs, { type BreadcrumbItem } from "../../components/common/Breadcrumbs";
 import FilterTabs, { type FilterTabItem } from "./components/FilterTabs";
-import Pagination from "./components/Pagination";
+import Pagination from "../../components/common/Pagination/Pagination";
 
 type CategoryConfig = {
     label: string;

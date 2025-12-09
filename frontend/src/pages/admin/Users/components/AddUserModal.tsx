@@ -14,6 +14,8 @@ import {
   Typography,
   FormControlLabel,
   Checkbox,
+  Autocomplete,
+  Grid,
 } from "@mui/material";
 import { Photo, Delete } from "@mui/icons-material";
 import type { Account } from "../../../../types/Account";
@@ -63,8 +65,12 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
 }) => {
   const [form, setForm] = useState<any>(defaultForm);
   const [loading, setLoading] = useState(false);
-  const [roles, setRoles] = useState<any[]>([]);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+
+  const [roleOptions, setRoleOptions] = useState<any[]>([]);
+  const [roleLoading, setRoleLoading] = useState(false);
+  const [roleSearch, setRoleSearch] = useState("");
+  const [debouncedRoleSearch, setDebouncedRoleSearch] = useState("");
 
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<any>({});
@@ -88,7 +94,10 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
         phone: editData.phone ?? "",
         address: editData.address ?? "",
         gender: "OTHER" as "" | "MALE" | "FEMALE" | "OTHER",
-        role: editData.role?._id ?? "",
+        role:
+          typeof editData.role === "object"
+            ? editData.role._id
+            : editData.role ?? "",
         status: editData.status ?? "ACTIVE",
         avatarUrl: editData.avatarUrl ?? "",
         dateOfBirth: editData.dateOfBirth
@@ -105,22 +114,43 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
       setAvatarFile(null);
     }
     setError(null);
-    // fetch roles list (if backend exposes /roles)
-    (async () => {
+    if (editData && editData.role) {
+      const roleObj =
+        typeof editData.role === "object"
+          ? editData.role
+          : { _id: editData.role, name: editData.role };
+      setRoleOptions((prev) =>
+        prev.some((r) => r._id === roleObj._id) ? prev : [...prev, roleObj]
+      );
+    }
+  }, [open, editData]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedRoleSearch(roleSearch), 400);
+    return () => clearTimeout(timer);
+  }, [roleSearch]);
+
+  useEffect(() => {
+    if (!open) return;
+    const fetchRoles = async () => {
+      setRoleLoading(true);
       try {
-        const res = await AppConfig.api.get("/roles");
+        const res = await AppConfig.api.get("/roles", {
+          params: { search: debouncedRoleSearch || undefined, limit: 100 },
+        });
         if (res?.data?.success) {
-          setRoles(res.data.data || []);
+          setRoleOptions(res.data.data || []);
         } else if (Array.isArray(res?.data)) {
-          // fallback if service returns array directly
-          setRoles(res.data || []);
+          setRoleOptions(res.data || []);
         }
       } catch (err) {
-        // ignore — roles selector will simply be empty
-        console.warn("Không tải được danh sách roles", err);
+        setRoleOptions([]);
+      } finally {
+        setRoleLoading(false);
       }
-    })();
-  }, [open, editData]);
+    };
+    fetchRoles();
+  }, [debouncedRoleSearch, open]);
 
   const isEditingAdminAccount = !!(
     editData &&
@@ -362,94 +392,125 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
             helperText={errors.email}
           />
 
-          <Stack direction="row" spacing={2}>
-            <TextField
-              label="Số điện thoại"
-              value={form.phone}
-              onChange={(e) =>
-                setForm((s: any) => ({ ...s, phone: e.target.value }))
-              }
-              fullWidth
-              disabled={disabledBecauseAdmin}
-            />
-            <TextField
-              label="Giới tính"
-              select
-              value={form.gender}
-              onChange={(e) =>
-                setForm((s: any) => ({ ...s, gender: e.target.value }))
-              }
-              fullWidth
-              disabled={disabledBecauseAdmin}
-            >
-              <MenuItem value="">== Chọn giới tính ==</MenuItem>
-              <MenuItem value="MALE">NAM</MenuItem>
-              <MenuItem value="FEMALE">NỮ</MenuItem>
-              <MenuItem value="OTHER">KHÁC</MenuItem>
-            </TextField>
-          </Stack>
-
-          <Stack direction="row" spacing={2}>
-            <TextField
-              label="Vai trò"
-              select
-              value={form.role}
-              onChange={(e) =>
-                setForm((s: any) => ({ ...s, role: e.target.value }))
-              }
-              fullWidth
-              disabled={disabledBecauseAdmin}
-              error={!!errors.role}
-              helperText={errors.role}
-            >
-              <MenuItem value="">== Chọn vai trò ==</MenuItem>
-              {roles.map((r: any) => (
-                <MenuItem
-                  key={r._id ?? r.id ?? r.name}
-                  value={r._id ?? r.id ?? r.name}
-                >
-                  {r.name}
-                </MenuItem>
-              ))}
-            </TextField>
-
-            <TextField
-              label="Trạng thái"
-              select
-              value={form.status}
-              onChange={(e) =>
-                setForm((s: any) => ({ ...s, status: e.target.value }))
-              }
-              fullWidth
-              disabled={disabledBecauseAdmin}
-              error={!!errors.status}
-              helperText={errors.status}
-            >
-              <MenuItem value="ACTIVE">ACTIVE</MenuItem>
-              <MenuItem value="SUSPENDED">SUSPENDED</MenuItem>
-              <MenuItem value="DELETED">DELETED</MenuItem>
-            </TextField>
-
-            <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
-              <DatePicker
-                label="Ngày sinh"
-                value={form.dateOfBirth ? dayjs(form.dateOfBirth) : undefined}
-                onChange={(newValue) => {
-                  setForm((prev: FormState) => ({
-                    ...prev,
-                    dateOfBirth: newValue ?? undefined,
-                  }));
-                }}
-                format="DD/MM/YYYY"
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    disabled: disabledBecauseAdmin,
-                  },
-                }}
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 5 }}>
+              {" "}
+              <TextField
+                label="Số điện thoại"
+                value={form.phone}
+                onChange={(e) =>
+                  setForm((s: any) => ({ ...s, phone: e.target.value }))
+                }
+                fullWidth
+                disabled={disabledBecauseAdmin}
               />
-            </LocalizationProvider>
-          </Stack>
+            </Grid>
+            <Grid size={{ xs: 12, md: 7 }}>
+              <Autocomplete
+                options={roleOptions}
+                getOptionLabel={(option) => option.name || ""}
+                value={roleOptions.find((r) => r._id === form.role) || null}
+                onChange={(_, newValue) => {
+                  setForm((prev: any) => ({
+                    ...prev,
+                    role: newValue?._id || "",
+                  }));
+                  setErrors((prev: any) => ({ ...prev, role: "" }));
+                }}
+                onInputChange={(_, newInputValue) =>
+                  setRoleSearch(newInputValue)
+                }
+                loading={roleLoading}
+                noOptionsText={
+                  roleLoading ? "Đang tìm..." : "Không tìm thấy vai trò"
+                }
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="Vai trò"
+                    fullWidth
+                    disabled={disabledBecauseAdmin}
+                    error={!!errors.role}
+                    helperText={errors.role}
+                    placeholder="Tìm vai trò..."
+                    InputProps={{
+                      ...params.InputProps,
+                      endAdornment: (
+                        <>
+                          {roleLoading && (
+                            <CircularProgress color="inherit" size={20} />
+                          )}
+                          {params.InputProps.endAdornment}
+                        </>
+                      ),
+                    }}
+                  />
+                )}
+              />
+            </Grid>
+          </Grid>
+
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <TextField
+                label="Giới tính"
+                select
+                value={form.gender}
+                onChange={(e) =>
+                  setForm((s: any) => ({ ...s, gender: e.target.value }))
+                }
+                fullWidth
+                disabled={disabledBecauseAdmin}
+              >
+                <MenuItem value="">== Chọn giới tính ==</MenuItem>
+                <MenuItem value="MALE">NAM</MenuItem>
+                <MenuItem value="FEMALE">NỮ</MenuItem>
+                <MenuItem value="OTHER">KHÁC</MenuItem>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <TextField
+                label="Trạng thái"
+                select
+                value={form.status}
+                onChange={(e) =>
+                  setForm((s: any) => ({ ...s, status: e.target.value }))
+                }
+                fullWidth
+                disabled={disabledBecauseAdmin}
+                error={!!errors.status}
+                helperText={errors.status}
+              >
+                <MenuItem value="ACTIVE">ACTIVE</MenuItem>
+                <MenuItem value="SUSPENDED">SUSPENDED</MenuItem>
+                <MenuItem value="DELETED">DELETED</MenuItem>
+              </TextField>
+            </Grid>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <LocalizationProvider
+                dateAdapter={AdapterDayjs}
+                adapterLocale="vi"
+              >
+                <DatePicker
+                  label="Ngày sinh"
+                  value={form.dateOfBirth ? dayjs(form.dateOfBirth) : undefined}
+                  onChange={(newValue) => {
+                    setForm((prev: FormState) => ({
+                      ...prev,
+                      dateOfBirth: newValue ?? undefined,
+                    }));
+                  }}
+                  format="DD/MM/YYYY"
+                  slotProps={{
+                    textField: {
+                      fullWidth: true,
+                      disabled: disabledBecauseAdmin,
+                    },
+                  }}
+                />
+              </LocalizationProvider>
+            </Grid>
+          </Grid>
 
           <FormControlLabel
             control={

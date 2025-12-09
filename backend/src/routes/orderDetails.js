@@ -23,11 +23,6 @@ router.get(
       res
         .status(200)
         .json({ success: true, count: details.length, data: details });
-      await logService.info(
-        `User ${req.user.username} xem danh sách chi tiết đơn hàng`,
-        req.user._id,
-        { count: details.length }
-      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(
@@ -59,10 +54,6 @@ router.get(
           message: "Không tìm thấy chi tiết đơn hàng",
         });
       res.status(200).json({ success: true, data: detail });
-      await logService.info(
-        `User ${req.user.username} xem chi tiết OrderDetail ${req.params.id}`,
-        req.user._id
-      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(

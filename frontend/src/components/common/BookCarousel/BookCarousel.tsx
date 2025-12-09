@@ -4,6 +4,7 @@ import type { Book } from "../../../types/Book";
 import BookCard from "../BookCard/BookCard";
 import ViewMoreButton from "../ViewMoreButton/ViewMoreButton";
 import ArrowButton from "../ArrowButton/ArrowButton";
+import theme from "../../../themes/theme";
 
 interface BookCarouselProps {
   title?: string;
@@ -53,7 +54,7 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
   };
 
   return (
-    <Box>
+    <Box borderRadius={1}>
       {/* --- TIÊU ĐỀ --- */}
       <Box
         sx={{
@@ -61,15 +62,16 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
           alignItems: "center",
           justifyContent: "space-between",
           px: 2.5,
-          py: 1.5,
-          backgroundColor: "#d4d4d4",
-          borderBottom: "1px solid rgba(0,0,0,0.08)",
+          py: 0.5,
+          backgroundColor: theme.palette.primary.main,
+          borderTopRightRadius: 12,
+          borderTopLeftRadius: 12,
         }}
       >
         <Typography
           variant="subtitle1"
           fontWeight={700}
-          sx={{ fontSize: 16, color: "#222" }}
+          sx={{ fontSize: 16, color: "#fff" }}
         >
           {title}
         </Typography>
@@ -81,7 +83,15 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
       </Box>
 
       {/* --- NỘI DUNG TRẮNG --- */}
-      <Box sx={{ backgroundColor: "#fff", px: 2.5, position: "relative" }}>
+      <Box
+        sx={{
+          backgroundColor: "#fff",
+          px: 2.5,
+          position: "relative",
+          borderBottomRightRadius: 12,
+          borderBottomLeftRadius: 12,
+        }}
+      >
         <Box
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}

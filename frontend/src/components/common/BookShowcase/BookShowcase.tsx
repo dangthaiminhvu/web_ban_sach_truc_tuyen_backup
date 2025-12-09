@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import type { Book } from "../../../types/Book";
 import BookCard from "../BookCard/BookCard";
+import theme from "../../../themes/theme";
 
 interface BookShowcaseProps {
   title?: string;
@@ -41,23 +42,26 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
   });
 
   return (
-    <Box sx={{ width: "100%", backgroundColor: "#fff", overflow: "hidden" }}>
+    <Box
+      borderRadius={1}
+      sx={{ width: "100%", backgroundColor: "#fff", overflow: "hidden" }}
+    >
       {/* Thanh tiêu đề */}
       <Box
-        bgcolor={"#d4d4d4"}
+        bgcolor={theme.palette.primary.main}
         sx={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           px: 2.5,
-          py: 1.5,
+          py: 0.5,
           borderBottom: "1px solid rgba(0,0,0,0.08)",
         }}
       >
         <Typography
           variant="subtitle1"
           fontWeight={700}
-          sx={{ fontSize: 16, color: "#222" }}
+          sx={{ fontSize: 16, color: "#fff" }}
         >
           {title}
         </Typography>
@@ -69,7 +73,7 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
             disabled={currentIndex === 0}
             sx={{
               p: 0.5,
-              color: "primary.main",
+              color: "#fff",
               backgroundColor: "transparent",
               "&:hover": {
                 backgroundColor: "transparent",
@@ -79,13 +83,14 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
           >
             <ChevronLeft size={24} />
           </IconButton>
+
           <IconButton
             size="small"
             onClick={handleNext}
             disabled={currentIndex === maxIndex}
             sx={{
               p: 0.5,
-              color: "primary.main",
+              color: "#fff",
               backgroundColor: "transparent",
               "&:hover": {
                 backgroundColor: "transparent",

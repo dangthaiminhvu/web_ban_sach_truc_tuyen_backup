@@ -165,12 +165,6 @@ router.get("/:id", async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy đánh giá" });
     res.status(200).json({ success: true, data: review });
-    await logService.info(
-      `User ${req.user?.username || "Guest"} xem chi tiết đánh giá ${
-        req.params.id
-      }`,
-      req.user?._id ?? null
-    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
     await logService.error(
