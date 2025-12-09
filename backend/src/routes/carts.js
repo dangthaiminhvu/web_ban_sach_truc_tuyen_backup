@@ -240,10 +240,6 @@ router.get("/:id", verifyToken, async (req, res) => {
     }
 
     res.status(200).json({ success: true, data: cart });
-    await logService.info(
-      `User ${req.user.username} xem chi tiết giỏ ${req.params.id}`,
-      req.user._id
-    );
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
     await logService.error(

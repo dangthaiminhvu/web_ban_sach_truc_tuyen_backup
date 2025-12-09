@@ -3,6 +3,8 @@ import { Typography, Box, Grid, Container, Divider } from "@mui/material";
 import type { Book } from "../../../types/Book";
 import DecayCarousel from "../DecayCarousel/DecayCarousel";
 import "./BestSellerSection.css";
+import { cartService } from "../../../services/cartService";
+import { useNavigate } from "react-router-dom";
 
 interface CarouselItem {
   image: string;
@@ -20,6 +22,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
   books,
 }) => {
   const [activeBook, setActiveBook] = useState<Book | null>(books[0] || null);
+  const navigate = useNavigate();
 
   const DESCRIPTION_LINES = 10;
   const DESCRIPTION_LINE_HEIGHT = 1.6;
@@ -39,6 +42,41 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
 
   const containerPadding = { xs: 2, sm: 3, md: 3, lg: 3 };
 
+  const handleAddToCart = async () => {
+    if (!activeBook) return;
+
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        if (window.confirm("Bạn cần đăng nhập để mua hàng. Đăng nhập ngay?")) {
+          navigate("/login");
+        }
+        return;
+      }
+
+      const cartId = await cartService.getMyCartId();
+      if (!cartId) {
+        alert("Lỗi: Không tìm thấy giỏ hàng.");
+        return;
+      }
+
+      const finalPrice = activeBook.price || 0;
+
+      const result = await cartService.addItem({
+        cartId,
+        bookId: activeBook._id,
+        quantity: 1,
+        price: finalPrice,
+      });
+
+      if (result.success) alert("Đã thêm vào giỏ!");
+      else alert("Lỗi: " + result.message);
+    } catch (err) {
+      console.error(err);
+      alert("Có lỗi xảy ra.");
+    }
+  };
+
   return (
     <Box sx={{ width: "100%" }}>
       <Container maxWidth="lg" disableGutters>
@@ -53,7 +91,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
           {/* LEFT: nền xanh chiếm full chiều cao; nội dung bên trong có padding (Container có gutters) */}
           <Grid
             size={{ xs: 12, md: 4 }}
-            sx={{ bgcolor: "primary.main", display: "flex", zIndex: 100 }}
+            sx={{ bgcolor: "green.700", display: "flex", zIndex: 100 }}
           >
             <Box
               sx={{
@@ -176,6 +214,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
               <DecayCarousel
                 items={carouselItems}
                 onSlideChange={handleSlideChange}
+                onAddToCart={handleAddToCart}
               />
             </Box>
           </Grid>

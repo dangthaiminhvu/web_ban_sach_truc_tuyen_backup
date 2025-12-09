@@ -7,6 +7,7 @@ import DecayCard from "../DecayCard/DecayCard";
 import ArrowButton from "../ArrowButton/ArrowButton";
 import "./DecayCarousel.css";
 import { Box } from "@mui/material";
+import FloatingExpandButtons from "../FloatingExpandButtons/FloatingExpandButtons";
 
 interface CarouselItem {
   image: string;
@@ -16,11 +17,13 @@ interface CarouselItem {
 interface DecayCarouselProps {
   items: CarouselItem[];
   onSlideChange?: (swiper: any) => void;
+  onAddToCart?: () => void;
 }
 
 const DecayCarousel: React.FC<DecayCarouselProps> = ({
   items,
   onSlideChange,
+  onAddToCart,
 }) => {
   const swiperRef = useRef<any>(null);
   const [hovered, setHovered] = useState(false);
@@ -39,6 +42,12 @@ const DecayCarousel: React.FC<DecayCarouselProps> = ({
       onMouseLeave={() => setHovered(false)}
       sx={{ position: "relative", width: "100%", height: "auto" }}
     >
+      <FloatingExpandButtons
+        onSearch={() => console.log("Search")}
+        onPreview={() => console.log("Preview")}
+        onAddToCart={onAddToCart}
+      />
+
       <Swiper
         slidesPerView={"auto"}
         centeredSlides={true}
@@ -76,7 +85,7 @@ const DecayCarousel: React.FC<DecayCarouselProps> = ({
           top: "50%",
           left: 0,
           transform: hovered
-            ? "translate(20px, -50%)"
+            ? "translate(40px, -50%)"
             : "translate(12px, -50%)",
           opacity: hovered && canScrollLeft ? 1 : 0,
           transition: "all 0.4s ease",
@@ -94,7 +103,7 @@ const DecayCarousel: React.FC<DecayCarouselProps> = ({
           top: "50%",
           right: 0,
           transform: hovered
-            ? "translate(-20px, -50%)"
+            ? "translate(-40px, -50%)"
             : "translate(-12px, -50%)",
           opacity: hovered && canScrollRight ? 1 : 0,
           transition: "all 0.4s ease",

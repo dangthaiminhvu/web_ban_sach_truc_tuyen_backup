@@ -29,6 +29,10 @@ const Cart = () => {
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
   // Hàm tải dữ liệu từ API
   const fetchCart = async () => {
     try {

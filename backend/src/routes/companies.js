@@ -115,10 +115,6 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy công ty" });
       res.status(200).json({ success: true, data: company });
-      await logService.info(
-        `User ${req.user.username} xem chi tiết công ty ${req.params.id}`,
-        req.user._id
-      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(

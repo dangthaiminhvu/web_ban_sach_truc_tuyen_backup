@@ -15,18 +15,22 @@ import BannerCarousel from "../../components/home/BannerCarousel/BannerCarousel"
 import PromoImage from "../../components/common/PromoImage/PromoImage";
 import PostCard from "../../components/common/PostCard/PostCard";
 
+import DefaultBanner from "../../assets/default_banner_image.jpg";
+import BannerSachMoi from "../../assets/BannerSachMoi.jpg";
 import Logo1 from "../../assets/LOGO_DHXD.png";
 import type { Post } from "../../types/Post";
 import { postService } from "../../services/postService";
 import { useSplash } from "../../contexts/SplashContext";
 import BestSellerSection from "../../components/common/BestSellerSection/BestSellerSection";
+import HomeActions from "../../components/home/HomeActions/HomeActions";
+import NewBooksSection from "../../components/common/NewBooksSection/NewBooksSection";
 
 const Home = () => {
   const { setHomeLoaded } = useSplash();
 
   const [booksNew, setBooksNew] = useState<Book[]>([]);
   const [booksTop, setBooksTop] = useState<Book[]>([]);
-  const [categoryShowcase1, setCategoryShowcase1] = useState<{
+  const [_, setCategoryShowcase1] = useState<{
     type: BookType;
     books: Book[];
   } | null>(null);
@@ -43,13 +47,17 @@ const Home = () => {
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
     const loadData = async () => {
       try {
         // Sách mới
         const resNew = await bookService.get();
         setBooksNew(
           resNew?.success && Array.isArray(resNew.data)
-            ? resNew.data.slice(0, 12)
+            ? resNew.data.slice(0, 15)
             : []
         );
 
@@ -158,7 +166,7 @@ const Home = () => {
               images={
                 topBanners.length > 0
                   ? topBanners.map((b) => b.imageUrl || Logo1)
-                  : [Logo1, Logo1, Logo1]
+                  : [DefaultBanner, DefaultBanner, DefaultBanner]
               }
             />
           </Box>
@@ -175,20 +183,19 @@ const Home = () => {
         <BestSellerSection title="SÁCH BÁN CHẠY" books={booksTop} />
       </Box>
 
+      <Container maxWidth="lg" sx={{ mt: 3 }}>
+        <NewBooksSection
+          title="Những cuốn sách mới nhất"
+          imageUrl={BannerSachMoi}
+          books={booksNew} // Sử dụng booksNew đã fetch
+        />
+      </Container>
+
       <Container maxWidth="lg" sx={{ py: 3 }}>
         <Grid container spacing={2}>
           {/* Cột trái: 3 showcase */}
           <Grid size={{ xs: 12, md: 3 }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              <ProductShowcase title="SÁCH MỚI LÊN KỆ" books={booksNew} />
-
-              {categoryShowcase1 && (
-                <ProductShowcase
-                  title={categoryShowcase1.type.name}
-                  books={categoryShowcase1.books}
-                />
-              )}
-
               {categoryShowcase2 && (
                 <ProductShowcase
                   title={categoryShowcase2.type.name}
@@ -265,6 +272,7 @@ const Home = () => {
           </Grid>
         </Grid>
       </Container>
+      <HomeActions />
     </>
   );
 };

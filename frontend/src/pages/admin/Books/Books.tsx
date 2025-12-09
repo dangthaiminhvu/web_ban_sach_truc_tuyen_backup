@@ -157,8 +157,14 @@ const Books: React.FC = () => {
     const fetchAuthors = async () => {
       setAuthorLoading(true);
       try {
+        // ADDED: Effective search to avoid refetch after select
+        const effectiveSearch =
+          debouncedAuthorFilterSearch === authorFilter
+            ? undefined
+            : debouncedAuthorFilterSearch || undefined;
         const res = await authorService.get(0, 100, {
-          search: debouncedAuthorFilterSearch || undefined,
+          // CHANGED: limit to 100
+          search: effectiveSearch,
         });
         setAuthors(res.success ? res.data : []);
       } catch {
@@ -175,8 +181,13 @@ const Books: React.FC = () => {
     const fetchPublishers = async () => {
       setPublisherLoading(true);
       try {
+        // ADDED: Effective search
+        const effectiveSearch =
+          debouncedPublisherFilterSearch === publisherFilter
+            ? undefined
+            : debouncedPublisherFilterSearch || undefined;
         const res = await publisherService.get(0, 100, {
-          search: debouncedPublisherFilterSearch || undefined,
+          search: effectiveSearch,
         });
         setPublishers(res.success ? res.data : []);
       } catch {
@@ -193,8 +204,13 @@ const Books: React.FC = () => {
     const fetchBookTypes = async () => {
       setBookTypeLoading(true);
       try {
+        // ADDED: Effective search for thể loại (bookType)
+        const effectiveSearch =
+          debouncedBookTypeFilterSearch === bookTypeFilter
+            ? undefined
+            : debouncedBookTypeFilterSearch || undefined;
         const res = await bookTypeService.get(0, 100, {
-          search: debouncedBookTypeFilterSearch || undefined,
+          search: effectiveSearch,
         });
         setBookTypes(res.success ? res.data : []);
       } catch {
@@ -211,8 +227,13 @@ const Books: React.FC = () => {
     const fetchBookCovers = async () => {
       setBookCoverLoading(true);
       try {
+        // ADDED: Effective search
+        const effectiveSearch =
+          debouncedBookCoverFilterSearch === bookCoverFilter
+            ? undefined
+            : debouncedBookCoverFilterSearch || undefined;
         const res = await bookCoverService.get(0, 100, {
-          search: debouncedBookCoverFilterSearch || undefined,
+          search: effectiveSearch,
         });
         setBookCovers(res.success ? res.data : []);
       } catch {
@@ -228,7 +249,7 @@ const Books: React.FC = () => {
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(searchValue);
-    }, 400); // 400ms sau khi user ngừng gõ
+    }, 400);
 
     return () => clearTimeout(handler);
   }, [searchValue]);
@@ -1164,28 +1185,17 @@ const Books: React.FC = () => {
           <Autocomplete
             size="small"
             options={authors}
-            getOptionLabel={(option) =>
-              option.fullName || `${option.firstName} ${option.lastName}`
-            }
-            isOptionEqualToValue={(option, value) => option._id === value?._id}
+            getOptionLabel={(option) => option.fullName?.trim() || ""}
             value={
-              authors.find(
-                (a) =>
-                  a.fullName === authorFilter ||
-                  `${a.firstName} ${a.lastName}`.trim() === authorFilter.trim()
-              ) || null
+              authors.find((a) => a.fullName?.trim() === authorFilter) || null
             }
             onChange={(_, newValue) => {
-              setAuthorFilter(
-                newValue
-                  ? newValue.fullName ||
-                      `${newValue.firstName} ${newValue.lastName}`.trim()
-                  : ""
-              );
+              setAuthorFilter(newValue?.fullName?.trim() || "");
             }}
-            onInputChange={(_, newInputValue) =>
-              setAuthorFilterSearch(newInputValue)
-            }
+            onInputChange={(_, newInputValue) => {
+              setAuthorFilterSearch(newInputValue);
+            }}
+            inputValue={authorFilterSearch} // ADDED: Control inputValue
             loading={authorLoading}
             noOptionsText={
               authorLoading ? "Đang tìm..." : "Không tìm thấy tác giả"
@@ -1225,6 +1235,7 @@ const Books: React.FC = () => {
             onInputChange={(_, newInputValue) =>
               setPublisherFilterSearch(newInputValue)
             }
+            inputValue={publisherFilterSearch} // ADDED: Control inputValue
             loading={publisherLoading}
             noOptionsText={
               publisherLoading ? "Đang tìm..." : "Không tìm thấy NXB"
@@ -1257,7 +1268,6 @@ const Books: React.FC = () => {
             size="small"
             options={bookTypes}
             getOptionLabel={(option) => option.name}
-            isOptionEqualToValue={(option, value) => option._id === value?._id}
             value={bookTypes.find((bt) => bt.name === bookTypeFilter) || null}
             onChange={(_, newValue) => {
               setBookTypeFilter(newValue?.name || "");
@@ -1265,6 +1275,7 @@ const Books: React.FC = () => {
             onInputChange={(_, newInputValue) =>
               setBookTypeFilterSearch(newInputValue)
             }
+            inputValue={bookTypeFilterSearch} // ADDED: Control inputValue for thể loại
             loading={bookTypeLoading}
             noOptionsText={
               bookTypeLoading ? "Đang tìm..." : "Không tìm thấy thể loại"
@@ -1304,6 +1315,7 @@ const Books: React.FC = () => {
             onInputChange={(_, newInputValue) =>
               setBookCoverFilterSearch(newInputValue)
             }
+            inputValue={bookCoverFilterSearch} // ADDED: Control inputValue
             loading={bookCoverLoading}
             noOptionsText={
               bookCoverLoading ? "Đang tìm..." : "Không tìm thấy loại bìa"

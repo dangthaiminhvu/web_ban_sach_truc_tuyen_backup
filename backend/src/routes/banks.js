@@ -144,10 +144,6 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy ngân hàng" });
       res.status(200).json({ success: true, data: bank });
-      await logService.info(
-        `User ${req.user.username} xem chi tiết ngân hàng ${bank._id}`,
-        req.user._id
-      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(

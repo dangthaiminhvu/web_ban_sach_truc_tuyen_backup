@@ -217,6 +217,40 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     return () => clearTimeout(timer);
   }, [publisherSearch]);
 
+  useEffect(() => {
+    if (open) {
+      const selectedAuthor = authorOptions.find(
+        (a) => a._id === formData.authorId
+      );
+      setAuthorSearch(
+        selectedAuthor
+          ? `${selectedAuthor.firstName} ${selectedAuthor.lastName}`.trim()
+          : ""
+      );
+
+      const selectedPublisher = publisherOptions.find(
+        (p) => p._id === formData.publisherId
+      );
+      setPublisherSearch(selectedPublisher ? selectedPublisher.name : "");
+
+      const selectedBookType = bookTypeOptions.find(
+        (bt) => bt._id === formData.bookTypeId
+      );
+      setBookTypeSearch(selectedBookType ? selectedBookType.name : "");
+
+      const selectedBookCover = bookCoverOptions.find(
+        (bc) => bc._id === formData.bookCoverId
+      );
+      setBookCoverSearch(selectedBookCover ? selectedBookCover.name : "");
+    }
+  }, [
+    open,
+    formData.authorId,
+    formData.publisherId,
+    formData.bookTypeId,
+    formData.bookCoverId,
+  ]);
+
   // Khi mở dialog thì load dữ liệu
   useEffect(() => {
     if (!open) return;
@@ -377,8 +411,18 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
     const fetchAuthors = async () => {
       setAuthorLoading(true);
       try {
+        const selectedAuthor = authorOptions.find(
+          (a) => a._id === formData.authorId
+        );
+        const selectedLabel = selectedAuthor
+          ? `${selectedAuthor.firstName} ${selectedAuthor.lastName}`.trim()
+          : "";
+        const effectiveSearch =
+          debouncedAuthorSearch === selectedLabel
+            ? undefined
+            : debouncedAuthorSearch || undefined;
         const res = await authorService.get(0, 100, {
-          search: debouncedAuthorSearch || undefined,
+          search: effectiveSearch,
         });
         setAuthorOptions(res.data || []);
       } catch (err) {
@@ -388,15 +432,23 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       }
     };
     fetchAuthors();
-  }, [debouncedAuthorSearch, open]);
+  }, [debouncedAuthorSearch, open, formData.authorId]);
 
   useEffect(() => {
     if (!open) return;
     const fetchBookTypes = async () => {
       setBookTypeLoading(true);
       try {
+        const selectedBookType = bookTypeOptions.find(
+          (bt) => bt._id === formData.bookTypeId
+        );
+        const selectedLabel = selectedBookType ? selectedBookType.name : "";
+        const effectiveSearch =
+          debouncedBookTypeSearch === selectedLabel
+            ? undefined
+            : debouncedBookTypeSearch || undefined;
         const res = await bookTypeService.get(0, 100, {
-          search: debouncedBookTypeSearch || undefined,
+          search: effectiveSearch,
         });
         setBookTypeOptions(res.data || []);
       } catch (err) {
@@ -406,15 +458,23 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       }
     };
     fetchBookTypes();
-  }, [debouncedBookTypeSearch, open]);
+  }, [debouncedBookTypeSearch, open, formData.bookTypeId]);
 
   useEffect(() => {
     if (!open) return;
     const fetchBookCovers = async () => {
       setBookCoverLoading(true);
       try {
+        const selectedBookCover = bookCoverOptions.find(
+          (bc) => bc._id === formData.bookCoverId
+        );
+        const selectedLabel = selectedBookCover ? selectedBookCover.name : "";
+        const effectiveSearch =
+          debouncedBookCoverSearch === selectedLabel
+            ? undefined
+            : debouncedBookCoverSearch || undefined;
         const res = await bookCoverService.get(0, 100, {
-          search: debouncedBookCoverSearch || undefined,
+          search: effectiveSearch,
         });
         setBookCoverOptions(res.data || []);
       } catch (err) {
@@ -424,15 +484,23 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       }
     };
     fetchBookCovers();
-  }, [debouncedBookCoverSearch, open]);
+  }, [debouncedBookCoverSearch, open, formData.bookCoverId]);
 
   useEffect(() => {
     if (!open) return;
     const fetchPublishers = async () => {
       setPublisherLoading(true);
       try {
+        const selectedPublisher = publisherOptions.find(
+          (p) => p._id === formData.publisherId
+        );
+        const selectedLabel = selectedPublisher ? selectedPublisher.name : "";
+        const effectiveSearch =
+          debouncedPublisherSearch === selectedLabel
+            ? undefined
+            : debouncedPublisherSearch || undefined;
         const res = await publisherService.get(0, 100, {
-          search: debouncedPublisherSearch || undefined,
+          search: effectiveSearch,
         });
         setPublisherOptions(res.data || []);
       } catch (err) {
@@ -442,16 +510,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       }
     };
     fetchPublishers();
-  }, [debouncedPublisherSearch, open]);
-
-  useEffect(() => {
-    if (!open) {
-      setAuthorSearch("");
-      setBookTypeSearch("");
-      setBookCoverSearch("");
-      setPublisherSearch("");
-    }
-  }, [open]);
+  }, [debouncedPublisherSearch, open, formData.publisherId]);
 
   // Cập nhật input form
   const handleChange = (
@@ -639,6 +698,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 onInputChange={(_, newInputValue) =>
                   setBookTypeSearch(newInputValue)
                 }
+                inputValue={bookTypeSearch}
                 loading={bookTypeLoading}
                 noOptionsText={
                   bookTypeLoading ? "Đang tìm..." : "Không tìm thấy thể loại"
@@ -692,6 +752,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 onInputChange={(_, newInputValue) =>
                   setAuthorSearch(newInputValue)
                 }
+                inputValue={authorSearch}
                 loading={authorLoading}
                 noOptionsText={
                   authorLoading ? "Đang tìm..." : "Không tìm thấy tác giả"
@@ -745,6 +806,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 onInputChange={(_, newInputValue) =>
                   setPublisherSearch(newInputValue)
                 }
+                inputValue={publisherSearch}
                 loading={publisherLoading}
                 noOptionsText={
                   publisherLoading ? "Đang tìm..." : "Không tìm thấy NXB"
@@ -855,6 +917,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
                 onInputChange={(_, newInputValue) =>
                   setBookCoverSearch(newInputValue)
                 }
+                inputValue={bookCoverSearch}
                 loading={bookCoverLoading}
                 noOptionsText={
                   bookCoverLoading ? "Đang tìm..." : "Không tìm thấy loại bìa"

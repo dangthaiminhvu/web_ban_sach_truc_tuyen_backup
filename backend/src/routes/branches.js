@@ -127,10 +127,6 @@ router.get(
           .status(404)
           .json({ success: false, message: "Không tìm thấy chi nhánh" });
       res.status(200).json({ success: true, data: branch });
-      await logService.info(
-        `User ${req.user.username} xem chi tiết chi nhánh ${req.params.id}`,
-        req.user._id
-      );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(
