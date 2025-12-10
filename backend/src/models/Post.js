@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const PostSchema = new mongoose.Schema(
   {
     title: { type: String, required: true },
-    slug: { type: String },
+    slug: { type: String, unique: true, required: true },
     content: String,
     thumbnailUrl: String,
     authorId: {

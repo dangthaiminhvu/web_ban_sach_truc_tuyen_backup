@@ -3,6 +3,7 @@ import Post from "../models/Post.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
+import { createUniqueSlugMiddleware } from "../middlewares/postSlugMiddleware.js";
 
 const router = express.Router();
 
@@ -14,15 +15,15 @@ const router = express.Router();
 router.get("/", async (req, res) => {
   try {
     const {
-      search, 
-      title, 
-      slug, 
-      status, 
-      type, 
+      search,
+      title,
+      slug,
+      status,
+      type,
       authorName,
-      minCreatedAt, 
-      maxCreatedAt, 
-      minUpdatedAt, 
+      minCreatedAt,
+      maxCreatedAt,
+      minUpdatedAt,
       maxUpdatedAt,
     } = req.query;
 
@@ -127,13 +128,12 @@ router.get("/", async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(`Lỗi khi xem danh sách bài viết`, null, { 
+    await logService.error(`Lỗi khi xem danh sách bài viết`, null, {
       error: err.message,
     });
   }
 });
 
-// --- PHẦN THÊM MỚI: TÌM THEO SLUG ---
 /**
  * @route GET /api/posts/slug/:slug
  * @desc Lấy chi tiết bài viết theo Slug (Chính xác)
@@ -141,41 +141,19 @@ router.get("/", async (req, res) => {
 router.get("/slug/:slug", async (req, res) => {
   try {
     const { slug } = req.params;
-    
+
     // Tìm chính xác slug vì dữ liệu trong DB đã được chuẩn hóa
-    const post = await Post.findOne({ slug: slug, status: "PUBLISHED" }).populate(
-      "authorId",
-      "firstName lastName username email"
-    );
+    const post = await Post.findOne({
+      slug: slug,
+      status: "PUBLISHED",
+    }).populate("authorId", "firstName lastName username email");
 
     if (!post) {
-      return res.status(404).json({ 
-        success: false, 
-        message: "Không tìm thấy bài viết" 
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy bài viết",
       });
     }
-    res.status(200).json({ success: true, data: post });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-// ------------------------------------
-
-/**
- * @route GET /api/posts/:id
- * @desc Lấy chi tiết 1 bài viết
- * @access Public
- */
-router.get("/:id", async (req, res) => {
-  try {
-    const post = await Post.findById(req.params.id).populate(
-      "authorId",
-      "firstName lastName email"
-    );
-    if (!post)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy bài viết" });
     res.status(200).json({ success: true, data: post });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -209,7 +187,6 @@ router.get("/:id", async (req, res) => {
     );
   }
 });
-
 /**
  * @route POST /api/posts
  * @desc Tạo mới bài viết
@@ -219,18 +196,21 @@ router.post(
   "/",
   verifyToken,
   checkPermission("posts", "create"),
+  createUniqueSlugMiddleware(Post, "title"),
   async (req, res) => {
     try {
       const { title, slug, content, thumbnailUrl, status, type } = req.body;
-      if (!title || !slug)
+
+      // ⛔ Giữ nguyên cấu trúc cũ nhưng sửa validation:
+      if (!title)
         return res.status(400).json({
           success: false,
-          message: "Thiếu dữ liệu bắt buộc: title, slug",
+          message: "Thiếu dữ liệu bắt buộc: title",
         });
 
       const newPost = new Post({
         title,
-        slug,
+        slug, // slug đã được auto tạo ở middleware
         content,
         thumbnailUrl,
         status,
@@ -239,11 +219,13 @@ router.post(
       });
 
       await newPost.save();
+
       res.status(201).json({
         success: true,
         message: "Tạo bài viết thành công",
         data: newPost,
       });
+
       await logService.info(
         `User ${req.user.username} tạo bài viết ${newPost._id}`,
         req.user._id,
@@ -251,6 +233,7 @@ router.post(
       );
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+
       await logService.error(
         `Lỗi khi User ${req.user?.username} tạo bài viết`,
         req.user?._id,
@@ -265,47 +248,56 @@ router.post(
  * @desc Cập nhật bài viết
  * @access Phụ thuộc permission "update" của resource "posts"
  */
-router.put("/:id", verifyToken, async (req, res) => {
-  try {
-    const post = await Post.findById(req.params.id);
-    if (!post)
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy bài viết" });
-
-    // Nếu không phải ADMIN, kiểm tra permission update
-    if (req.user.role.name !== "ADMIN") {
-      const canUpdate = req.user.role.permissions.find(
-        (p) => p.resource === "posts"
-      )?.update;
-      if (!canUpdate)
+router.put(
+  "/:id",
+  verifyToken,
+  createUniqueSlugMiddleware(Post, "title"),
+  async (req, res) => {
+    try {
+      const post = await Post.findById(req.params.id);
+      if (!post)
         return res
-          .status(403)
-          .json({ success: false, message: "Không đủ quyền cập nhật" });
-    }
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy bài viết" });
 
-    const updatedPost = await Post.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-    });
-    res.status(200).json({
-      success: true,
-      message: "Cập nhật bài viết thành công",
-      data: updatedPost,
-    });
-    await logService.info(
-      `User ${req.user.username} cập nhật bài viết ${req.params.id}`,
-      req.user._id,
-      { payload: req.body }
-    );
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username} cập nhật bài viết ${req.params.id}`,
-      req.user?._id,
-      { error: err.message, payload: req.body }
-    );
+      // Nếu không phải ADMIN, kiểm tra permission update
+      if (req.user.role.name !== "ADMIN") {
+        const canUpdate = req.user.role.permissions.find(
+          (p) => p.resource === "posts"
+        )?.update;
+        if (!canUpdate)
+          return res
+            .status(403)
+            .json({ success: false, message: "Không đủ quyền cập nhật" });
+      }
+
+      const updatedPost = await Post.findByIdAndUpdate(
+        req.params.id,
+        req.body,
+        {
+          new: true,
+        }
+      );
+      res.status(200).json({
+        success: true,
+        message: "Cập nhật bài viết thành công",
+        data: updatedPost,
+      });
+      await logService.info(
+        `User ${req.user.username} cập nhật bài viết ${req.params.id}`,
+        req.user._id,
+        { payload: req.body }
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi User ${req.user?.username} cập nhật bài viết ${req.params.id}`,
+        req.user?._id,
+        { error: err.message, payload: req.body }
+      );
+    }
   }
-});
+);
 
 /**
  * @route DELETE /api/posts/:id
