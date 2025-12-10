@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Box, Typography, CircularProgress } from "@mui/material";
 import axios from "axios";
 import { format } from "date-fns";
+import { useNavigate, useLocation } from "react-router-dom"; 
 import PostGridSidebarLayout from "../../components/common/PostGridSidebarLayout";
 import PostCard from "../../components/common/PostCard/PostCard";
 import Pagination from "../../components/common/Pagination/Pagination"; 
@@ -24,10 +25,18 @@ interface PostData {
 }
 
 const Recruitment = () => {
+  const navigate = useNavigate();
+  const location = useLocation(); 
+
+  // --- LOGIC GIỮ TRANG ---
+  // Ưu tiên lấy page từ state trả về, nếu không có thì mặc định là 1
+  const [currentPage, setCurrentPage] = useState<number>(() => {
+    return location.state?.page || 1;
+  });
+
   const [posts, setPosts] = useState<PostData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
 
   const fetchRecruitments = async (page: number) => {
@@ -77,6 +86,15 @@ const Recruitment = () => {
 
   const isSingleColumn = loading || !!error || posts.length === 0;
 
+  const handlePostClick = (slug: string) => {
+    if (slug) {
+      // --- GỬI PAGE HIỆN TẠI ĐI ---
+      navigate(`/article/${slug}`, { 
+        state: { fromPage: currentPage } 
+      });
+    }
+  };
+
   return (
     <PostGridSidebarLayout 
       title="Tuyển dụng" 
@@ -110,7 +128,14 @@ const Recruitment = () => {
 
       {/* ĐÃ XÓA: Phần override sx={{ "& .MuiCardMedia-root": ... }} */}
       {!loading && posts.map((post) => (
-        <Box key={post._id}>
+        <Box key={post._id}
+          onClick={() => handlePostClick(post.slug)} 
+          sx={{ 
+            cursor: "pointer",
+            transition: "transform 0.2s",
+            "&:hover": { transform: "translateY(-4px)" }
+          }}
+        >
           <PostCard
             imageUrl={post.thumbnailUrl || "https://via.placeholder.com/400x300.png?text=Tuyen+Dung"}
             title={post.title}

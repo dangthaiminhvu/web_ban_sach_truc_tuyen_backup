@@ -158,7 +158,7 @@ const App = () => {
           <Route path="/events" element={<Events />} />
           <Route path="/promotions" element={<Promotions />} />
           <Route path="/recruitment" element={<Recruitment />} />
-          <Route path="/article/:id" element={<ArticleDetail />} />
+          <Route path="/article/:slug" element={<ArticleDetail />} />
           <Route path="/book-reviews" element={<BookReviews />} />
 
           {/* New Pages */}
