@@ -2,10 +2,10 @@ import { AppConfig } from "../config/appConfig";
 import type { Post } from "../types/Post";
 
 export const postService = {
-  getAll: async (): Promise<{
-    success: boolean;
-    data: Post[];
-    message?: string;
+  getAll: async (): Promise<{ 
+    success: boolean; 
+    data: Post[]; 
+    message?: string; 
   }> => {
     const res = await AppConfig.api.get(AppConfig.routes.posts);
     return {
@@ -26,6 +26,16 @@ export const postService = {
     };
   },
 
+  // --- HÀM MỚI ---
+  getBySlug: async (slug: string): Promise<{ success: boolean; data: Post; message?: string }> => {
+    const res = await AppConfig.api.get(`${AppConfig.routes.posts}/slug/${slug}`);
+    return {
+      success: res.data?.success ?? true,
+      data: res.data.data || res.data,
+      message: res.data?.message,
+    };
+  },
+
   create: async (
     data: Partial<Post>
   ): Promise<{ success: boolean; data: Post; message?: string }> => {
@@ -38,11 +48,11 @@ export const postService = {
   },
 
   update: async (
-    id: string,
+    id: string, 
     data: Partial<Post>
   ): Promise<{ success: boolean; data: Post; message?: string }> => {
     const res = await AppConfig.api.put(
-      `${AppConfig.routes.posts}/${id}`,
+      `${AppConfig.routes.posts}/${id}`, 
       data
     );
     return {
@@ -63,33 +73,19 @@ export const postService = {
   },
 
   get: async (
-    page = 0,
-    pageSize = 10,
-    filters?: {
-      search?: string;
-      title?: string;
-      slug?: string;
-      status?: string;
-      type?: string;
-      authorName?: string;
-      minCreatedAt?: string;
-      maxCreatedAt?: string;
-      minUpdatedAt?: string;
-      maxUpdatedAt?: string;
-    }
+    page = 0, 
+    pageSize = 10, 
+    filters?: any
   ): Promise<{ success: boolean; data: Post[]; totalCount: number }> => {
     let query = `?page=${page}&pageSize=${pageSize}`;
     if (filters) {
       for (const key in filters) {
-        const value = filters[key as keyof typeof filters];
-        if (value !== undefined && value !== null && value !== "") {
-          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
-        }
+        if (filters[key]) query += `&${encodeURIComponent(key)}=${encodeURIComponent(filters[key])}`;
       }
     }
-
+    
     const res = await AppConfig.api.get(`${AppConfig.routes.posts}${query}`);
-
+    
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
