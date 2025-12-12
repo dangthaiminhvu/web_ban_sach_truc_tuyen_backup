@@ -43,6 +43,7 @@ router.get("/", async (req, res) => {
       maxQuantity,
       minSoldCount,
       maxSoldCount,
+      sort,
     } = req.query;
 
     const page = parseInt(req.query.page) || 0;
@@ -132,6 +133,19 @@ router.get("/", async (req, res) => {
     const postMatch =
       postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
 
+    let sortStage = { createdAt: -1 };
+
+    if (sort) {
+      // Nếu client gửi "-soldCount" -> field: soldCount, order: -1
+      // Nếu client gửi "price"       -> field: price, order: 1
+      const sortStr = String(sort);
+      const isDesc = sortStr.startsWith("-");
+      const sortField = isDesc ? sortStr.substring(1) : sortStr;
+      const sortOrder = isDesc ? -1 : 1;
+
+      sortStage = { [sortField]: sortOrder };
+    }
+
     // === 3. Pipeline chính ===
     const pipeline = [
       // Lọc trước (tối ưu index)
@@ -181,8 +195,7 @@ router.get("/", async (req, res) => {
       // Lọc sau lookup
       ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
 
-      // Sắp xếp (dùng createdAt hoặc updatedAt, Book không có orderDate)
-      { $sort: { createdAt: -1 } },
+      { $sort: sortStage },
 
       // Phân trang
       {

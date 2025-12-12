@@ -42,9 +42,13 @@ export const bookService = {
       maxQuantity?: number;
       minSoldCount?: number;
       maxSoldCount?: number;
-    }
+    },
+    sort?: string
   ): Promise<{ success: boolean; data: Book[]; totalCount: number }> => {
     let query = `?page=${page}&pageSize=${pageSize}`;
+    if (sort) {
+      query += `&sort=${sort}`;
+    }
     if (filters) {
       for (const key in filters) {
         const value = filters[key as keyof typeof filters];

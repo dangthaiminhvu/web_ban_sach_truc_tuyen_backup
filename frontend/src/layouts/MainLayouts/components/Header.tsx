@@ -14,14 +14,17 @@ import {
   Grow,
   useTheme,
   Tooltip,
+  Typography,
+  Avatar,
+  Badge,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import {
   Notifications,
-  ShoppingCart,
   AccountCircle,
   ArrowDropDown,
   KeyboardArrowRight,
+  ShoppingCartCheckoutOutlined,
 } from "@mui/icons-material";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef, type JSX } from "react";
@@ -34,6 +37,7 @@ import {
   bookTypeService,
   type BookTypeTree,
 } from "../../../services/bookTypeService";
+import { useCart } from "../../../contexts/CartContext";
 
 function buildPaths(
   nodes: BookTypeTree[],
@@ -199,6 +203,7 @@ export default function Header(): JSX.Element {
     storedUser ? JSON.parse(storedUser) : null
   );
   const [bookTypeTree, setBookTypeTree] = useState<BookTypeTree[]>([]);
+  const { cartCount } = useCart();
 
   const { can } = usePermissions(currentUser);
 
@@ -321,8 +326,6 @@ export default function Header(): JSX.Element {
     },
   };
 
-  console.log(currentUser);
-
   return (
     <AppBar
       position="static"
@@ -347,12 +350,10 @@ export default function Header(): JSX.Element {
             <Grid size={2}>
               <Logo variant="dark" height={56} widthRatio={0.8} />
             </Grid>
-
             {/* Thanh tìm kiếm */}
-            <Grid size={currentUser && can("admin_panel", "read") ? 8 : 8.5}>
+            <Grid size={currentUser && can("admin_panel", "read") ? 7.5 : 8}>
               <SearchBar />
             </Grid>
-
             {/* Nút Admin / Manager (chỉ hiện khi có role) */}
             {currentUser && can("admin_panel", "read") && (
               <Grid
@@ -366,23 +367,85 @@ export default function Header(): JSX.Element {
                 </Tooltip>
               </Grid>
             )}
-
             {/* 3 nút icon (Notifications, Cart, Account) */}
             <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
               <IconButton color="inherit" component={Link} to="/notifications">
                 <Notifications />
               </IconButton>
             </Grid>
-
+            {/* Giỏ hàng: Badge nhỏ + Căn giữa */}
             <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
               <IconButton color="inherit" component={Link} to="/cart">
-                <ShoppingCart />
+                <Badge
+                  badgeContent={cartCount}
+                  color="error"
+                  // showZero={true} // Bỏ dòng này đi để nếu = 0 thì nó tự ẩn cho gọn
+                  sx={{
+                    "& .MuiBadge-badge": {
+                      // 1. Chỉnh kích thước nhỏ lại
+                      fontSize: "0.8rem", // Cỡ chữ bé
+                      height: 18, // Chiều cao chấm đỏ
+                      minWidth: 18, // Chiều rộng tối thiểu
+                      padding: "0 2px", // Padding gọn lại
+
+                      // 2. Căn giữa bên trên (như yêu cầu cũ)
+                      right: "50%",
+                      top: -2,
+                      transform: "translate(50%, -50%)",
+
+                      // 3. Viền trắng nhỏ xung quanh số cho nổi (tùy chọn)
+                      border: `1px solid ${theme.palette.background.paper}`,
+                    },
+                  }}
+                >
+                  <ShoppingCartCheckoutOutlined />
+                </Badge>
               </IconButton>
             </Grid>
 
-            <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
-              <IconButton color="inherit" component={Link} to="/account">
-                <AccountCircle />
+            {/* Account */}
+            <Grid size={1} sx={{ display: "flex", justifyContent: "center" }}>
+              <IconButton
+                color="inherit"
+                component={Link}
+                to="/account"
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 0.5,
+                  padding: "4px 8px",
+                  borderRadius: 1,
+                }}
+              >
+                {currentUser ? (
+                  <Avatar
+                    // SỬA LỖI: Đổi .avatar thành .avatarUrl (theo đúng dữ liệu bạn gửi)
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.username}
+                    sx={{ width: 24, height: 24, fontSize: "0.8rem" }}
+                  >
+                    {currentUser.username?.charAt(0).toUpperCase()}
+                  </Avatar>
+                ) : (
+                  <AccountCircle />
+                )}
+
+                {currentUser && (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontSize: "0.65rem",
+                      lineHeight: 1,
+                      fontWeight: 500,
+                      maxWidth: "80px",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {currentUser.username}
+                  </Typography>
+                )}
               </IconButton>
             </Grid>
           </Grid>

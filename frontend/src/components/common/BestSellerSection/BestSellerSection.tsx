@@ -174,6 +174,30 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
                     </Typography>
                   </Box>
 
+                  <Typography
+                    variant="body1"
+                    sx={{
+                      mb: 1,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Đã bán: {activeBook.soldCount}
+                  </Typography>
+
+                  <Typography
+                    variant="body1"
+                    sx={{
+                      mb: 1,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Hiện còn: {activeBook.quantity}
+                  </Typography>
+
                   <Typography sx={{ mb: 1 }}>Mô tả:</Typography>
 
                   <Typography

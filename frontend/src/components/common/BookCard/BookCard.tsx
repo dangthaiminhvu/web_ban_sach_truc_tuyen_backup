@@ -6,13 +6,16 @@ import baseImage from "../../../assets/test_product.png";
 // Import Service
 import { cartService } from "../../../services/cartService";
 import { useNavigate } from "react-router-dom";
+import { useCart } from "../../../contexts/CartContext.tsx";
 
 const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
   book,
   onClick,
 }) => {
   const [hovered, setHovered] = useState(false);
-  
+
+  const { refreshCart } = useCart();
+
   // Logic xử lý thêm giỏ hàng
   const navigate = useNavigate();
   const handleAddToCart = async () => {
@@ -24,7 +27,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
         }
         return;
       }
-      
+
       const cartId = await cartService.getMyCartId();
       if (!cartId) {
         alert("Lỗi: Không tìm thấy giỏ hàng.");
@@ -36,13 +39,14 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
 
       const result = await cartService.addItem({
         cartId: cartId,
-        bookId: book._id, 
+        bookId: book._id,
         quantity: 1,
         price: finalPrice,
       });
 
       if (result.success) {
         alert("✅ Đã thêm sản phẩm vào giỏ!");
+        refreshCart();
       } else {
         alert("❌ Lỗi: " + result.message);
       }

@@ -21,6 +21,7 @@ export interface Book {
   averageRating: number;
   tags?: string[];
   quantity: number;
+  soldCount?: number;
 
   price: number; // Giá hiện tại
   oldPrice?: number; // Giá gốc (nếu có)

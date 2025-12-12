@@ -78,15 +78,30 @@ export const postService = {
   get: async (
     page = 0,
     pageSize = 10,
-    filters?: any
+    filters?: {
+      search?: string;
+      title?: string;
+      slug?: string;
+      status?: string;
+      type?: string;
+      authorName?: string;
+      minCreatedAt?: string;
+      maxCreatedAt?: string;
+      minUpdatedAt?: string;
+      maxUpdatedAt?: string;
+    }
   ): Promise<{ success: boolean; data: Post[]; totalCount: number }> => {
     let query = `?page=${page}&pageSize=${pageSize}`;
+
     if (filters) {
       for (const key in filters) {
-        if (filters[key])
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          // Thêm String(value) để đảm bảo không lỗi khi encode
           query += `&${encodeURIComponent(key)}=${encodeURIComponent(
-            filters[key]
+            String(value)
           )}`;
+        }
       }
     }
 

@@ -25,6 +25,7 @@ import { useAuth } from "../../../../../hooks/useAuth";
 import { usePermissions } from "../../../../../hooks/usePermissions";
 import { cartItemService } from "../../../../../services/cartItemService";
 import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
+import { useCart } from "../../../../../contexts/CartContext";
 
 interface CartAddModalProps {
   open: boolean;
@@ -56,6 +57,7 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
   const { can } = usePermissions(currentUser ?? undefined);
   const [removedItemIds, setRemovedItemIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<any>({});
+  const { refreshCart } = useCart();
 
   const notification = useNotification();
 
@@ -288,6 +290,7 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
       );
     } finally {
       setLoading(false);
+      refreshCart();
     }
   };
 
