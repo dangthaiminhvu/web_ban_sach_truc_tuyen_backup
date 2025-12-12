@@ -87,8 +87,8 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
       setLoading(true);
       try {
         const [booksRes, accountsRes] = await Promise.all([
-          bookService.get(0, 100, {}),
-          accountService.get(0, 100, {}),
+          bookService.get(0, 20, {}),
+          accountService.get(0, 20, {}),
         ]);
 
         const bookList = booksRes.data.map((b: any) => ({
@@ -166,7 +166,7 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
     const fetchBooks = async () => {
       setBookLoading(true);
       try {
-        const res = await bookService.get(0, 100, {
+        const res = await bookService.get(0, 20, {
           search: debouncedBookSearch || undefined,
         });
         const list = res.data.map((b: any) => ({
@@ -191,7 +191,7 @@ const ReviewAddModal: React.FC<ReviewAddModalProps> = ({
     const fetchAccounts = async () => {
       setAccountLoading(true);
       try {
-        const res = await accountService.get(0, 100, {
+        const res = await accountService.get(0, 20, {
           search: debouncedAccountSearch || undefined,
         });
         const list = res.data.map((a: any) => ({

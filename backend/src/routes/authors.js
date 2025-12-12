@@ -8,8 +8,7 @@ const router = express.Router();
 
 /**
  * @route   GET /api/authors
- * @desc    Lấy danh sách tất cả tác giả
- * @access  Public / hoặc kiểm soát bằng permission nếu muốn
+ * @desc    Lấy danh sách tất cả tác giả (Search Fullname + Tiếng Việt)
  */
 router.get("/", async (req, res) => {
   try {
@@ -27,76 +26,72 @@ router.get("/", async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Build dynamic match
-    const matchStage = {};
-
-    // Search text fields
-    if (search) {
-      matchStage.$or = [
-        { firstName: { $regex: search, $options: "i" } },
-        { lastName: { $regex: search, $options: "i" } },
-      ];
-    }
-    if (email) matchStage.email = { $regex: email, $options: "i" };
-    if (address) matchStage.address = { $regex: address, $options: "i" };
-    if (gender) matchStage.gender = gender.toUpperCase();
-
-    // Range filters helper
-    const addRangeFilter = (field, min, max) => {
-      if (min || max) {
-        matchStage[field] = {};
-        if (min) matchStage[field].$gte = new Date(min);
-        if (max) matchStage[field].$lte = new Date(max);
-      }
-    };
-
-    addRangeFilter("dateOfBirth", minDateOfBirth, maxDateOfBirth);
-
-    // Kết hợp search + column filters
+    // Danh sách các điều kiện lọc (dùng mảng cho gọn)
     const filters = [];
 
-    // search text
+    // === 1. Xử lý Search (QUAN TRỌNG) ===
     if (search) {
+      const searchRegex = search.trim(); // Trim để tránh khoảng trắng thừa gây lỗi
       filters.push({
         $or: [
-          { firstName: { $regex: search, $options: "i" } },
-          { lastName: { $regex: search, $options: "i" } },
+          // Cách 1: Tìm trong firstName (như cũ)
+          { firstName: { $regex: searchRegex, $options: "i" } },
+          // Cách 2: Tìm trong lastName (như cũ)
+          { lastName: { $regex: searchRegex, $options: "i" } },
+          // Cách 3: Tìm trong FullName (firstName + " " + lastName)
+          // Đây là cái giúp bạn tìm được "Jerry Acuff và"
+          {
+            $expr: {
+              $regexMatch: {
+                input: { $concat: ["$firstName", " ", "$lastName"] },
+                regex: searchRegex,
+                options: "i",
+              },
+            },
+          },
         ],
       });
     }
 
-    // column filters
-    if (firstName) {
-      filters.push({
-        firstName: { $regex: firstName, $options: "i" },
-      });
-    }
-    if (lastName) {
-      filters.push({
-        lastName: { $regex: lastName, $options: "i" },
-      });
+    // === 2. Các filter field cụ thể ===
+    if (email) filters.push({ email: { $regex: email, $options: "i" } });
+    if (address) filters.push({ address: { $regex: address, $options: "i" } });
+    if (gender) filters.push({ gender: gender.toUpperCase() });
+    if (firstName)
+      filters.push({ firstName: { $regex: firstName, $options: "i" } });
+    if (lastName)
+      filters.push({ lastName: { $regex: lastName, $options: "i" } });
+
+    // === 3. Range filters ===
+    if (minDateOfBirth || maxDateOfBirth) {
+      const dobFilter = {};
+      if (minDateOfBirth) dobFilter.$gte = new Date(minDateOfBirth);
+      if (maxDateOfBirth) dobFilter.$lte = new Date(maxDateOfBirth);
+      filters.push({ dateOfBirth: dobFilter });
     }
 
-    if (filters.length > 0) {
-      matchStage.$and = filters;
-    }
+    // Tổng hợp matchStage
+    const matchStage = filters.length > 0 ? { $and: filters } : {};
 
+    // === 4. Thực thi Aggregate ===
     const result = await Author.aggregate([
       { $match: matchStage },
-      { $sort: { orderDate: -1 } },
+      { $sort: { orderDate: -1, createdAt: -1 } }, // Sort thêm createdAt để ổn định
       {
         $facet: {
           metadata: [{ $count: "total" }],
           data: [{ $skip: page * pageSize }, { $limit: pageSize }],
         },
       },
-    ]);
+    ]).collation({ locale: "vi", strength: 1 }); // <--- QUAN TRỌNG: Thêm Collation tiếng Việt
 
     const total =
       result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    // Map data trả về (thêm fullName cho tiện dùng ở frontend)
     const data = result[0].data.map((i) => ({
       ...i,
-      fullName: i?.firstName + " " + i?.lastName,
+      fullName: `${i.firstName || ""} ${i.lastName || ""}`.trim(),
     }));
 
     res.status(200).json({
@@ -105,6 +100,7 @@ router.get("/", async (req, res) => {
       data,
     });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ success: false, message: err.message });
     await logService.error(`Lỗi khi xem danh sách tác giả`, null, {
       error: err.message,

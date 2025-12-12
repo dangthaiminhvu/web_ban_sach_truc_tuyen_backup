@@ -338,7 +338,9 @@ router.post(
         }
 
         // 4. Xóa cart items của user
-        const userCart = await Cart.findOne({ accountId: userId }).session(session);
+        const userCart = await Cart.findOne({ accountId: userId }).session(
+          session
+        );
         if (userCart) {
           await CartItem.deleteMany({ cartId: userCart._id }).session(session);
         }
@@ -346,6 +348,27 @@ router.post(
         // Commit transaction
         await session.commitTransaction();
         session.endSession();
+
+        if (global.io) {
+          // Danh sách các Role cần nhận thông báo đơn hàng mới
+          // Bạn có thể thêm bất kỳ role nào vào đây (ví dụ: 'SHIPPER', 'MANAGER')
+          const recipientRoles = ["ADMIN", "MANAGER", "SHIPPER"];
+
+          recipientRoles.forEach((roleName) => {
+            global.io.to(roleName).emit("notification", {
+              title: "Đơn hàng mới!",
+              message: `Đơn hàng mới #${newOrder._id
+                .toString()
+                .slice(-6)
+                .toUpperCase()} trị giá ${newOrder.totalAmount?.toLocaleString()}đ`,
+              type: "NEW_ORDER",
+              orderId: newOrder._id,
+              createdAt: new Date(),
+            });
+          });
+
+          console.log("Đã bắn thông báo socket tới các roles:", recipientRoles);
+        }
 
         res.status(201).json({
           success: true,

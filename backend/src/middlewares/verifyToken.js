@@ -21,6 +21,9 @@ const verifyToken = async (req, res, next) => {
     if (!account)
       return res.status(401).json({ error: "Người dùng không tồn tại" });
 
+    if (account.status !== "ACTIVE") {
+      return res.status(403).json({ error: "Tài khoản đã bị khóa hoặc xóa" });
+    }
     req.user = account;
     next();
   } catch (err) {

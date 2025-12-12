@@ -17,7 +17,6 @@ import {
   FileText,
   ShoppingCart,
   Wallet,
-  BarChart3,
   Settings,
   FileArchive,
   ChevronDown,
@@ -78,11 +77,6 @@ const menuItems = [
     label: "Đơn hàng",
     icon: <ShoppingCart size={20} />,
     path: "/admin/orders",
-  },
-  {
-    label: "Thống kê",
-    icon: <BarChart3 size={20} />,
-    path: "/admin/reports",
   },
   {
     label: "Hệ thống",

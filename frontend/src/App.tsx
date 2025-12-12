@@ -98,163 +98,237 @@ import AdminPromotions from "./pages/admin/Vouchers/Vouchers.tsx"; // Mã giảm
 // Cài đặt hệ thống
 import AdminPermissions from "./pages/admin/Settings/Permissions.tsx"; // Phân quyền quản trị
 
-// Thống kê
-import AdminReports from "./pages/admin/Reports/Reports.tsx"; // Báo cáo doanh thu, sản phẩm, người dùng
-
 // Nhật ký hệ thống
 import AdminLogs from "./pages/admin/Log/Log.tsx"; // Theo dõi hoạt động, đăng nhập
 
 import NotFound from "./pages/NotFound/NotFound.tsx"; // Trang 404 - Không tìm thấy
 import Forbidden from "./pages/Error/Forbidden.tsx"; // Trang 403 - Không có quyền thấy
 import AddUser from "./pages/admin/Users/components/AddUserModal.tsx";
+import socketService from "./services/socketService.ts";
+import { useEffect, useMemo } from "react";
+import { usePermissions } from "./hooks/usePermissions.ts";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { playNotificationSound } from "./utils/audioPlayer.ts";
 
 const App = () => {
+  // Lấy user từ localStorage
+  const user = useMemo(() => {
+    const userStr = localStorage.getItem("user");
+    try {
+      return userStr ? JSON.parse(userStr) : null;
+    } catch (e) {
+      return null;
+    }
+  }, []);
+
+  // 2. Khởi tạo hook permissions
+  const { can } = usePermissions(user);
+
+  useEffect(() => {
+    if (user && user._id) {
+      socketService.connect(user._id);
+
+      // Logic join room giữ nguyên
+      const isStaff = can("admin_panel", "read") || can("orders", "update");
+      if (isStaff) {
+        const roleName = user.role?.name;
+        if (roleName) socketService.joinRole(roleName);
+      }
+    }
+
+    // 2. Cập nhật phần nhận thông báo: Hiển thị Toast
+    socketService.onNotification((data) => {
+      playNotificationSound();
+      // Hiển thị thông báo nổi lên góc màn hình
+      // Có thể tùy chỉnh nội dung hiển thị dựa vào data.message
+      toast.info(data.message, {
+        position: "top-right",
+        autoClose: 5000,
+        hideProgressBar: false,
+        closeOnClick: true,
+        pauseOnHover: true,
+        draggable: true,
+        progress: undefined,
+        theme: "light",
+        onClick: () => {
+          console.log("Người dùng đã bấm vào thông báo đơn:", data.orderId);
+          window.location.href = "/admin/orders";
+        },
+      });
+    });
+
+    return () => {
+      socketService.offNotification();
+    };
+  }, [user]);
+
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Auth */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+    <>
+      <ToastContainer
+        position="top-right"
+        autoClose={5000}
+        hideProgressBar={false}
+        newestOnTop={false}
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme="light"
+      />
+      <BrowserRouter>
+        <Routes>
+          {/* Auth */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
 
-        {/* Public pages wrapped in MainLayout */}
-        <Route element={<MainLayout />}>
-          {/* Home & Books */}
-          <Route path="/" element={<Home />} />
-          <Route path="/books" element={<AllBooks />} />
-          <Route path="/books/:id" element={<BookDetail />} />
-          <Route path="/cart" element={<Cart />} />
-          <Route path="/checkout" element={<Checkout />} />
-          <Route path="/order/:id" element={<OrderDetail />} />
-          <Route path="/orders" element={<Orders />} />
+          {/* Public pages wrapped in MainLayout */}
+          <Route element={<MainLayout />}>
+            {/* Home & Books */}
+            <Route path="/" element={<Home />} />
+            <Route path="/books" element={<AllBooks />} />
+            <Route path="/books/:id" element={<BookDetail />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/checkout" element={<Checkout />} />
+            <Route path="/order/:id" element={<OrderDetail />} />
+            <Route path="/orders" element={<Orders />} />
 
-          {/* Products */}
-          <Route path="/products" element={<AllProducts />} />
-          {/* <Route path="/products/:path*" element={<Products />} /> */}
-          <Route path="/products/:category" element={<ProductCategoryPage />} />
-          <Route
-            path="/products/:category/:subCategory"
-            element={<ProductCategoryPage />}
-          />
-
-          {/* Account & User */}
-          <Route path="/account" element={<Account />} />
-          <Route path="/account/orders" element={<AccountOrders />} />
-          <Route path="/notifications" element={<Notifications />} />
-          <Route path="/added-Books" element={<AddedBooks />} />
-          <Route path="/coupons" element={<Coupons />} />
-
-          {/* Info & Policies */}
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/payment-methods" element={<PaymentMethods />} />
-          <Route path="/shipping-methods" element={<ShippingMethods />} />
-          <Route path="/return-policy" element={<ReturnPolicy />} />
-          <Route path="/purchase-guide" element={<PurchaseGuide />} />
-
-          {/* News & Reviews */}
-          <Route path="/events" element={<Events />} />
-          <Route path="/promotions" element={<Promotions />} />
-          <Route path="/recruitment" element={<Recruitment />} />
-          <Route path="/article/:slug" element={<ArticleDetail />} />
-          <Route path="/book-reviews" element={<BookReviews />} />
-
-          {/* New Pages */}
-          <Route path="/author-corner" element={<AuthorCorner />} />
-          <Route path="/reader-corner" element={<ReaderCorner />} />
-          <Route path="/vision" element={<Vision />} />
-          <Route path="/mission" element={<Mission />} />
-          <Route path="/goals" element={<Goals />} />
-          <Route path="/distribution" element={<Distribution />} />
-          <Route path="/internal-activities" element={<InternalActivities />} />
-          <Route path="/other-activities" element={<OtherActivities />} />
-          <Route path="/new-books" element={<NewBooks />} />
-          <Route path="/contests" element={<Contests />} />
-        </Route>
-
-        {/* Admin */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute
-              element={<AdminLayout />}
-              requirePermission={{ resource: "admin_panel", action: "read" }}
+            {/* Products */}
+            <Route path="/products" element={<AllProducts />} />
+            {/* <Route path="/products/:path*" element={<Products />} /> */}
+            <Route
+              path="/products/:category"
+              element={<ProductCategoryPage />}
             />
-          }
-        >
-          {/* Trang tổng quan (cả MANAGER và ADMIN đều vào được) */}
-          <Route index element={<AdminDashboard />} />
+            <Route
+              path="/products/:category/:subCategory"
+              element={<ProductCategoryPage />}
+            />
 
-          {/* Quản lý tài khoản */}
-          <Route path="users" element={<AdminUsers />} />
+            {/* Account & User */}
+            <Route path="/account" element={<Account />} />
+            <Route path="/account/orders" element={<AccountOrders />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/added-Books" element={<AddedBooks />} />
+            <Route path="/coupons" element={<Coupons />} />
+
+            {/* Info & Policies */}
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/payment-methods" element={<PaymentMethods />} />
+            <Route path="/shipping-methods" element={<ShippingMethods />} />
+            <Route path="/return-policy" element={<ReturnPolicy />} />
+            <Route path="/purchase-guide" element={<PurchaseGuide />} />
+
+            {/* News & Reviews */}
+            <Route path="/events" element={<Events />} />
+            <Route path="/promotions" element={<Promotions />} />
+            <Route path="/recruitment" element={<Recruitment />} />
+            <Route path="/article/:slug" element={<ArticleDetail />} />
+            <Route path="/book-reviews" element={<BookReviews />} />
+
+            {/* New Pages */}
+            <Route path="/author-corner" element={<AuthorCorner />} />
+            <Route path="/reader-corner" element={<ReaderCorner />} />
+            <Route path="/vision" element={<Vision />} />
+            <Route path="/mission" element={<Mission />} />
+            <Route path="/goals" element={<Goals />} />
+            <Route path="/distribution" element={<Distribution />} />
+            <Route
+              path="/internal-activities"
+              element={<InternalActivities />}
+            />
+            <Route path="/other-activities" element={<OtherActivities />} />
+            <Route path="/new-books" element={<NewBooks />} />
+            <Route path="/contests" element={<Contests />} />
+          </Route>
+
+          {/* Admin */}
           <Route
-            path="users/add"
-            element={
-              <AddUser
-                onClose={function (): void {
-                  throw new Error("Function not implemented.");
-                }}
-                open={false}
-              />
-            }
-          />
-
-          {/* Quản lý sách */}
-          <Route path="books" element={<AdminBooks />} />
-          <Route path="books/review" element={<AdminReviews />} />
-          <Route path="book-types" element={<AdminBookTypes />} />
-          <Route path="book-covers" element={<AdminBookCovers />} />
-          <Route path="authors" element={<AdminAuthors />} />
-          <Route path="publishers" element={<AdminPublishers />} />
-
-          {/* Quản lý bài viết */}
-          <Route path="posts" element={<AdminPosts />} />
-          <Route path="posts/new" element={<AdminPostEditor />} />
-          <Route path="posts/:id" element={<AdminPostEditor />} />
-
-          {/* Quản lý banner */}
-          <Route path="banners" element={<AdminBanners />} />
-
-          {/* Quản lý công ty */}
-          <Route path="company" element={<AdminCompany />} />
-          <Route path="branches" element={<AdminBranches />} />
-
-          {/* Quản lý phân phối */}
-          <Route path="distributor" element={<AdminDistributor />} />
-
-          {/* Quản lý đơn hàng */}
-          <Route path="orders" element={<AdminOrders />} />
-          <Route path="carts" element={<AdminCarts />} />
-
-          {/* Quản lý thanh toán & khuyến mãi */}
-          <Route path="payments" element={<AdminPayments />} />
-          <Route path="promotions" element={<AdminPromotions />} />
-
-          {/* Cài đặt hệ thống — chỉ ADMIN được phép */}
-          <Route
-            path="permissions"
+            path="/admin"
             element={
               <ProtectedRoute
-                element={<AdminPermissions />}
+                element={<AdminLayout />}
                 requirePermission={{ resource: "admin_panel", action: "read" }}
               />
             }
-          />
+          >
+            {/* Trang tổng quan (cả MANAGER và ADMIN đều vào được) */}
+            <Route index element={<AdminDashboard />} />
 
-          {/* Thống kê */}
-          <Route path="reports" element={<AdminReports />} />
+            {/* Quản lý tài khoản */}
+            <Route path="users" element={<AdminUsers />} />
+            <Route
+              path="users/add"
+              element={
+                <AddUser
+                  onClose={function (): void {
+                    throw new Error("Function not implemented.");
+                  }}
+                  open={false}
+                />
+              }
+            />
 
-          {/* Nhật ký hệ thống */}
-          <Route path="logs" element={<AdminLogs />} />
-        </Route>
+            {/* Quản lý sách */}
+            <Route path="books" element={<AdminBooks />} />
+            <Route path="books/review" element={<AdminReviews />} />
+            <Route path="book-types" element={<AdminBookTypes />} />
+            <Route path="book-covers" element={<AdminBookCovers />} />
+            <Route path="authors" element={<AdminAuthors />} />
+            <Route path="publishers" element={<AdminPublishers />} />
 
-        {/* 404 */}
-        <Route path="*" element={<NotFound />} />
-        <Route path="/403" element={<Forbidden />} />
-      </Routes>
-    </BrowserRouter>
+            {/* Quản lý bài viết */}
+            <Route path="posts" element={<AdminPosts />} />
+            <Route path="posts/new" element={<AdminPostEditor />} />
+            <Route path="posts/:id" element={<AdminPostEditor />} />
+
+            {/* Quản lý banner */}
+            <Route path="banners" element={<AdminBanners />} />
+
+            {/* Quản lý công ty */}
+            <Route path="company" element={<AdminCompany />} />
+            <Route path="branches" element={<AdminBranches />} />
+
+            {/* Quản lý phân phối */}
+            <Route path="distributor" element={<AdminDistributor />} />
+
+            {/* Quản lý đơn hàng */}
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="carts" element={<AdminCarts />} />
+
+            {/* Quản lý thanh toán & khuyến mãi */}
+            <Route path="payments" element={<AdminPayments />} />
+            <Route path="promotions" element={<AdminPromotions />} />
+
+            {/* Cài đặt hệ thống — chỉ ADMIN được phép */}
+            <Route
+              path="permissions"
+              element={
+                <ProtectedRoute
+                  element={<AdminPermissions />}
+                  requirePermission={{
+                    resource: "admin_panel",
+                    action: "read",
+                  }}
+                />
+              }
+            />
+
+            {/* Nhật ký hệ thống */}
+            <Route path="logs" element={<AdminLogs />} />
+          </Route>
+
+          {/* 404 */}
+          <Route path="*" element={<NotFound />} />
+          <Route path="/403" element={<Forbidden />} />
+        </Routes>
+      </BrowserRouter>
+    </>
   );
 };
 

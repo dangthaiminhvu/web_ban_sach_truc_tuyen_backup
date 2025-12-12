@@ -2,11 +2,13 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import Account from "../models/Account.js";
+import Role from "../models/Role.js";
+import Cart from "../models/Cart.js"; // <--- QUAN TRỌNG: Import Cart để fix lỗi
 import logService from "../services/logService.js";
-import Role from "../models/Role.js"; // Thêm import model Role (giả sử file là ../models/Role.js)
 import verifyToken from "../middlewares/verifyToken.js";
 
 const router = express.Router();
+// Đảm bảo SECRET giống hệt bên verifyToken.js
 const SECRET = process.env.JWT_SECRET || "mysecretkey";
 
 // [POST] /api/auth/register
@@ -21,7 +23,7 @@ router.post("/register", async (req, res) => {
       role: inputRole,
     } = req.body;
 
-    // Kiểm tra trùng username hoặc email
+    // 1. Kiểm tra trùng username/email
     const existingUser = await Account.findOne({
       $or: [{ username }, { email }],
     });
@@ -31,10 +33,10 @@ router.post("/register", async (req, res) => {
         .json({ error: "Tên đăng nhập hoặc email đã tồn tại" });
     }
 
-    // Mã hóa mật khẩu
+    // 2. Mã hóa mật khẩu
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Xử lý role: Tìm ObjectId dựa trên name (mặc định "USER")
+    // 3. Xử lý role (Mặc định USER)
     const roleName = inputRole || "USER";
     const roleDoc = await Role.findOne({ name: roleName });
     if (!roleDoc) {
@@ -42,31 +44,37 @@ router.post("/register", async (req, res) => {
         .status(400)
         .json({ error: `Role "${roleName}" không tồn tại` });
     }
-    const roleId = roleDoc._id;
 
-    // Tạo tài khoản mới
+    // 4. Tạo account
     const newAccount = new Account({
       username,
       password: hashedPassword,
       email,
       firstName,
       lastName,
-      role: roleId, // Gán ObjectId
+      role: roleDoc._id,
+      status: "ACTIVE", // Mặc định ACTIVE
     });
 
     await newAccount.save();
 
-    // Populate role khi trả về
+    // 5. --- TẠO GIỎ HÀNG NGAY LẬP TỨC ---
+    // Đây là bước quan trọng bạn cần thêm
+    await Cart.create({ accountId: newAccount._id });
+
+    // 6. Trả về kết quả (Populate role để hiển thị)
     const accountWithRole = await Account.findById(newAccount._id)
+      .select("-password")
       .populate({
         path: "role",
         select: "name permissions",
       })
       .lean();
 
-    res
-      .status(201)
-      .json({ message: "Tạo tài khoản thành công", user: accountWithRole });
+    res.status(201).json({
+      message: "Đăng ký thành công",
+      user: accountWithRole,
+    });
 
     await logService.info(
       `User ${newAccount.username} đã đăng ký`,
@@ -76,9 +84,7 @@ router.post("/register", async (req, res) => {
   } catch (err) {
     console.error("❌ Lỗi đăng ký:", err);
     res.status(500).json({ error: "Lỗi server khi đăng ký" });
-    await logService.error(`Lỗi khi đăng ký tài khoản ${username}`, null, {
-      error: err.message,
-    });
+    await logService.error(`Lỗi đăng ký`, null, { error: err.message });
   }
 });
 
@@ -87,6 +93,7 @@ router.post("/login", async (req, res) => {
   try {
     const { username, password } = req.body;
 
+    // Tìm user + role
     const account = await Account.findOne({ username }).populate({
       path: "role",
       select: "name permissions",
@@ -95,42 +102,58 @@ router.post("/login", async (req, res) => {
     if (!account)
       return res.status(404).json({ error: "Tài khoản không tồn tại" });
 
-    if (account.status !== "ACTIVE")
-      return res.status(403).json({ error: "Tài khoản đã bị khóa" });
+    // --- LOGIC XÓA MỀM (SOFT DELETE) ---
+    // Kiểm tra status
+    if (account.status !== "ACTIVE") {
+      return res.status(403).json({
+        error:
+          account.status === "DELETED"
+            ? "Tài khoản đã bị xóa"
+            : "Tài khoản đang bị khóa",
+      });
+    }
 
+    // Kiểm tra pass
     const isMatch = await bcrypt.compare(password, account.password);
     if (!isMatch) return res.status(401).json({ error: "Sai mật khẩu" });
 
-    // Tạo token
+    // --- TẠO TOKEN KHỚP VỚI MIDDLEWARE ---
+    // Middleware verifyToken dùng decoded.userId -> Payload phải là { userId: ... }
     const token = jwt.sign({ userId: account._id }, SECRET, {
       expiresIn: "7d",
     });
 
+    // Ẩn mật khẩu khi trả về
+    const accountObj = account.toObject();
+    delete accountObj.password;
+
     res.json({
       message: "Đăng nhập thành công",
       token,
-      user: account.toObject(), // trả về luôn role + permissions
+      user: accountObj,
     });
+
     await logService.info(`User ${account.username} đã đăng nhập`, account._id);
   } catch (err) {
     console.error("❌ Lỗi đăng nhập:", err);
     res.status(500).json({ error: "Lỗi server khi đăng nhập" });
-    await logService.error(
-      `Lỗi đăng nhập cho username ${req.body.username}`,
-      null,
-      { error: err.message }
-    );
   }
 });
 
 // [GET] /api/auth/me
 router.get("/me", verifyToken, (req, res) => {
   try {
-    // req.user đã đầy đủ, populate role ở middleware
+    // Vì middleware verifyToken đã query DB và gán vào req.user rồi nên ở đây chỉ cần trả về req.user.
+
+    // Check thêm status lần nữa cho chắc (phòng trường hợp user vừa bị khóa nhưng token còn hạn)
+    if (req.user.status !== "ACTIVE") {
+      return res.status(403).json({ error: "Tài khoản không hoạt động" });
+    }
+
     res.json(req.user);
   } catch (err) {
-    console.error("❌ Lỗi khi lấy thông tin người dùng:", err);
-    res.status(500).json({ error: "Lỗi server khi lấy thông tin người dùng" });
+    console.error("❌ Lỗi me:", err);
+    res.status(500).json({ error: "Lỗi server" });
   }
 });
 
