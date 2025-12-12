@@ -1,8 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import AccountSidebar from "./components/AccountSidebar";
 import LogoutButton from "../../components/common/LogoutButton/LogoutButton";
+import AddressModal from "./components/AddressModal";
+import { addressService } from "../../services/addressService";
+import { useNotification } from "../../components/common/NotificationModal/NotificationProvider";
+import type { Address } from "../../types/Address";
 import {
   Box,
   Typography,
@@ -17,10 +21,63 @@ import {
 export default function Account() {
   const { user, isLoggedIn, loading } = useAuth();
   const navigate = useNavigate();
+  const notification = useNotification();
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [loadingAddresses, setLoadingAddresses] = useState(false);
+  const [openModal, setOpenModal] = useState(false);
+  // Modal thêm/sửa địa chỉ
+  const [editAddress, setEditAddress] = useState<Address | null>(null);
 
   useEffect(() => {
     if (!loading && !isLoggedIn) navigate("/login");
   }, [loading, isLoggedIn, navigate]);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      fetchAddresses();
+    }
+  }, [isLoggedIn]);
+
+  // Lấy danh sách địa chỉ
+  const fetchAddresses = async () => {
+    setLoadingAddresses(true);
+    const result = await addressService.getAll();
+    if (result.success) {
+      setAddresses(result.data);
+    } else {
+      notification.showModal("error", "Lỗi!", result.message || "Không thể tải danh sách địa chỉ");
+    }
+    setLoadingAddresses(false);
+  };
+
+  const handleAddClick = () => {
+    setEditAddress(null);
+    setOpenModal(true);
+  };
+
+  const handleEditClick = (address: Address) => {
+    setEditAddress(address);
+    setOpenModal(true);
+  };
+
+  const handleDeleteClick = async (addressId: string) => {
+    // Sẽ hiển thị thêm thông báo lên màn hình sau
+    if (!window.confirm("Bạn có chắc chắn muốn xóa địa chỉ này?")) {
+      return;
+    }
+
+    const result = await addressService.delete(addressId);
+    if (result.success) {
+      notification.showModal("success", "Thành công!", result.message || "Xóa địa chỉ thành công");
+      fetchAddresses();
+    } else {
+      notification.showModal("error", "Lỗi!", result.message || "Không thể xóa địa chỉ");
+    }
+  };
+
+  const handleModalSuccess = () => {
+    fetchAddresses();
+  };
 
   if (loading)
     return (
@@ -70,9 +127,6 @@ export default function Account() {
               <Typography color="text.secondary" gutterBottom>
                 Email: {user?.email}
               </Typography>
-              <Typography color="text.secondary" gutterBottom>
-                Vai trò: {user?.role?.name || "Không xác định"}
-              </Typography>
             </Box>
 
             {/* Sổ địa chỉ */}
@@ -88,85 +142,131 @@ export default function Account() {
                   Sổ địa chỉ
                 </Typography>
 
-                <Typography 
-                onClick={() => {
-                  navigate("/account/address/add");
-                }} sx={{ 
-                  cursor: "pointer", 
-                  fontSize: "0.875rem", 
-                  fontWeight: 600, 
-                  "&:hover": { color: "primary.dark" },
-                  textDecoration: "underline",
-                }}>
-                   + Thêm địa chỉ mới
+                <Typography
+                  onClick={handleAddClick}
+                  sx={{
+                    cursor: "pointer",
+                    fontSize: "0.875rem",
+                    fontWeight: 600,
+                    "&:hover": { color: "primary.dark" },
+                    textDecoration: "underline",
+                  }}>
+                  + Thêm địa chỉ mới
                 </Typography>
               </Box>
 
               {/* Grid cho danh sách địa chỉ */}
-              <Grid container spacing={2}>
-                {/* Hiển thị địa chỉ từ API call sau */}
-                {user?.address ? (
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Box
-                      sx={{
-                        border: "2px dashed",
-                        borderColor: "primary.main",
-                        borderRadius: "6px",
-                        p: 2,
-                      }}
-                    >
+              {loadingAddresses ? (
+                <Box sx={{ textAlign: "center", py: 4 }}>
+                  <CircularProgress />
+                </Box>
+              ) : addresses.length > 0 ? (
+                <Grid container spacing={2} sx={{ mt: 1 }}>
+                  {addresses.map((address) => (
+                    <Grid size={{ xs: 12, md: 6 }} key={address._id}>
                       <Box
                         sx={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          mb: 1,
+                          border: "2px dashed",
+                          // Nếu địa chỉ là mặc định, viền sẽ có màu xanh, nếu không sẽ có màu đen
+                          borderColor: address.isDefault ? "primary.main" : "grey.300",
+                          borderRadius: "6px",
+                          p: 2,
                         }}
                       >
-                        <Typography sx={{ fontWeight: 600 }}>
-                          {user?.firstName} {user?.lastName}
-                        </Typography>
-                        <Typography
+                        <Box
                           sx={{
-                            fontSize: "0.75rem",
-                            color: "white",
-                            backgroundColor: "primary.main",
-                            px: 1,
-                            py: 0.5,
-                            borderRadius: "4px",
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            mb: 1,
                           }}
                         >
-                          Mặc định
+                          <Typography sx={{ fontWeight: 600 }}>
+                            {address.recipientName}
+                          </Typography>
+                          {address.isDefault && (
+                            <Typography
+                              sx={{
+                                fontSize: "0.75rem",
+                                color: "white",
+                                backgroundColor: "primary.main",
+                                px: 1,
+                                py: 0.5,
+                                borderRadius: "4px",
+                              }}
+                            >
+                              Mặc định
+                            </Typography>
+                          )}
+                        </Box>
+                        
+                        <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
+                          Địa chỉ: {address.address}
                         </Typography>
+                        <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
+                          Điện thoại: {address.phone}
+                        </Typography>
+
+                        <Box sx={{ display: "flex", gap: 1, mt: 2 }}>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => handleEditClick(address)} // Gọi hàm sửa địa chỉ
+                            sx={{
+                              borderRadius: "4px",
+                              borderColor: "primary.main",
+                              "&:hover": {
+                                backgroundColor: "primary.main",
+                                color: "white",
+                              },
+                            }}
+                          >
+                            Sửa
+                          </Button>
+                          
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="error"
+                            onClick={() => handleDeleteClick(address._id)} // Gọi hàm xóa địa chỉ
+                            sx={{
+                              borderRadius: "4px",
+                              borderColor: "error.main",
+                              "&:hover": {
+                                backgroundColor: "error.main",
+                                color: "white",
+                              },
+                            }}
+                          >
+                            Xóa
+                          </Button>
+                        </Box>
                       </Box>
-                      <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
-                        Địa chỉ: {user.address}
-                      </Typography>
-                      <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
-                        Điện thoại: {user?.phone || "Chưa cập nhật"}
-                      </Typography>
-                      <Box sx={{ display: "flex", gap: 1, mt: 2 }}>
-                        <Button size="small" variant="outlined">
-                          Sửa
-                        </Button>
-                        <Button size="small" variant="outlined" color="error">
-                          Xóa
-                        </Button>
-                      </Box>
-                    </Box>
-                  </Grid>
-                ) : (
-                  <Grid size={{ xs: 12 }}>
-                    <Typography color="text.secondary" sx={{ pt: 1 }}>
-                      Bạn chưa có địa chỉ nào. Hãy thêm địa chỉ mới!
-                    </Typography>
-                  </Grid>
-                )}
-              </Grid>
+                    </Grid>
+                  ))}
+                </Grid>
+              ) : (
+                <Grid size={{ xs: 12 }} sx={{ mt: 1 }}>
+                  <Typography color="text.secondary" sx={{ pt: 1 }}>
+                    Bạn chưa có địa chỉ nào. Hãy thêm địa chỉ mới!
+                  </Typography>
+                </Grid>
+              )}
             </Box>
           </Paper>
         </Grid>
       </Grid>
+
+      {/* Modal thêm/sửa địa chỉ */}
+      <AddressModal
+        open={openModal}
+        onClose={() => {
+          setOpenModal(false);
+          setEditAddress(null);
+        }}
+        editData={editAddress}
+        onSuccess={handleModalSuccess}
+      />
     </Container>
   );
 }

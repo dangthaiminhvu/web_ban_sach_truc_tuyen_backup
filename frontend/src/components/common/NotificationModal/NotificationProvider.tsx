@@ -83,7 +83,7 @@ export const NotificationProvider = ({
     }
 
     setProgress(100);
-    const duration = 3000;
+    const duration = 2000;
     const intervalTime = 50;
     const decrement = 100 / (duration / intervalTime);
     let currentProgress = 100;
@@ -132,7 +132,8 @@ export const NotificationProvider = ({
         <Box
           sx={{
             textAlign: "center",
-            p: 3,
+            pt: 5,
+            pb: 3,
             border: `1px solid ${getBorderColor()}`, // Thêm viền nội bộ
             borderRadius: "4px", // Đồng bộ bo góc ít
           }}
@@ -149,7 +150,7 @@ export const NotificationProvider = ({
             </Typography>
           </DialogContent>
 
-          <LinearProgress
+          {/* <LinearProgress
             variant="determinate"
             value={progress}
             sx={{
@@ -161,7 +162,7 @@ export const NotificationProvider = ({
                 backgroundColor: getBorderColor(),
               },
             }}
-          />
+          /> */}
         </Box>
       </Dialog>
     </NotificationContext.Provider>

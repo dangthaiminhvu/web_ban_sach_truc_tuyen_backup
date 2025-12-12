@@ -28,6 +28,7 @@ export const AppConfig = {
     banner: "/banners",
     bookCovers: "/book-covers",
     logs: "/logs",
+    addresses: "/addresses",
   },
 
   // Tạo instance axios dùng chung

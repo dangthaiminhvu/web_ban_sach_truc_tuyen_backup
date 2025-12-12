@@ -34,6 +34,7 @@ import reviewRoutes from "./routes/reviews.js";
 import roleRoutes from "./routes/roles.js";
 import logRoutes from "./routes/logs.js";
 import cloudinaryAssetsRoutes from "./routes/cloudinaryAssets.js";
+import addressRoutes from "./routes/addresses.js";
 
 // Routes
 app.use("/api/books", bookRoutes);
@@ -58,6 +59,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/logs", logRoutes);
 app.use("/api/cloudinary", cloudinaryAssetsRoutes);
+app.use("/api/addresses", addressRoutes);
 
 app.get("/", (req, res) => {
   res.send("Backend Node.js đang chạy!");
