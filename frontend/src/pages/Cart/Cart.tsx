@@ -14,13 +14,14 @@ import {
   TextField,
   Paper,
   CircularProgress,
-  IconButton, // [MỚI] Import nút icon
+  IconButton,
 } from "@mui/material";
-import DeleteIcon from "@mui/icons-material/DeleteOutline"; // [MỚI] Import icon thùng rác (dùng Outline cho thanh thoát hoặc Delete cho đặc)
+import DeleteIcon from "@mui/icons-material/DeleteOutline";
 import { useNavigate } from "react-router-dom";
 import cartNoProductImg from "../../assets/cart_no_product.png";
 import testProductImg from "../../assets/test_product.png";
 import { cartService } from "../../services/cartService";
+import { useCart } from "../../contexts/CartContext";
 
 const Cart = () => {
   const navigate = useNavigate();
@@ -28,6 +29,7 @@ const Cart = () => {
   // State lưu dữ liệu thật
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const { refreshCart } = useCart();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -56,6 +58,7 @@ const Cart = () => {
       setCartItems([]);
     } finally {
       setLoading(false);
+      refreshCart();
     }
   };
 

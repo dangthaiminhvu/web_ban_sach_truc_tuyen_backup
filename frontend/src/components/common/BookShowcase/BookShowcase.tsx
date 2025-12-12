@@ -35,12 +35,6 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
     currentIndex * itemsPerPage + itemsPerPage
   );
 
-  console.log("[BookShowcase]", {
-    title,
-    booksLength: books?.length ?? 0,
-    sample: books?.[0],
-  });
-
   return (
     <Box
       borderRadius={1}

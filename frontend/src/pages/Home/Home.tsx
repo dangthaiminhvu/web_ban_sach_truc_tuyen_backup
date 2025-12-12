@@ -30,7 +30,9 @@ const Home = () => {
 
   const [booksNew, setBooksNew] = useState<Book[]>([]);
   const [booksTop, setBooksTop] = useState<Book[]>([]);
-  const [_, setCategoryShowcase1] = useState<{
+
+  // State cho Showcase (Cột trái)
+  const [categoryShowcase1, setCategoryShowcase1] = useState<{
     type: BookType;
     books: Book[];
   } | null>(null);
@@ -38,6 +40,8 @@ const Home = () => {
     type: BookType;
     books: Book[];
   } | null>(null);
+
+  // State cho Carousel (Cột phải)
   const [carouselGroups, setCarouselGroups] = useState<
     { type: BookType; books: Book[] }[]
   >([]);
@@ -53,26 +57,26 @@ const Home = () => {
   useEffect(() => {
     const loadData = async () => {
       try {
-        // Sách mới
-        const resNew = await bookService.get();
+        // 1. Sách mới (Mới nhất)
+        // Thêm tham số "-createdAt" để lấy sách mới tạo
+        const resNew = await bookService.get(0, 15, {}, "-createdAt");
         setBooksNew(
-          resNew?.success && Array.isArray(resNew.data)
-            ? resNew.data.slice(0, 15)
-            : []
+          resNew?.success && Array.isArray(resNew.data) ? resNew.data : []
         );
 
-        // Top bán chạy
-        const resTop = await bookService.get();
+        // 2. Top bán chạy (Sắp xếp theo số lượng bán giảm dần)
+        // Thêm tham số "-soldCount"
+        const resTop = await bookService.get(0, 10, {}, "-soldCount");
         setBooksTop(
-          resTop?.success && Array.isArray(resTop.data)
-            ? resTop.data.slice(0, 10)
-            : []
+          resTop?.success && Array.isArray(resTop.data) ? resTop.data : []
         );
 
-        // Lấy danh sách cha (tối đa 7)
+        // 3. Lấy danh sách cha (TĂNG LÊN 8)
+        // Cần 8 nhóm: 2 cho Showcase + 6 cho Carousel
         const resTypesParents = await bookTypeService.getParents();
         if (resTypesParents?.success && Array.isArray(resTypesParents.data)) {
-          const parentTypes: BookType[] = resTypesParents.data.slice(0, 7);
+          const parentTypes: BookType[] = resTypesParents.data.slice(0, 8);
+
           const groups = await Promise.all(
             parentTypes.map(async (t: BookType) => {
               const res = await bookService.getByParentType(t.slug, 12);
@@ -83,26 +87,29 @@ const Home = () => {
             })
           );
 
-          // Lấy bài viết mới nhất
-          const resPosts = await postService.get(0, 12, {
-            type: "BOOK REVIEWS",
-          });
-          setPosts(
-            resPosts?.success && Array.isArray(resPosts.data)
-              ? resPosts.data.slice(0, 4)
-              : []
-          );
-
+          // Logic chia nhóm mới:
+          // [0]: Showcase 1
+          // [1]: Showcase 2
+          // [2..7]: Carousel
           const [firstGroup, secondGroup, ...restGroups] = groups;
           setCategoryShowcase1(firstGroup ?? null);
           setCategoryShowcase2(secondGroup ?? null);
-          setCarouselGroups(restGroups.slice(0, 6));
+          setCarouselGroups(restGroups);
         }
 
-        // Helper chuẩn hoá position để tránh sai hoa/thường hoặc khoảng trắng
+        // Lấy bài viết mới nhất
+        const resPosts = await postService.get(0, 4, {
+          type: "BOOK REVIEWS",
+          status: "PUBLISHED",
+        });
+        setPosts(
+          resPosts?.success && Array.isArray(resPosts.data) ? resPosts.data : []
+        );
+
+        // Helper chuẩn hoá
         const normalize = (v?: string) => (v || "").trim().toUpperCase();
 
-        // Lấy banner HOME_TOP (lọc lại theo position)
+        // Lấy banner HOME_TOP
         const resTopBanners = await bannerService.get(0, 20, {
           position: "HOME_TOP",
           isActive: true,
@@ -114,7 +121,7 @@ const Home = () => {
           : [];
         setTopBanners(safeTop);
 
-        // Lấy banner HOME_MIDDLE (lọc lại theo position)
+        // Lấy banner HOME_MIDDLE
         const resMiddleBanners = await bannerService.get(0, 20, {
           position: "HOME_MIDDLE",
           isActive: true,
@@ -135,8 +142,9 @@ const Home = () => {
     loadData();
   }, []);
 
-  const firstCarouselGroup = carouselGroups.slice(0, 2);
-  const secondCarouselGroup = carouselGroups.slice(2, 5);
+  // Chia 6 nhóm Carousel còn lại thành 2 phần (3 trên - 3 dưới)
+  const firstCarouselGroup = carouselGroups.slice(0, 3);
+  const secondCarouselGroup = carouselGroups.slice(3, 6);
 
   return (
     <>
@@ -183,19 +191,28 @@ const Home = () => {
         <BestSellerSection title="SÁCH BÁN CHẠY" books={booksTop} />
       </Box>
 
+      {/* Sách mới nhất */}
       <Container maxWidth="lg" sx={{ mt: 3 }}>
         <NewBooksSection
           title="Những cuốn sách mới nhất"
           imageUrl={BannerSachMoi}
-          books={booksNew} // Sử dụng booksNew đã fetch
+          books={booksNew}
         />
       </Container>
 
       <Container maxWidth="lg" sx={{ py: 3 }}>
         <Grid container spacing={2}>
-          {/* Cột trái: 3 showcase */}
+          {/* --- CỘT TRÁI: 2 SHOWCASE --- */}
           <Grid size={{ xs: 12, md: 3 }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {/* Showcase 1 */}
+              {categoryShowcase1 && (
+                <ProductShowcase
+                  title={categoryShowcase1.type.name}
+                  books={categoryShowcase1.books}
+                />
+              )}
+              {/* Showcase 2 */}
               {categoryShowcase2 && (
                 <ProductShowcase
                   title={categoryShowcase2.type.name}
@@ -205,13 +222,13 @@ const Home = () => {
             </Box>
           </Grid>
 
-          {/* Cột phải */}
+          {/* --- CỘT PHẢI: LOGIC--- */}
           <Grid size={{ xs: 12, md: 9 }}>
-            {/* 3 ảnh đầu HOME_MIDDLE */}
+            {/* 1. Ba ảnh đầu HOME_MIDDLE */}
             <Grid container spacing={3}>
               {middleBanners
-                .slice(0, 3) // lấy 3 cái đầu
-                .concat(Array(3).fill(null)) // thêm null nếu thiếu
+                .slice(0, 3)
+                .concat(Array(3).fill(null))
                 .slice(0, 3)
                 .map((b, idx) => (
                   <Grid size={{ xs: 4, md: 4 }} key={"mid-top-" + idx}>
@@ -223,17 +240,17 @@ const Home = () => {
                 ))}
             </Grid>
 
-            {/* Carousel 1 */}
+            {/* 2. Ba Carousel ĐẦU TIÊN (Nằm dưới banner trên) */}
             {firstCarouselGroup.map((g) => (
               <Box key={g.type._id} sx={{ mt: 3 }}>
                 <ProductCarousel title={g.type.name} books={g.books} />
               </Box>
             ))}
 
-            {/* 2 ảnh tiếp theo HOME_MIDDLE */}
+            {/* 3. Hai ảnh HOME_MIDDLE tiếp theo */}
             <Grid container spacing={3} sx={{ mt: 3 }}>
               {middleBanners
-                .slice(3, 5) // lấy 2 cái tiếp theo
+                .slice(3, 5)
                 .concat(Array(2).fill(null))
                 .slice(0, 2)
                 .map((b, idx) => (
@@ -246,14 +263,14 @@ const Home = () => {
                 ))}
             </Grid>
 
-            {/* Carousel 2 */}
+            {/* 4. Ba Carousel TIẾP THEO (Nằm dưới banner dưới) */}
             {secondCarouselGroup.map((g) => (
               <Box key={g.type._id} sx={{ mt: 3 }}>
                 <ProductCarousel title={g.type.name} books={g.books} />
               </Box>
             ))}
 
-            {/* PostCard */}
+            {/* 5. POST CARD */}
             <Grid container spacing={2} marginTop={4}>
               {posts.map((p) => (
                 <Grid size={{ xs: 3 }} key={p._id}>
