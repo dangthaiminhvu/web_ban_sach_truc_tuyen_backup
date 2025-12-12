@@ -50,6 +50,18 @@ export const orderService = {
     return { success: true, data: res.data.data || res.data };
   },
 
+  // Hàm chuyên biệt để cập nhật trạng thái (Duyệt đơn, Giao hàng, Hủy...)
+  updateStatus: async (
+    id: string,
+    status: string
+  ): Promise<{ success: boolean; data: Order; message?: string }> => {
+    const res = await AppConfig.api.put(
+      `${AppConfig.routes.orders}/${id}/status`,
+      { status }
+    );
+    return { success: true, data: res.data.order || res.data.data };
+  },
+
   update: async (
     id: string,
     data: Partial<Order>

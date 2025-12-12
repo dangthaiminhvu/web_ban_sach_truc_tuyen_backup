@@ -58,7 +58,7 @@ const BookTypes: React.FC = () => {
         } else {
           setParentFilterLoading(true);
           try {
-            const res = await bookTypeService.get(0, 100, {
+            const res = await bookTypeService.get(0, 20, {
               search: parentFilterInput || undefined,
             });
             setParentFilterOptions(res.data || []);

@@ -344,7 +344,7 @@ const Reviews: React.FC = () => {
     const fetchBooks = async () => {
       setBookFilterLoading(true);
       try {
-        const res = await bookService.get(0, 100, {
+        const res = await bookService.get(0, 20, {
           search: debouncedBookFilterSearch || undefined,
         });
         setBookOptions(
@@ -367,7 +367,7 @@ const Reviews: React.FC = () => {
     const fetchAccounts = async () => {
       setAccountFilterLoading(true);
       try {
-        const res = await accountService.get(0, 100, {
+        const res = await accountService.get(0, 20, {
           search: debouncedAccountFilterSearch || undefined,
         });
         setAccountOptions(

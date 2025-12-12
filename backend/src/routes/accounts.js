@@ -90,6 +90,8 @@ router.get(
         filters.push({ "role.name": { $regex: roleName, $options: "i" } });
       if (req.query.status) {
         filters.push({ status: req.query.status });
+      } else {
+        matchStage.status = { $ne: "DELETED" };
       }
 
       if (filters.length > 0) {
@@ -310,7 +312,7 @@ router.put("/:id", verifyToken, async (req, res) => {
 
 /**
  * @route   DELETE /api/accounts/:id
- * @desc    Xóa tài khoản
+ * @desc    Xóa mềm tài khoản (Chuyển sang DELETED và dọn dẹp dữ liệu rác)
  * @access  Người dùng có quyền delete accounts
  */
 router.delete(
@@ -319,37 +321,75 @@ router.delete(
   checkPermission("accounts", "delete"),
   async (req, res) => {
     try {
-      const deletedAccount = await Account.findByIdAndDelete(req.params.id);
-      if (!deletedAccount)
+      const accountId = req.params.id;
+
+      // 1. Tìm tài khoản trước
+      const account = await Account.findById(accountId);
+      if (!account) {
         return res
           .status(404)
           .json({ success: false, message: "Không tìm thấy tài khoản" });
+      }
 
-      res
-        .status(200)
-        .json({ success: true, message: "Xóa tài khoản thành công" });
+      // 2. Thực hiện Xóa Mềm (Cập nhật status)
+      // Chúng ta thêm suffix timestamp vào username/email để user có thể đăng ký lại bằng email đó nếu muốn (tùy logic của bạn)
+      // Hoặc chỉ cần đổi status là đủ. Ở đây mình chỉ đổi status.
+      const updatedAccount = await Account.findByIdAndUpdate(
+        accountId,
+        {
+          status: "DELETED",
+          // Tùy chọn: Xóa avatar để tiết kiệm dung lượng nếu lưu link
+          // avatarUrl: null
+        },
+        { new: true }
+      );
 
+      // 3. Dọn dẹp dữ liệu liên quan (Clean up)
+      // Dùng Promise.all để chạy song song cho nhanh
+      await Promise.all([
+        // Xóa giỏ hàng của user này (User bị xóa thì không cần giữ giỏ hàng)
+        Cart.findOneAndDelete({ accountId: accountId }),
+
+        // Xóa các thông báo liên quan đến user này (Nếu có model Notification)
+        // Notification.deleteMany({ userId: accountId }),
+
+        // Xóa refresh token để user bị đăng xuất ngay lập tức (Nếu có model Token)
+        // RefreshToken.deleteMany({ userId: accountId })
+      ]);
+
+      // LƯU Ý: Không xóa Purchase/Order để giữ lịch sử doanh thu.
+
+      res.status(200).json({
+        success: true,
+        message: "Đã xóa tài khoản thành công (Soft Delete)",
+        data: {
+          _id: updatedAccount._id,
+          status: updatedAccount.status,
+        },
+      });
+
+      // Log hành động
       await logService.info(
-        `User ${req.user.username} xóa account ${deletedAccount.username}`,
+        `User ${req.user.username} đã xóa mềm account ${account.username}`,
         req.user._id,
         {
-          accountId: deletedAccount._id,
+          deletedAccountId: account._id,
+          action: "SOFT_DELETE",
         }
       );
     } catch (err) {
-      res
-        .status(500)
-        .json({ success: false, message: "Lỗi server", error: err.message });
+      res.status(500).json({
+        success: false,
+        message: "Lỗi server",
+        error: err.message,
+      });
 
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa account ${req.params.id}`,
         req.user?._id,
-        {
-          error: err.message,
-        }
+        { error: err.message }
       );
     }
   }
 );
-
 export default router;

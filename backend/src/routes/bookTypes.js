@@ -12,37 +12,39 @@ const router = express.Router();
  * @desc    Lấy danh sách loại sách + hỗ trợ tìm tên cha
  * @access  Protected (nên thêm verifyToken nếu cần)
  */
+/**
+ * @route   GET /api/book-types
+ * @desc    Lấy danh sách loại sách + hỗ trợ tìm tên cha + search tiếng Việt chuẩn
+ */
 router.get("/", async (req, res) => {
   try {
     const { search, parentName } = req.query;
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // === 1. Filter TRƯỚC lookup (chỉ dùng field gốc: name, status, v.v.) ===
+    // === 1. Filter TRƯỚC lookup (Chỉ lọc các field tĩnh khác nếu có, KHÔNG lọc search ở đây) ===
     const preLookupFilters = [];
-
-    if (search) {
-      preLookupFilters.push({
-        name: { $regex: search, $options: "i" },
-      });
-    }
 
     const preMatch =
       preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
 
-    // === 2. Filter SAU lookup (dùng parent.name) ===
+    // === 2. Filter SAU lookup (Xử lý Search Logic ở đây) ===
     const postLookupFilters = [];
 
-    if (parentName) {
+    // LOGIC QUAN TRỌNG: Search Tên MÌNH hoặc Tên CHA
+    if (search) {
       postLookupFilters.push({
-        "parent.name": { $regex: parentName, $options: "i" },
+        $or: [
+          { name: { $regex: search, $options: "i" } }, // Tìm trong tên loại sách
+          { "parent.name": { $regex: search, $options: "i" } }, // Tìm trong tên loại cha
+        ],
       });
     }
 
-    // Nếu muốn search cả tên cha (bonus)
-    if (search) {
+    // Filter riêng cho parentName (nếu dùng dropdown chọn cha riêng biệt)
+    if (parentName) {
       postLookupFilters.push({
-        "parent.name": { $regex: search, $options: "i" },
+        "parent.name": { $regex: parentName, $options: "i" },
       });
     }
 
@@ -51,13 +53,13 @@ router.get("/", async (req, res) => {
 
     // === 3. Pipeline ===
     const pipeline = [
-      // Lọc tên loại sách (nếu có)
+      // Bước 1: Lọc sơ bộ (nếu có)
       ...(Object.keys(preMatch).length > 0 ? [{ $match: preMatch }] : []),
 
-      // Join với chính nó để lấy parent
+      // Bước 2: Join với bảng cha để lấy thông tin parent
       {
         $lookup: {
-          from: "booktypes",
+          from: "booktypes", // Tên collection trong DB (thường là số nhiều, viết thường)
           localField: "parent",
           foreignField: "_id",
           as: "parent",
@@ -65,13 +67,13 @@ router.get("/", async (req, res) => {
       },
       { $unwind: { path: "$parent", preserveNullAndEmptyArrays: true } },
 
-      // Lọc theo tên parent (nếu có) + search tên cha
+      // Bước 3: Áp dụng Search (Name OR ParentName) sau khi đã có field parent
       ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
 
-      // Sắp xếp
+      // Bước 4: Sắp xếp
       { $sort: { createdAt: -1 } },
 
-      // Phân trang
+      // Bước 5: Phân trang & Đếm tổng
       {
         $facet: {
           metadata: [{ $count: "total" }],
@@ -80,7 +82,12 @@ router.get("/", async (req, res) => {
       },
     ];
 
-    const result = await BookType.aggregate(pipeline);
+    // QUAN TRỌNG: Thêm collation tiếng Việt để fix lỗi tìm chữ "ư", "ơ", "đ"...
+    const result = await BookType.aggregate(pipeline).collation({
+      locale: "vi",
+      strength: 1,
+    });
+
     const total = result[0]?.metadata[0]?.total || 0;
     const totalPages = Math.ceil(total / pageSize);
 

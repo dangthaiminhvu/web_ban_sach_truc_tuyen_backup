@@ -240,48 +240,41 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
 
     setLoading(true);
     try {
-      let orderId = editData?._id;
+      const orderId = editData?._id;
 
-      // Tạo / cập nhật ORDER trước
-      const orderPayload = {
+      // Chuẩn bị payload chung
+      // Lưu ý: Backend cần nhận orderDetails trong payload để xử lý tồn kho (Transaction)
+      const payload: any = {
         accountId: formData.accountId,
         orderDate: formData.orderDate,
         totalAmount,
-        status: formData.status,
         shippingAddress: formData.shippingAddress,
         paymentMethod: formData.paymentMethod,
+        orderDetails: formData.orderDetails.map((d) => ({
+          // Nếu là item mới thêm (có id dạng new-...) thì gửi undefined để backend tự tạo ID
+          _id: d._id?.startsWith("new-") ? undefined : d._id,
+          bookId: d.bookId,
+          quantity: d.quantity,
+          price: d.price,
+        })),
       };
 
       if (orderId) {
-        await orderService.update(orderId, orderPayload);
-      } else {
-        const created = await orderService.create(orderPayload);
-        orderId = created.data._id;
-      }
+        // --- CHẾ ĐỘ UPDATE ---
+        // 1. KHÔNG gửi 'status' lên (Backend API update thông tin chặn field này)
+        // 2. Gọi API update (Backend sẽ tự xử lý logic cộng trừ kho dựa trên orderDetails gửi lên)
+        await orderService.update(orderId, payload);
 
-      // Xử lý ORDER DETAIL (tạo mới + update)
-      for (const d of formData.orderDetails) {
-        if (!d._id || d._id.startsWith("new-")) {
-          // tạo mới
-          await orderDetailService.create({
-            orderId,
-            bookId: d.bookId,
-            quantity: d.quantity,
-            price: d.price,
-          });
-        } else {
-          // update
-          await orderDetailService.update(d._id, {
-            bookId: d.bookId,
-            quantity: d.quantity,
-            price: d.price,
-          });
+        // 3. Xử lý xóa các item đã bị remove khỏi list
+        // (Lưu ý: Đảm bảo API delete của bạn có xử lý hoàn kho, nếu không sẽ bị lệch kho)
+        for (const id of removedDetailIds) {
+          await orderDetailService.delete(id);
         }
-      }
-
-      // Xóa những cái đã bị remove
-      for (const id of removedDetailIds) {
-        await orderDetailService.delete(id);
+      } else {
+        // --- CHẾ ĐỘ CREATE ---
+        // Gửi kèm status
+        payload.status = formData.status;
+        await orderService.create(payload);
       }
 
       notification.showModal(
@@ -293,7 +286,6 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       onClose();
     } catch (err: any) {
       console.error("Submit error:", err);
-
       notification.showModal(
         "error",
         "Lỗi!",
@@ -364,6 +356,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               fullWidth
               value={formData.status}
               onChange={handleChange}
+              disabled={!!editData}
               error={!!errors.status}
               helperText={errors.status}
             >
@@ -447,24 +440,28 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                 }}
               >
                 <Grid size={5}>
-                  <TextField
-                    select
-                    label="Sản phẩm"
-                    fullWidth
-                    value={detail.bookId}
-                    onChange={(e) =>
-                      handleDetailChange(index, "bookId", e.target.value)
+                  <Autocomplete
+                    options={books}
+                    getOptionLabel={(option) => option.title}
+                    value={books.find((b) => b._id === detail.bookId) || null}
+                    onChange={(_, newValue) => {
+                      // Gửi ID sách vào handler để update cả ID và Giá
+                      handleDetailChange(index, "bookId", newValue?._id || "");
+                    }}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label="Sản phẩm"
+                        fullWidth
+                        error={!!errors[`orderDetails.${index}.bookId`]}
+                        helperText={errors[`orderDetails.${index}.bookId`]}
+                        placeholder="Tìm kiếm sản phẩm..."
+                      />
+                    )}
+                    isOptionEqualToValue={(option, value) =>
+                      option._id === value._id
                     }
-                    error={!!errors[`orderDetails.${index}.bookId`]}
-                    helperText={errors[`orderDetails.${index}.bookId`]}
-                  >
-                    <MenuItem value="">== Chọn sản phẩm ==</MenuItem>
-                    {books.map((b) => (
-                      <MenuItem key={b._id} value={b._id}>
-                        {b.title}
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                  />
                 </Grid>
                 <Grid size={2}>
                   <TextField

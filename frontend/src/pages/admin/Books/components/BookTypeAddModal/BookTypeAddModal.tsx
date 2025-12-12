@@ -66,7 +66,7 @@ const BookTypeAddModal: React.FC<Props> = ({
     const fetchParents = async () => {
       setParentLoading(true);
       try {
-        const res = await bookTypeService.get(0, 100, {
+        const res = await bookTypeService.get(0, 20, {
           search: debouncedSearch || undefined,
         });
         // Loại bỏ chính nó khi đang edit
