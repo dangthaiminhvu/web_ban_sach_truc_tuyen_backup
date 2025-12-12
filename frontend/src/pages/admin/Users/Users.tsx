@@ -374,26 +374,42 @@ const AdminUsers: React.FC = () => {
   ]);
 
   /** Xóa các user đã chọn */
+  /** Xóa (Soft Delete) các user đã chọn */
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm("Bạn có chắc muốn xóa các tài khoản đã chọn?")) return;
+
+    // SỬA 1: Đổi câu thông báo cho đúng bản chất
+    if (
+      !window.confirm(
+        "Bạn có chắc muốn vô hiệu hóa (xóa mềm) các tài khoản đã chọn? Dữ liệu lịch sử vẫn sẽ được giữ lại."
+      )
+    )
+      return;
 
     try {
       await Promise.all(selectedIds.map((id) => accountService.delete(id)));
 
-      setUsers((prev) => prev.filter((u) => !selectedIds.includes(u._id)));
+      // SỬA 2: Thay vì xóa row, hãy cập nhật status thành DELETED
+      // setUsers((prev) => prev.filter((u) => !selectedIds.includes(u._id))); // <-- Code cũ (Xóa cứng)
+
+      setUsers((prev) =>
+        prev.map((u) =>
+          selectedIds.includes(u._id) ? { ...u, status: "DELETED" } : u
+        )
+      );
+
       setSelectedIds([]);
 
       notification.showModal(
         "success",
         "Thành công!",
-        `Đã xóa ${selectedIds.length} tài khoản.`
+        `Đã vô hiệu hóa ${selectedIds.length} tài khoản.`
       );
     } catch (err: any) {
       const errorMessage =
         err.response?.data?.message ||
         err.message ||
-        "Không thể xóa tài khoản.";
+        "Không thể vô hiệu hóa tài khoản.";
 
       notification.showModal("error", "Lỗi!", errorMessage);
     }
@@ -579,11 +595,11 @@ const AdminUsers: React.FC = () => {
           {can("accounts", "delete") && (
             <Button
               variant="outlined"
-              color="error"
+              color="error" // Giữ màu đỏ để cảnh báo
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
             >
-              Xóa đã chọn
+              Vô hiệu hóa người dùng đã chọn
             </Button>
           )}
           <Button

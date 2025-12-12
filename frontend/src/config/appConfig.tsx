@@ -27,6 +27,7 @@ export const AppConfig = {
     roles: "/roles",
     banner: "/banners",
     bookCovers: "/book-covers",
+    dashboards: "/dashboards",
     logs: "/logs",
   },
 

@@ -162,7 +162,7 @@ const Books: React.FC = () => {
           debouncedAuthorFilterSearch === authorFilter
             ? undefined
             : debouncedAuthorFilterSearch || undefined;
-        const res = await authorService.get(0, 100, {
+        const res = await authorService.get(0, 20, {
           // CHANGED: limit to 100
           search: effectiveSearch,
         });
@@ -186,7 +186,7 @@ const Books: React.FC = () => {
           debouncedPublisherFilterSearch === publisherFilter
             ? undefined
             : debouncedPublisherFilterSearch || undefined;
-        const res = await publisherService.get(0, 100, {
+        const res = await publisherService.get(0, 20, {
           search: effectiveSearch,
         });
         setPublishers(res.success ? res.data : []);
@@ -209,7 +209,7 @@ const Books: React.FC = () => {
           debouncedBookTypeFilterSearch === bookTypeFilter
             ? undefined
             : debouncedBookTypeFilterSearch || undefined;
-        const res = await bookTypeService.get(0, 100, {
+        const res = await bookTypeService.get(0, 20, {
           search: effectiveSearch,
         });
         setBookTypes(res.success ? res.data : []);
@@ -232,7 +232,7 @@ const Books: React.FC = () => {
           debouncedBookCoverFilterSearch === bookCoverFilter
             ? undefined
             : debouncedBookCoverFilterSearch || undefined;
-        const res = await bookCoverService.get(0, 100, {
+        const res = await bookCoverService.get(0, 20, {
           search: effectiveSearch,
         });
         setBookCovers(res.success ? res.data : []);

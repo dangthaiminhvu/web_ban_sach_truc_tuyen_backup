@@ -15,7 +15,6 @@ import {
   FileText,
   ShoppingCart,
   Wallet,
-  BarChart3,
   Settings,
   FileArchive,
   Building2,
@@ -126,8 +125,6 @@ const menuItems = [
       { label: "Giỏ hàng", path: "/admin/carts" },
     ],
   },
-
-  { label: "Thống kê", icon: <BarChart3 size={18} />, path: "/admin/reports" },
 
   {
     label: "Hệ thống",

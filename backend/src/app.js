@@ -2,11 +2,51 @@ import express from "express";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import cors from "cors";
+import { createServer } from "http";
+import { Server } from "socket.io";
 import "././cron/bannerStatusUpdate.js";
 
 dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
+const httpServer = createServer(app);
+
+// Create Socket.IO instance
+const io = new Server(httpServer, {
+  cors: {
+    origin: process.env.CLIENT_URL || "http://localhost:3002",
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
+  },
+});
+
+// Make io accessible globally
+global.io = io;
+io.on("connection", (socket) => {
+  console.log(`🟢 Socket connected: ${socket.id}`);
+
+  // 1. Giữ nguyên logic cũ: Join theo UserId (để báo tin riêng tư)
+  socket.on("join_room", (userId) => {
+    socket.join(userId);
+    console.log(`🔗 User ${userId} joined room`);
+  });
+
+  // 2. THÊM MỚI: Join theo Role (để Admin/Shipper nhận thông báo chung)
+  socket.on("join_role_room", (role) => {
+    // Chỉ cho phép các role quản trị tham gia room đặc biệt
+    const allowedRoles = ["ADMIN", "MANAGER", "SHIPPER"];
+
+    if (allowedRoles.includes(role)) {
+      socket.join(role); // Ví dụ: join room tên là "ADMIN" hoặc "SHIPPER"
+      console.log(`🛡️ Socket ${socket.id} joined role room: ${role}`);
+    } else {
+      console.log(`⚠️ Role ${role} not allowed to join system rooms`);
+    }
+  });
+
+  socket.on("disconnect", () => {
+    console.log(`🔴 Socket disconnected: ${socket.id}`);
+  });
+});
 
 app.use(cors());
 app.use(express.json());
@@ -33,6 +73,7 @@ import authRoutes from "./routes/auth.js";
 import reviewRoutes from "./routes/reviews.js";
 import roleRoutes from "./routes/roles.js";
 import logRoutes from "./routes/logs.js";
+import dashboardRoutes from "./routes/dashboard.js";
 import cloudinaryAssetsRoutes from "./routes/cloudinaryAssets.js";
 
 // Routes
@@ -57,6 +98,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/logs", logRoutes);
+app.use("/api/dashboards", dashboardRoutes);
 app.use("/api/cloudinary", cloudinaryAssetsRoutes);
 
 app.get("/", (req, res) => {
@@ -77,6 +119,8 @@ mongoose
   .connect(process.env.MONGODB_URI)
   .then(() => {
     console.log("MongoDB connected");
-    app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+    httpServer.listen(PORT, () =>
+      console.log(`🚀 Server running on port ${PORT}`)
+    );
   })
   .catch((err) => console.error("❌ Database connection failed:", err));

@@ -91,7 +91,7 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
     const fetchData = async () => {
       try {
         const [userRes, bookRes] = await Promise.all([
-          accountService.get(0, 100, { status: "ACTIVE" }),
+          accountService.get(0, 20, { status: "ACTIVE" }),
           bookService.get(),
         ]);
 
@@ -124,19 +124,44 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
 
     if (users.length === 0) return; // Chờ users load xong
 
-    setFormData({
-      accountId: editData.accountId || "",
-      totalAmount: editData.totalAmount || 0,
-      items:
-        editData.items?.map((d) => ({
-          _id: d._id,
-          cartId: d.cartId,
-          bookId: d.bookId,
-          quantity: d.quantity,
-          price: d.price,
-          book: d.book,
-        })) || [],
-    });
+    if (editData) {
+      setFormData({
+        // Xử lý accountId: Dùng Type Narrowing
+        accountId:
+          typeof editData.accountId === "object" && editData.accountId !== null
+            ? (editData.accountId as Account)._id
+            : editData.accountId || "",
+
+        totalAmount: editData.totalAmount || 0,
+
+        // Xử lý items: Vì editData là kiểu Cart, nó sẽ tự biết items là mảng CartItem
+        items:
+          (editData as any).items?.map((d: any) => {
+            // 'd' ở đây tự động được hiểu là CartItem
+
+            // Xử lý bookId: Tách logic check ra cho rõ ràng
+            let finalBookId = "";
+
+            if (typeof d.bookId === "object" && d.bookId !== null) {
+              // Nếu là object Book thì lấy _id
+              // (d.bookId as Book) giúp TS hiểu đây chắc chắn là Book
+              finalBookId = (d.bookId as Book)._id || "";
+            } else {
+              // Nếu là string thì dùng luôn
+              finalBookId = d.bookId as string;
+            }
+
+            return {
+              _id: d._id,
+              cartId: d.cartId,
+              bookId: finalBookId,
+              quantity: d.quantity,
+              price: d.price,
+              book: d.book, // Cái này giữ nguyên nếu cần hiển thị thông tin sách
+            };
+          }) || [],
+      });
+    }
   }, [editData, users]);
 
   const handleRemoveItem = (item: CartItem) => {
@@ -320,7 +345,13 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
               <Grid
                 container
                 spacing={1}
-                key={item._id || item.bookId || index}
+                key={
+                  item._id ||
+                  (typeof item.bookId === "object"
+                    ? (item.bookId as any)?._id
+                    : item.bookId) ||
+                  index
+                }
                 sx={{
                   mt: 1,
                   mb: 1,

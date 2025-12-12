@@ -421,7 +421,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           debouncedAuthorSearch === selectedLabel
             ? undefined
             : debouncedAuthorSearch || undefined;
-        const res = await authorService.get(0, 100, {
+        const res = await authorService.get(0, 20, {
           search: effectiveSearch,
         });
         setAuthorOptions(res.data || []);
@@ -447,7 +447,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           debouncedBookTypeSearch === selectedLabel
             ? undefined
             : debouncedBookTypeSearch || undefined;
-        const res = await bookTypeService.get(0, 100, {
+        const res = await bookTypeService.get(0, 20, {
           search: effectiveSearch,
         });
         setBookTypeOptions(res.data || []);
@@ -473,7 +473,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           debouncedBookCoverSearch === selectedLabel
             ? undefined
             : debouncedBookCoverSearch || undefined;
-        const res = await bookCoverService.get(0, 100, {
+        const res = await bookCoverService.get(0, 20, {
           search: effectiveSearch,
         });
         setBookCoverOptions(res.data || []);
@@ -499,7 +499,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           debouncedPublisherSearch === selectedLabel
             ? undefined
             : debouncedPublisherSearch || undefined;
-        const res = await publisherService.get(0, 100, {
+        const res = await publisherService.get(0, 20, {
           search: effectiveSearch,
         });
         setPublisherOptions(res.data || []);

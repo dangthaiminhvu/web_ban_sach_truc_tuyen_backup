@@ -193,7 +193,10 @@ router.get("/", async (req, res) => {
       },
     ];
 
-    const result = await Book.aggregate(pipeline);
+    const result = await Book.aggregate(pipeline).collation({
+      locale: "vi",
+      strength: 1,
+    });
     const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({

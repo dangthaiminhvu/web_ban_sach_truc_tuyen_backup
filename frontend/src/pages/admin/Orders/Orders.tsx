@@ -27,6 +27,8 @@ import { usePermissions } from "../../../hooks/usePermissions";
 import { Eye, Pencil } from "lucide-react";
 import theme from "../../../themes/theme";
 import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
+import { PublishedWithChanges } from "@mui/icons-material";
+import OrderStatusModal from "./components/OrderStatusModal/OrderStatusModal";
 
 const Orders: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -62,6 +64,9 @@ const Orders: React.FC = () => {
   const [editData, setEditData] = useState<Order | null>(null);
   const [openDetailModal, setOpenDetailModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [openStatusModal, setOpenStatusModal] = useState(false);
+  const [selectedOrderForStatus, setSelectedOrderForStatus] =
+    useState<Order | null>(null);
 
   const notification = useNotification();
 
@@ -158,6 +163,11 @@ const Orders: React.FC = () => {
   const handleViewDetail = (row: Order) => {
     setSelectedOrder(row);
     setOpenDetailModal(true);
+  };
+
+  const handleOpenStatus = (row: Order) => {
+    setSelectedOrderForStatus(row);
+    setOpenStatusModal(true);
   };
 
   const handleDeleteSelected = async () => {
@@ -377,6 +387,16 @@ const Orders: React.FC = () => {
           <Pencil
             onClick={() => handleEdit(p.row)}
             style={{ cursor: "pointer", color: theme.palette.primary.main }}
+          />
+        ),
+      });
+      baseColumns.push({
+        id: "status_edit",
+        label: "Xử lý",
+        renderCell: (p) => (
+          <PublishedWithChanges
+            onClick={() => handleOpenStatus(p.row)}
+            style={{ cursor: "pointer", color: theme.palette.warning.main }}
           />
         ),
       });
@@ -654,6 +674,16 @@ const Orders: React.FC = () => {
         }}
         order={selectedOrder}
         onSuccess={fetchOrders}
+      />
+
+      {/* Modal Cập nhật trạng thái mới */}
+      <OrderStatusModal
+        open={openStatusModal}
+        onClose={() => setOpenStatusModal(false)}
+        order={selectedOrderForStatus}
+        onSuccess={() => {
+          fetchOrders();
+        }}
       />
     </Box>
   );
