@@ -35,7 +35,6 @@ const PostEditor: React.FC = () => {
 
   const [formData, setFormData] = useState({
     title: "",
-    slug: "",
     content: "",
     thumbnailUrl: "",
     authorId: currentUser?._id || "",
@@ -124,7 +123,6 @@ const PostEditor: React.FC = () => {
         if (res.success && res.data) {
           setFormData({
             title: res.data.title,
-            slug: res.data.slug || "",
             content: res.data.content || "",
             thumbnailUrl: res.data.thumbnailUrl || "",
             authorId:
@@ -307,19 +305,6 @@ const PostEditor: React.FC = () => {
               required
               value={formData.title}
               onChange={handleChange}
-            />
-          </Grid>
-
-          {/* Slug */}
-          <Grid size={12}>
-            <TextField
-              label="Slug (URL)"
-              name="slug"
-              fullWidth
-              value={formData.slug}
-              onChange={handleChange}
-              helperText="Ví dụ: bai-viet-ve-sach-moi"
-              error={!!errors.slug}
             />
           </Grid>
 

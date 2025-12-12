@@ -1,35 +1,12 @@
 import express from "express";
-import mongoose from "mongoose";
 import BookType from "../models/BookType.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
+import { generateBookTypeSlug } from "../middlewares/bookTypeSlugMiddleware.js";
 
 const router = express.Router();
 
-async function generateUniqueSlug(name, excludeId = null) {
-  let slug = name
-    .normalize("NFD") // Decompose accents
-    .replace(/[\u0300-\u036f]/g, "") // Remove accents
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-") // Replace non-alnum with -
-    .replace(/^-+|-+$/g, ""); // Trim leading/trailing -
-
-  if (!slug) slug = "unnamed"; // Fallback if empty
-
-  let originalSlug = slug;
-  let counter = 1;
-  let query = { slug };
-  if (excludeId) query._id = { $ne: new mongoose.Types.ObjectId(excludeId) };
-
-  while (await BookType.findOne(query)) {
-    slug = `${originalSlug}-${counter}`;
-    query.slug = slug;
-    counter++;
-  }
-
-  return slug;
-}
 /**
  * @route   GET /api/book-types
  * @desc    Lấy danh sách loại sách + hỗ trợ tìm tên cha
@@ -240,16 +217,18 @@ router.post(
   "/",
   verifyToken,
   checkPermission("book-types", "create"),
+  generateBookTypeSlug,
   async (req, res) => {
     try {
-      const slug = await generateUniqueSlug(req.body.name);
-      const newBookType = new BookType({ ...req.body, slug });
+      const newBookType = new BookType(req.body);
       await newBookType.save();
+
       res.status(201).json({
         success: true,
         message: "Tạo loại sách thành công",
         data: newBookType,
       });
+
       await logService.info(
         `User ${req.user.username} tạo loại sách ${newBookType._id}`,
         req.user._id,
