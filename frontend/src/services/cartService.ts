@@ -65,8 +65,6 @@ export const cartService = {
     return { success: true, message: res.data.message };
   },
 
-  // --- CÁC HÀM QUAN TRỌNG (ĐÃ SỬA URL) ---
-
   addItem: async (data: {
     cartId: string;
     bookId: string;
@@ -74,7 +72,6 @@ export const cartService = {
     price: number;
   }) => {
     try {
-      // URL đúng: /cart-items (vì base đã là /api)
       const res = await AppConfig.api.post("/cart-items", data);
       return { success: true, data: res.data.data, message: res.data.message };
     } catch (error: any) {

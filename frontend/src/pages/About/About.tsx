@@ -12,7 +12,6 @@ const About = () => {
       title="GIỚI THIỆU"
       breadcrumbItems={[{ label: "Giới thiệu" }]}
     >
-      {/* (Nội dung bên trong giữ nguyên không đổi) */}
       <Box sx={{ textAlign: "justify" }}>
         <Typography paragraph>
           Có lịch sử gần chục năm gắn bó với làng xuất bản sách, Mùi Mực đã và

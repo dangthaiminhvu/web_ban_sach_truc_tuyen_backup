@@ -19,12 +19,12 @@ const ShippingMethods = () => {
           muimuc.vn hợp tác với những đơn vị vận chuyển đáng tin cậy để giao hàng trực tiếp đến nhà khách hàng trên toàn quốc
         </Typography>
 
-        {/* A. PHÍ VẬN CHUYỂN */}
+        {/* PHÍ VẬN CHUYỂN */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           A. PHÍ VẬN CHUYỂN:
         </Typography>
 
-        {/* 1. Miễn phí */}
+        {/* Miễn phí */}
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
           1. Miễn phí vận chuyển:
         </Typography>
@@ -35,7 +35,7 @@ const ShippingMethods = () => {
           <li style={{ paddingLeft: "16px" }}>+ CN Hồ Chí Minh: 33 Đỗ Thừa Tự, Phường Tân Quý, Quận Tân Phú, Thành Phố Hồ Chí Minh</li>
         </ul>
 
-        {/* 2. Tính phí */}
+        {/* Tính phí */}
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
           2. Tính phí vận chuyển:
         </Typography>
@@ -47,7 +47,7 @@ const ShippingMethods = () => {
           <li>+ Phụ thu 30.000 VNĐ phí giao hàng đối với các tỉnh thành khác trên toàn quốc.</li>
         </ul>
 
-        {/* B. BẢO HIỂM */}
+        {/* BẢO HIỂM */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           B. BẢO HIỂM HÀNG HÓA:
         </Typography>
@@ -55,7 +55,7 @@ const ShippingMethods = () => {
           Tất cả các sản phẩm muimuc.vn gửi đến cho khách hàng thông qua đối tác vận chuyển đều được đảm bảo đền bù 100% giá trị hàng hóa nếu đơn hàng bị thất lạc.
         </Typography>
 
-        {/* C. THỜI GIAN */}
+        {/* THỜI GIAN */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           C. THỜI GIAN GIAO HÀNG:
         </Typography>

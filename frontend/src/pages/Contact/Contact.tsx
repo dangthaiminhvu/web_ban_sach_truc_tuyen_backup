@@ -11,7 +11,7 @@ const Contact = () => {
   return (
     <InfoPageLayout title="Liên hệ" breadcrumbItems={[{ label: "Liên hệ" }]}>
       <Box sx={{ color: "#333", fontSize: "14px", lineHeight: 1.8 }}>
-        {/* 1. Hình ảnh Logo trung tâm */}
+        {/* Hình ảnh Logo trung tâm */}
         <Box sx={{ display: "flex", justifyContent: "center", mb: 4 }}>
           <img
             src={logoTrang}

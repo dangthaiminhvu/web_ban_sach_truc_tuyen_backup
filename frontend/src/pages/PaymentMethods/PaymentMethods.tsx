@@ -19,7 +19,7 @@ const PaymentMethods = () => {
           Mùi Mực cung cấp các phương thức thanh toán như sau:
         </Typography>
 
-        {/* I. Chuyển khoản */}
+        {/* Chuyển khoản */}
         <Typography variant="h6" sx={{ fontWeight: 700, mb: 2, fontSize: "16px" }}>
           I. Chuyển khoản ngân hàng
         </Typography>

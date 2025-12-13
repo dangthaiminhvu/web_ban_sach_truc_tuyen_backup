@@ -58,7 +58,7 @@ const flashSaleProducts = [
 
 // Khối <Paper> màu trắng cho các voucher
 const WhiteVoucherContainer = styled(Paper)(({ theme }) => ({
-  marginTop: theme.spacing(2.5), // SỬA: 20px
+  marginTop: theme.spacing(2.5),
   padding: theme.spacing(2.5), 
   borderRadius: "8px",
   boxShadow: "0 4px 12px rgba(0,0,0,0.05)",

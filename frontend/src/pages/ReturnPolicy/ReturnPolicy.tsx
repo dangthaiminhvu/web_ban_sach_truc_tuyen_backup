@@ -26,7 +26,7 @@ const ReturnPolicy = () => {
             <li>Nhắn tin qua fanpage của muimuc.vn: https://www.facebook.com/muimuc.com.vn</li>
         </ul>
 
-        {/* 1. Thời gian */}
+        {/* Thời gian */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           1. Thời gian đổi trả hàng
         </Typography>
@@ -46,7 +46,7 @@ const ReturnPolicy = () => {
             <li>- Thời gian đổi trả hàng trong vòng 7 ngày (không tính thứ 7, chủ nhật) kể từ ngày nhận được yêu cầu.</li>
         </ul>
 
-        {/* 2. Điều kiện */}
+        {/* Điều kiện */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           2. Điều kiện đổi trả hàng
         </Typography>
@@ -56,7 +56,7 @@ const ReturnPolicy = () => {
             <li>- Phiếu giao hàng của muimuc.vn.</li>
         </ul>
 
-        {/* 3. Chính sách */}
+        {/* Chính sách */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           3. Chính sách đổi trả hàng
         </Typography>
@@ -80,7 +80,7 @@ const ReturnPolicy = () => {
             <li>- Những sản phẩm bị hỏng do quý khách hay do đặt nhầm, khách không ưng sản phẩm vì nội dung,... muimuc.vn sẽ không hỗ trợ đổi, trả.</li>
         </ul>
 
-        {/* 4. Cách thức */}
+        {/* Cách thức */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           4. Cách thức đổi, trả hàng
         </Typography>

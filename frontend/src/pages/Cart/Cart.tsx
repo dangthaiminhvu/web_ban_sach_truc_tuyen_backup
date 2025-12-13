@@ -14,9 +14,9 @@ import {
   TextField,
   Paper,
   CircularProgress,
-  IconButton, // [MỚI] Import nút icon
+  IconButton,
 } from "@mui/material";
-import DeleteIcon from "@mui/icons-material/DeleteOutline"; // [MỚI] Import icon thùng rác (dùng Outline cho thanh thoát hoặc Delete cho đặc)
+import DeleteIcon from "@mui/icons-material/DeleteOutline";
 import { useNavigate } from "react-router-dom";
 import cartNoProductImg from "../../assets/cart_no_product.png";
 import testProductImg from "../../assets/test_product.png";
@@ -98,7 +98,7 @@ const Cart = () => {
     );
   }
 
-  // --- TRƯỜNG HỢP 1: GIỎ HÀNG RỖNG (GIỮ NGUYÊN HTML/CSS) ---
+  // --- TRƯỜNG HỢP 1: GIỎ HÀNG RỖNG ---
   if (cartItems.length === 0) {
     return (
       <Container
@@ -174,7 +174,7 @@ const Cart = () => {
     );
   }
 
-  // --- TRƯỜNG HỢP 2: CÓ SẢN PHẨM (GIỮ NGUYÊN HTML/CSS BỐ CỤC) ---
+  // --- TRƯỜNG HỢP 2: CÓ SẢN PHẨM ---
   return (
     <Container maxWidth="lg" sx={{ py: 4, backgroundColor: "white" }}>
       {/* Bảng danh sách sản phẩm */}
@@ -266,7 +266,7 @@ const Cart = () => {
                 key={item._id}
                 sx={{ "&:last-child td, &:last-child th": { border: 0 } }}
               >
-                {/* [THAY ĐỔI 1]: Hiển thị đúng ảnh từ DB (ưu tiên coverImageUrl, fallback coverImage, rồi đến testImg) */}
+                {/* Hiển thị đúng ảnh từ DB (ưu tiên coverImageUrl, fallback coverImage, rồi đến testImg) */}
                 <TableCell
                   component="th"
                   scope="row"
@@ -290,7 +290,7 @@ const Cart = () => {
                   />
                 </TableCell>
 
-                {/* [THAY ĐỔI 2]: Hiển thị đúng Tên sách từ DB */}
+                {/* Hiển thị đúng Tên sách từ DB */}
                 <TableCell
                   align="left"
                   sx={{ maxWidth: 300, verticalAlign: "middle", py: 2 }}
@@ -300,7 +300,7 @@ const Cart = () => {
                   </Typography>
                 </TableCell>
 
-                {/* Cột Giá (Giữ nguyên) */}
+                {/* Cột Giá */}
                 <TableCell
                   align="center"
                   sx={{ verticalAlign: "middle", py: 2 }}
@@ -308,7 +308,7 @@ const Cart = () => {
                   {item.price.toLocaleString("vi-VN")}đ
                 </TableCell>
 
-                {/* Cột Số lượng (Giữ nguyên) */}
+                {/* Cột Số lượng */}
                 <TableCell
                   align="center"
                   sx={{ verticalAlign: "middle", py: 2 }}
@@ -334,7 +334,7 @@ const Cart = () => {
                   />
                 </TableCell>
 
-                {/* Cột Tổng tiền (Giữ nguyên) */}
+                {/* Cột Tổng tiền */}
                 <TableCell
                   align="center"
                   sx={{ verticalAlign: "middle", py: 2 }}
@@ -342,7 +342,7 @@ const Cart = () => {
                   {(item.price * item.quantity).toLocaleString("vi-VN")}đ
                 </TableCell>
 
-                {/* [THAY ĐỔI 3]: Thay chữ Xóa bằng Icon Thùng rác đỏ */}
+                {/* Thay chữ Xóa bằng Icon Thùng rác đỏ */}
                 <TableCell
                   align="center"
                   sx={{ verticalAlign: "middle", py: 2 }}
@@ -352,7 +352,7 @@ const Cart = () => {
                     sx={{
                       color: "#d32f2f",
                       "&:hover": { backgroundColor: "#ffebee" },
-                    }} // Màu đỏ (#d32f2f)
+                    }}
                   >
                     <DeleteIcon />
                   </IconButton>
@@ -363,7 +363,7 @@ const Cart = () => {
         </Table>
       </TableContainer>
 
-      {/* --- Footer (GIỮ NGUYÊN 100% HTML/CSS CỦA BẠN) --- */}
+      {/* --- Footer --- */}
       <Box
         sx={{
           display: "flex",

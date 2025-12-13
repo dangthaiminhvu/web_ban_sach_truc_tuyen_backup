@@ -11,7 +11,7 @@ type InfoPageLayoutProps = {
   breadcrumbItems?: BreadcrumbItem[]; 
 };
 
-// 1. Cấu hình Menu Sidebar (Đã cập nhật link sang tiếng Anh theo AllProducts.tsx)
+// 1. Cấu hình Menu Sidebar
 const SIDEBAR_MENU_ITEMS = [
   { label: "TRANG CHỦ", to: "/" },
   { label: "TẤT CẢ SẢN PHẨM", to: "/products" },
@@ -25,7 +25,7 @@ const SIDEBAR_MENU_ITEMS = [
   { label: "NOTEBOOK", to: "/products/notebook" },
 ];
 
-// 2. Cấu hình Danh mục con (Đã đồng bộ key tiếng Anh với AllProducts.tsx)
+// 2. Cấu hình Danh mục con
 const SIDEBAR_CATEGORIES = {
   skills: {
     label: "Sách kỹ năng",

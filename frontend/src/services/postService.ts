@@ -26,7 +26,6 @@ export const postService = {
     };
   },
 
-  // --- HÀM MỚI ---
   getBySlug: async (slug: string): Promise<{ success: boolean; data: Post; message?: string }> => {
     const res = await AppConfig.api.get(`${AppConfig.routes.posts}/slug/${slug}`);
     return {

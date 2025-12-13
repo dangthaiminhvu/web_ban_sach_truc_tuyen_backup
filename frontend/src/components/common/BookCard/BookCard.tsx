@@ -3,7 +3,7 @@ import { Box, Card, CardMedia, Chip, Typography } from "@mui/material";
 import BookActionButtons from "../BookActionButtons/BookActionButtons.tsx";
 import type { Book } from "../../../types/Book.ts";
 import baseImage from "../../../assets/test_product.png";
-// [NEW] Import Service
+// Import Service
 import { cartService } from "../../../services/cartService";
 import { useNavigate } from "react-router-dom";
 
@@ -13,7 +13,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
 }) => {
   const [hovered, setHovered] = useState(false);
   
-  // [NEW] Logic xử lý thêm giỏ hàng
+  // Logic xử lý thêm giỏ hàng
   const navigate = useNavigate();
   const handleAddToCart = async () => {
     try {
@@ -51,7 +51,6 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
       alert("Có lỗi xảy ra.");
     }
   };
-  // --------------------------------
 
   return (
     <Card
@@ -105,7 +104,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
             className={hovered ? "show" : ""}
             onViewDetail={() => console.log("Xem chi tiết")}
             onPreview={() => console.log("Xem nhanh")}
-            // [NEW] GẮN HÀM XỬ LÝ VÀO ĐÂY
+            // GẮN HÀM XỬ LÝ VÀO ĐÂY
             onAddToCart={handleAddToCart}
           />
         </Box>
@@ -118,8 +117,8 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
           inset: 0,
           backgroundColor: hovered ? "rgba(255,255,255,0.5)" : "transparent",
           transition: "background-color 0.3s ease",
-          zIndex: 2, // < 3 để nút nổi lên trên
-          pointerEvents: "none", // cho phép click xuyên qua nếu cần
+          zIndex: 2,
+          pointerEvents: "none",
         }}
       />
 

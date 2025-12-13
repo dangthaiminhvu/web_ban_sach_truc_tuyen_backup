@@ -14,7 +14,7 @@ const Privacy = () => {
     >
       <Box sx={{ textAlign: "justify", color: "#333" }}>
         
-        {/* 1. Mục đích */}
+        {/* Mục đích */}
         <Typography variant="h6" sx={{ fontWeight: 700, mb: 1, fontSize: "16px" }}>
           Mục đích và phạm vi thu thập
         </Typography>
@@ -25,7 +25,7 @@ const Privacy = () => {
             <li>- Các Thành viên cũng có trách nhiệm bảo mật và lưu giữ các thông tin và hoạt động sử dụng dịch vụ dưới tên đăng nhập, email và mật khẩu. Nếu có bất kì một hành vi nào vi phạm bảo mật, sử dụng trái phép của bên thứ ba, Thành viên cần báo ngay cho muimuc.vn để có biện pháp giải quyết.</li>
         </ul>
 
-        {/* 2. Phạm vi sử dụng */}
+        {/* Phạm vi sử dụng */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           Phạm vi sử dụng thông tin
         </Typography>
@@ -40,7 +40,7 @@ const Privacy = () => {
             <li>- Không ai có quyền xâm phạm thông tin thành viên trừ trường hợp có yêu cầu của cơ quan luật pháp bao gồm: Viện kiểm sát, tòa án nhân dân, cơ quan công an điều tra.</li>
         </ul>
 
-        {/* 3. Thời gian lưu trữ */}
+        {/* Thời gian lưu trữ */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           Thời gian lưu trữ thông tin
         </Typography>
@@ -48,7 +48,7 @@ const Privacy = () => {
             Thông tin cá nhân của thành viên sẽ được lưu giữ cho tới khi có yêu cầu bị hủy bỏ của Thành viên hoặc các cơ quan có thẩm quyền, còn trong mọi trường hợp, thông tin thành viên sẽ được bảo mật trên máy chủ của muimuc.vn.
         </Typography>
 
-        {/* 4. Địa chỉ */}
+        {/* Địa chỉ */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           Địa chỉ của đơn vị thu thập và quản lý thông tin
         </Typography>
@@ -59,7 +59,7 @@ const Privacy = () => {
             <li>- Liên hệ: /lien-he/index.htm</li>
         </ul>
 
-        {/* 5. Phương tiện chỉnh sửa */}
+        {/* Phương tiện chỉnh sửa */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           Phương tiện và công cụ để người dùng tiếp cận và chỉnh sửa dữ liệu cá nhân của mình
         </Typography>
@@ -67,7 +67,7 @@ const Privacy = () => {
             Thành viên có thể kiểm tra và chỉnh sửa thông tin cá nhân của mình bằng cách đăng nhập vào tài khoản và chọn mục sửa thông tin tài khoản hoặc gửi yêu cầu để muimuc.vn thực hiện việc này.
         </Typography>
 
-        {/* 6. Cam kết bảo mật */}
+        {/* Cam kết bảo mật */}
         <Typography variant="h6" sx={{ fontWeight: 700, mt: 3, mb: 1, fontSize: "16px" }}>
           Cam kết bảo mật thông tin cá nhân khách hàng
         </Typography>
