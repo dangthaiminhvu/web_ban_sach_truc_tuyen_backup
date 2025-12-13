@@ -13,7 +13,6 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
   onClick,
 }) => {
   const [hovered, setHovered] = useState(false);
-
   const { refreshCart } = useCart();
 
   // Logic xử lý thêm giỏ hàng
