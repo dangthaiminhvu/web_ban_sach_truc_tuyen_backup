@@ -32,4 +32,7 @@ export interface Book {
   publisher?: Publisher;
   author?: Author;
   bookCover?: BookCover;
+
+  isDeleted?: boolean;
+  deletedAt?: string;
 }

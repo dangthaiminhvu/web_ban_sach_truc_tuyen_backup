@@ -31,6 +31,7 @@ router.get("/", async (req, res) => {
 
     // Build dynamic match
     const matchStage = {};
+    matchStage.isDeleted = { $ne: true };
 
     // Search text fields
     if (search) {
@@ -100,6 +101,26 @@ router.get("/", async (req, res) => {
     });
   }
 });
+
+/**
+ * @route   GET /api/banners/trash/deleted
+ * @desc    Lấy danh sách banner trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("banners", "read"),
+  async (req, res) => {
+    try {
+      const banners = await Banner.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({ success: true, count: banners.length, data: banners });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route   GET /api/banners/:id
@@ -207,6 +228,37 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/banners/restore/:id
+ * @desc    Khôi phục banner
+ */
+router.patch(
+  "/restore/:id",
+  verifyToken,
+  checkPermission("banners", "update"),
+  async (req, res) => {
+    try {
+      const banner = await Banner.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: true },
+        { isDeleted: false, deletedAt: null },
+        { new: true }
+      );
+      if (!banner)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+      res.json({ success: true, message: "Đã khôi phục banner", data: banner });
+      await logService.info(
+        `User ${req.user.username} khôi phục banner ${banner._id}`,
+        req.user._id
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
  * @route   DELETE /api/banners/:id
  * @desc    Xóa banner
  */
@@ -216,7 +268,11 @@ router.delete(
   checkPermission("banners", "delete"),
   async (req, res) => {
     try {
-      const deletedBanner = await Banner.findByIdAndDelete(req.params.id);
+      const deletedBanner = await Banner.findByIdAndUpdate(
+        req.params.id,
+        { isDeleted: true, deletedAt: new Date() },
+        { new: true }
+      );
       if (!deletedBanner)
         return res
           .status(404)

@@ -23,6 +23,7 @@ router.get("/", async (req, res) => {
 
     // Build filters array and combine later so we don't lose other criteria
     const filters = [];
+    filters.push({ isDeleted: { $ne: true } });
 
     // Search text fields (global search)
     if (search) {
@@ -90,6 +91,26 @@ router.get("/", async (req, res) => {
     });
   }
 });
+
+/**
+ * @route   GET /api/publishers/trash/deleted
+ * @desc    Lấy danh sách nhà xuất bản trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("publishers", "read"),
+  async (req, res) => {
+    try {
+      const publishers = await Publisher.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({ success: true, count: publishers.length, data: publishers });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route GET /api/publishers/:id
@@ -211,6 +232,47 @@ router.put("/:id", verifyToken, async (req, res) => {
 });
 
 /**
+ * @route   PATCH /api/publishers/restore/:id
+ * @desc    Khôi phục nhà xuất bản
+ */
+router.patch("/restore/:id", verifyToken, async (req, res) => {
+  try {
+    // Logic check quyền thủ công (giữ nguyên style của bạn)
+    if (req.user.role.name !== "ADMIN") {
+      const canUpdate = req.user.role.permissions.find(
+        (p) => p.resource === "publishers"
+      )?.update;
+      if (!canUpdate)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền khôi phục" });
+    }
+
+    const publisher = await Publisher.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: true },
+      { isDeleted: false, deletedAt: null },
+      { new: true }
+    );
+    if (!publisher)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+    res.json({
+      success: true,
+      message: "Đã khôi phục nhà xuất bản",
+      data: publisher,
+    });
+    await logService.info(
+      `User ${req.user.username} khôi phục nhà xuất bản ${publisher._id}`,
+      req.user._id
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
  * @route DELETE /api/publishers/:id
  * @desc Xóa nhà xuất bản
  * @access Phụ thuộc permission "delete" của resource "publishers"
@@ -233,7 +295,10 @@ router.delete("/:id", verifyToken, async (req, res) => {
           .json({ success: false, message: "Không đủ quyền xóa" });
     }
 
-    await Publisher.findByIdAndDelete(req.params.id);
+    await Publisher.findByIdAndUpdate(req.params.id, {
+      isDeleted: true,
+      deletedAt: new Date(),
+    });
     res
       .status(200)
       .json({ success: true, message: "Xóa nhà xuất bản thành công" });

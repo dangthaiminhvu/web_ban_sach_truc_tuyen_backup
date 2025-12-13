@@ -20,6 +20,7 @@ router.get("/", async (req, res) => {
 
     // === Tất cả filter đều là field gốc → để TRƯỚC lookup (không cần lookup gì cả) ===
     const filters = [];
+    filters.push({ isDeleted: { $ne: true } });
 
     // Global search
     if (search) {
@@ -73,6 +74,26 @@ router.get("/", async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+/**
+ * @route   GET /api/book-covers/trash/deleted
+ * @desc    Lấy danh sách loại bìa trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("books", "read"),
+  async (req, res) => {
+    try {
+      const covers = await BookCover.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({ success: true, count: covers.length, data: covers });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route   GET /api/book-covers/:id
@@ -172,6 +193,41 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/book-covers/restore/:id
+ * @desc    Khôi phục loại bìa
+ */
+router.patch(
+  "/restore/:id",
+  verifyToken,
+  checkPermission("books", "update"),
+  async (req, res) => {
+    try {
+      const cover = await BookCover.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: true },
+        { isDeleted: false, deletedAt: null },
+        { new: true }
+      );
+      if (!cover)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+      res.json({
+        success: true,
+        message: "Đã khôi phục loại bìa",
+        data: cover,
+      });
+      await logService.info(
+        `User ${req.user.username} khôi phục loại bìa ${cover._id}`,
+        req.user._id
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
  * @route   DELETE /api/book-covers/:id
  * @desc    Xóa loại bìa
  */
@@ -181,7 +237,11 @@ router.delete(
   checkPermission("books", "delete"),
   async (req, res) => {
     try {
-      const deleted = await BookCover.findByIdAndDelete(req.params.id);
+      const deleted = await BookCover.findByIdAndUpdate(
+        req.params.id,
+        { isDeleted: true, deletedAt: new Date() },
+        { new: true }
+      );
 
       if (!deleted)
         return res.status(404).json({ message: "Không tìm thấy loại bìa" });

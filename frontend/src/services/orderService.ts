@@ -36,6 +36,37 @@ export const orderService = {
     };
   },
 
+  // Lấy danh sách đơn hàng trong thùng rác
+  getTrash: async (): Promise<{
+    success: boolean;
+    data: Order[];
+    count: number;
+    message?: string;
+  }> => {
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.orders}/trash/deleted`
+    );
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      count: res.data?.count || 0,
+    };
+  },
+
+  // Khôi phục đơn hàng
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; data?: Order; message?: string }> => {
+    const res = await AppConfig.api.patch(
+      `${AppConfig.routes.orders}/restore/${id}`
+    );
+    return {
+      success: true,
+      data: res.data.data,
+      message: res.data.message,
+    };
+  },
+
   getById: async (
     id: string
   ): Promise<{ success: boolean; data: Order; message?: string }> => {

@@ -28,6 +28,7 @@ router.get("/", async (req, res) => {
 
     // Danh sách các điều kiện lọc (dùng mảng cho gọn)
     const filters = [];
+    filters.push({ isDeleted: { $ne: true } });
 
     // === 1. Xử lý Search (QUAN TRỌNG) ===
     if (search) {
@@ -107,6 +108,27 @@ router.get("/", async (req, res) => {
     });
   }
 });
+
+/**
+ * @route   GET /api/authors/trash/deleted
+ * @desc    Lấy danh sách tác giả trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("authors", "read"),
+  async (req, res) => {
+    try {
+      // Override middleware bằng cách query trực tiếp
+      const authors = await Author.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({ success: true, data: authors });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route   GET /api/authors/:id
@@ -219,6 +241,41 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/authors/restore/:id
+ * @desc    Khôi phục tác giả
+ */
+router.patch(
+  "/restore/:id",
+  verifyToken,
+  checkPermission("authors", "update"),
+  async (req, res) => {
+    try {
+      const author = await Author.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: true },
+        { isDeleted: false, deletedAt: null },
+        { new: true }
+      );
+      if (!author)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+      res.json({
+        success: true,
+        message: "Đã khôi phục tác giả",
+        data: author,
+      });
+      await logService.info(
+        `User ${req.user.username} khôi phục tác giả ${author._id}`,
+        req.user._id
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
  * @route   DELETE /api/authors/:id
  * @desc    Xóa tác giả
  */
@@ -228,7 +285,11 @@ router.delete(
   checkPermission("authors", "delete"),
   async (req, res) => {
     try {
-      const deletedAuthor = await Author.findByIdAndDelete(req.params.id);
+      const deletedAuthor = await Author.findByIdAndUpdate(
+        req.params.id,
+        { isDeleted: true, deletedAt: new Date() },
+        { new: true }
+      );
       if (!deletedAuthor)
         return res
           .status(404)

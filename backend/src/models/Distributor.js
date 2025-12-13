@@ -13,8 +13,17 @@ const DistributorSchema = new mongoose.Schema(
     email: String,
     contactPerson: String,
     status: { type: String, enum: ["ACTIVE", "INACTIVE"], default: "ACTIVE" },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+DistributorSchema.pre(/^find/, function (next) {
+  if (this.getFilter().isDeleted === undefined) {
+    this.where({ isDeleted: false });
+  }
+  next();
+});
 
 export default mongoose.model("Distributor", DistributorSchema);

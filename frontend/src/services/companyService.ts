@@ -2,15 +2,69 @@ import { AppConfig } from "../config/appConfig";
 import type { Company } from "../types/Company";
 
 export const companyService = {
-  getAll: async (): Promise<{
+  get: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      name?: string;
+      taxCode?: string;
+      description?: string;
+      storeAddress?: string;
+      mainPhone?: string;
+      mainEmail?: string;
+      status?: string;
+    }
+  ): Promise<{ success: boolean; data: Company[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
+
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.companies}${query}`
+    );
+
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      totalCount: res.data.totalCount ?? 0,
+    };
+  },
+
+  // Lấy danh sách công ty trong thùng rác
+  getTrash: async (): Promise<{
     success: boolean;
     data: Company[];
+    count: number;
     message?: string;
   }> => {
-    const res = await AppConfig.api.get(AppConfig.routes.companies);
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.companies}/trash/deleted`
+    );
     return {
       success: res.data?.success ?? true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
+      count: res.data?.count || 0,
+      message: res.data?.message,
+    };
+  },
+
+  // Khôi phục công ty
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; data?: Company; message?: string }> => {
+    const res = await AppConfig.api.patch(
+      `${AppConfig.routes.companies}/restore/${id}`
+    );
+    return {
+      success: res.data?.success ?? true,
+      data: res.data?.data,
       message: res.data?.message,
     };
   },
@@ -61,41 +115,6 @@ export const companyService = {
     return {
       success: res.data?.success ?? true,
       message: res.data?.message,
-    };
-  },
-
-  get: async (
-    page = 0,
-    pageSize = 10,
-    filters?: {
-      search?: string;
-      name?: string;
-      taxCode?: string;
-      description?: string;
-      storeAddress?: string;
-      mainPhone?: string;
-      mainEmail?: string;
-      status?: string;
-    }
-  ): Promise<{ success: boolean; data: Company[]; totalCount: number }> => {
-    let query = `?page=${page}&pageSize=${pageSize}`;
-    if (filters) {
-      for (const key in filters) {
-        const value = filters[key as keyof typeof filters];
-        if (value !== undefined && value !== null && value !== "") {
-          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
-        }
-      }
-    }
-
-    const res = await AppConfig.api.get(
-      `${AppConfig.routes.companies}${query}`
-    );
-
-    return {
-      success: true,
-      data: Array.isArray(res.data?.data) ? res.data.data : [],
-      totalCount: res.data.totalCount ?? 0,
     };
   },
 };

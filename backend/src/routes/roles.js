@@ -40,6 +40,7 @@ router.get("/", ...adminOnly, async (req, res) => {
 
     // Kết hợp search + column filters
     const filters = [];
+    filters.push({ isDeleted: { $ne: true } });
 
     // search text
     if (search) {
@@ -91,6 +92,19 @@ router.get("/", ...adminOnly, async (req, res) => {
     await logService.error(`Lỗi khi xem danh sách roles`, null, {
       error: err.message,
     });
+  }
+});
+
+/**
+ * @route   GET /api/roles/trash/deleted
+ * @desc    Lấy danh sách Role trong thùng rác
+ */
+router.get("/trash/deleted", ...adminOnly, async (req, res) => {
+  try {
+    const roles = await Role.find({ isDeleted: true }).sort({ deletedAt: -1 });
+    res.json({ success: true, count: roles.length, data: roles });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 
@@ -195,21 +209,65 @@ router.put("/:id", ...adminOnly, async (req, res) => {
 });
 
 /**
- * @route DELETE /api/roles/:id
- * @desc Xóa role
- * @access ADMIN
+ * @route   PATCH /api/roles/restore/:id
+ * @desc    Khôi phục Role
+ */
+router.patch("/restore/:id", ...adminOnly, async (req, res) => {
+  try {
+    const role = await Role.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: true },
+      { isDeleted: false, deletedAt: null },
+      { new: true }
+    );
+    if (!role)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+    res.json({ success: true, message: "Đã khôi phục Role", data: role });
+    await logService.info(
+      `User ${req.user.username} khôi phục Role ${role._id}`,
+      req.user._id
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
+ * @route   DELETE /api/roles/:id
+ * @desc    Xóa role (Soft Delete)
+ * @access  ADMIN
  */
 router.delete("/:id", ...adminOnly, async (req, res) => {
   try {
-    const deletedRole = await Role.findByIdAndDelete(req.params.id);
-    if (!deletedRole)
+    // 1. Tìm role cần xóa trước
+    const roleToDelete = await Role.findById(req.params.id);
+
+    if (!roleToDelete) {
       return res
         .status(404)
         .json({ success: false, message: "Role không tồn tại" });
+    }
+
+    // === 2. CHỐT CHẶN BẢO VỆ ADMIN  ===
+    if (roleToDelete.name === "ADMIN") {
+      return res.status(400).json({
+        success: false,
+        message: "Không thể xóa Role ADMIN hệ thống!",
+      });
+    }
+
+    // 3. Thực hiện xóa mềm
+    // (Lưu ý: không cần findByIdAndUpdate nữa vì đã find ở bước 1 rồi)
+    roleToDelete.isDeleted = true;
+    roleToDelete.deletedAt = new Date();
+    await roleToDelete.save();
 
     res.status(200).json({ success: true, message: "Xóa role thành công" });
+
     await logService.info(
-      `User ${req.user.username} xóa role ${req.params.id}`,
+      `User ${req.user.username} xóa role ${roleToDelete.name}`,
       req.user._id
     );
   } catch (err) {

@@ -43,6 +43,34 @@ export const bannerService = {
     };
   },
 
+  // Lấy danh sách banner trong thùng rác
+  getTrash: async (): Promise<{
+    success: boolean;
+    data: Banner[];
+    count: number;
+    message?: string;
+  }> => {
+    // Lưu ý: Đảm bảo BANNER_URL trỏ đúng tới /api/banners
+    const res = await AppConfig.api.get(`${BANNER_URL}/trash/deleted`);
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      count: res.data?.count || 0,
+    };
+  },
+
+  // Khôi phục banner từ thùng rác
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; data?: Banner; message?: string }> => {
+    const res = await AppConfig.api.patch(`${BANNER_URL}/restore/${id}`);
+    return {
+      success: true,
+      data: res.data.data,
+      message: res.data.message,
+    };
+  },
+
   // Lấy chi tiết 1 banner
   getById: async (id: string) => {
     const res = await AppConfig.api.get(`${BANNER_URL}/${id}`);

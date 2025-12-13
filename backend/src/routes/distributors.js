@@ -40,11 +40,7 @@ const router = express.Router();
  *
  * @access  Không yêu cầu quyền.
  */
-/**
- * @route   GET /api/distributors
- * @desc    Lấy danh sách nhà phân phối + lọc động + phân trang
- * @access  Private (tùy bạn thêm verifyToken + permission nếu cần)
- */
+
 router.get("/", async (req, res) => {
   try {
     const {
@@ -63,6 +59,7 @@ router.get("/", async (req, res) => {
 
     // === 1. Filter TRƯỚC lookup (chỉ dùng field gốc của Distributor) ===
     const preLookupFilters = [];
+    preLookupFilters.push({ isDeleted: { $ne: true } });
 
     // Global search
     if (search) {
@@ -162,6 +159,30 @@ router.get("/", async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+/**
+ * @route   GET /api/distributors/trash/deleted
+ * @desc    Lấy danh sách distributor trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("distributors", "read"),
+  async (req, res) => {
+    try {
+      const distributors = await Distributor.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({
+        success: true,
+        count: distributors.length,
+        data: distributors,
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route   GET /api/distributors/:id
@@ -282,6 +303,47 @@ router.put("/:id", verifyToken, async (req, res) => {
       req.user?._id,
       { error: err.message, payload: req.body }
     );
+  }
+});
+
+/**
+ * @route   PATCH /api/distributors/restore/:id
+ * @desc    Khôi phục distributor
+ */
+router.patch("/restore/:id", verifyToken, async (req, res) => {
+  try {
+    // Logic check quyền thủ công giống code cũ của bạn
+    if (req.user.role.name !== "ADMIN") {
+      const canUpdate = req.user.role.permissions.find(
+        (p) => p.resource === "distributors"
+      )?.update;
+      if (!canUpdate)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền khôi phục" });
+    }
+
+    const distributor = await Distributor.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: true },
+      { isDeleted: false, deletedAt: null },
+      { new: true }
+    );
+    if (!distributor)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+    res.json({
+      success: true,
+      message: "Đã khôi phục distributor",
+      data: distributor,
+    });
+    await logService.info(
+      `User ${req.user.username} khôi phục distributor ${distributor._id}`,
+      req.user._id
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

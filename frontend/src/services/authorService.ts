@@ -57,4 +57,35 @@ export const authorService = {
       totalCount: res.data.totalCount ?? 0,
     };
   },
+
+  // Lấy danh sách tác giả trong thùng rác
+  getTrash: async (): Promise<{
+    success: boolean;
+    data: Author[];
+    count: number;
+    message?: string;
+  }> => {
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.authors}/trash/deleted`
+    );
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      count: res.data?.count || 0,
+    };
+  },
+
+  // Khôi phục tác giả
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; data?: Author; message?: string }> => {
+    const res = await AppConfig.api.patch(
+      `${AppConfig.routes.authors}/restore/${id}`
+    );
+    return {
+      success: true,
+      data: res.data.data,
+      message: res.data.message,
+    };
+  },
 };

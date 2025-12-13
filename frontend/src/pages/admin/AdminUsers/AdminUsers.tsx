@@ -90,7 +90,7 @@ const AdminUsers: React.FC = () => {
   useEffect(() => {
     const loadRoles = async () => {
       try {
-        const res = await roleService.getAll();
+        const res = await roleService.get();
         if (res.success) setRoles(res.data);
       } catch (err) {
         console.error("Lỗi tải roles:", err);

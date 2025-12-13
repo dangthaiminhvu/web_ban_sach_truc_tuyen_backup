@@ -21,6 +21,7 @@ router.get("/", async (req, res) => {
 
     // === 1. Filter TRƯỚC lookup (field gốc của Branch) ===
     const preLookupFilters = [];
+    preLookupFilters.push({ isDeleted: { $ne: true } });
 
     // Global search
     if (search) {
@@ -107,6 +108,26 @@ router.get("/", async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+/**
+ * @route   GET /api/branches/trash/deleted
+ * @desc    Lấy danh sách chi nhánh trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("branches", "read"),
+  async (req, res) => {
+    try {
+      const branches = await Branch.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({ success: true, count: branches.length, data: branches });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route   GET /api/branches/:id
@@ -213,6 +234,41 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/branches/restore/:id
+ * @desc    Khôi phục chi nhánh
+ */
+router.patch(
+  "/restore/:id",
+  verifyToken,
+  checkPermission("branches", "update"),
+  async (req, res) => {
+    try {
+      const branch = await Branch.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: true },
+        { isDeleted: false, deletedAt: null },
+        { new: true }
+      );
+      if (!branch)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+      res.json({
+        success: true,
+        message: "Đã khôi phục chi nhánh",
+        data: branch,
+      });
+      await logService.info(
+        `User ${req.user.username} khôi phục chi nhánh ${branch._id}`,
+        req.user._id
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
  * @route   DELETE /api/branches/:id
  * @desc    Xóa chi nhánh
  */
@@ -222,7 +278,11 @@ router.delete(
   checkPermission("branches", "delete"),
   async (req, res) => {
     try {
-      const deletedBranch = await Branch.findByIdAndDelete(req.params.id);
+      const deletedBranch = await Branch.findByIdAndUpdate(
+        req.params.id,
+        { isDeleted: true, deletedAt: new Date() },
+        { new: true }
+      );
       if (!deletedBranch)
         return res
           .status(404)

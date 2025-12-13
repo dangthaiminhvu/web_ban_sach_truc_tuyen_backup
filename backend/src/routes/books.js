@@ -52,6 +52,8 @@ router.get("/", async (req, res) => {
     // === 1. Filter TRƯỚC lookup (chỉ dùng field gốc của Book) ===
     const preLookupFilters = [];
 
+    preLookupFilters.push({ isDeleted: false });
+
     // Global search trên title + tags
     if (search) {
       preLookupFilters.push({
@@ -233,6 +235,40 @@ router.get("/list-filter", async (req, res) => {
 });
 
 /**
+ * @route   GET /api/books/trash/deleted-books
+ * @desc    Lấy danh sách sách trong thùng rác
+ * @access  Admin/Manager
+ * @note    PHẢI ĐẶT TRƯỚC route /:id
+ */
+router.get(
+  "/trash/deleted-books",
+  verifyToken,
+  checkPermission("books", "read"), // Hoặc check role admin tùy logic bạn
+  async (req, res) => {
+    try {
+      // 1. Query trực tiếp isDeleted: true để override middleware
+      const deletedBooks = await Book.find({ isDeleted: true })
+        .populate("authorId", "firstName lastName") // Để hiện tên thay vì ID
+        .populate("publisherId", "name")
+        .populate("bookTypeId", "name")
+        .sort({ deletedAt: -1 }) // Sách mới xóa hiện lên đầu
+        .lean(); // Dùng lean() cho nhẹ nếu chỉ để hiển thị
+
+      res.json({
+        success: true,
+        count: deletedBooks.length,
+        data: deletedBooks,
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác`, req.user?._id, {
+        error: err.message,
+      });
+    }
+  }
+);
+
+/**
  * @route   GET /api/books/:id
  * @desc    Lấy chi tiết 1 sách
  */
@@ -408,8 +444,52 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/books/restore/:id
+ * @desc    Khôi phục sách đã xóa
+ */
+router.patch(
+  "/restore/:id",
+  verifyToken,
+  checkPermission("books", "update"), // Coi như là một hành động update
+  async (req, res) => {
+    try {
+      // Cần truyền isDeleted: true vào query update để middleware tìm thấy nó
+      // Vì middleware mặc định đang ẩn nó đi
+      const restoredBook = await Book.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: true },
+        {
+          isDeleted: false,
+          deletedAt: null,
+        },
+        { new: true }
+      );
+
+      if (!restoredBook) {
+        return res.status(404).json({
+          success: false,
+          message: "Không tìm thấy sách trong thùng rác",
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Khôi phục sách thành công",
+        data: restoredBook,
+      });
+
+      await logService.info(
+        `User ${req.user.username} khôi phục sách ${restoredBook._id}`,
+        req.user._id
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
  * @route   DELETE /api/books/:id
- * @desc    Xóa sách
+ * @desc    Xóa mềm sách (Soft Delete)
  */
 router.delete(
   "/:id",
@@ -417,12 +497,22 @@ router.delete(
   checkPermission("books", "delete"),
   async (req, res) => {
     try {
-      const deletedBook = await Book.findByIdAndDelete(req.params.id);
+      const deletedBook = await Book.findByIdAndUpdate(
+        req.params.id,
+        {
+          isDeleted: true,
+          deletedAt: new Date(),
+        },
+        { new: true } // Trả về document sau khi update (để log)
+      );
+
       if (!deletedBook)
         return res.status(404).json({ message: "Không tìm thấy sách" });
-      res.json({ message: "Xóa sách thành công" });
+
+      res.json({ message: "Xóa sách thành công (Soft Delete)" });
+
       await logService.info(
-        `User ${req.user.username} xóa sách ${deletedBook._id}`,
+        `User ${req.user.username} xóa mềm sách ${deletedBook._id}`,
         req.user._id
       );
     } catch (err) {

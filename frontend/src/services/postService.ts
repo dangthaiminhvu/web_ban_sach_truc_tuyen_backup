@@ -2,15 +2,73 @@ import { AppConfig } from "../config/appConfig";
 import type { Post } from "../types/Post";
 
 export const postService = {
-  getAll: async (): Promise<{
+  get: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      title?: string;
+      slug?: string;
+      status?: string;
+      type?: string;
+      authorName?: string;
+      minCreatedAt?: string;
+      maxCreatedAt?: string;
+      minUpdatedAt?: string;
+      maxUpdatedAt?: string;
+    }
+  ): Promise<{ success: boolean; data: Post[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          // Thêm String(value) để đảm bảo không lỗi khi encode
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(
+            String(value)
+          )}`;
+        }
+      }
+    }
+
+    const res = await AppConfig.api.get(`${AppConfig.routes.posts}${query}`);
+
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      totalCount: res.data.totalCount ?? 0,
+    };
+  },
+
+  // Lấy danh sách bài viết trong thùng rác
+  getTrash: async (): Promise<{
     success: boolean;
     data: Post[];
+    count: number;
     message?: string;
   }> => {
-    const res = await AppConfig.api.get(AppConfig.routes.posts);
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.posts}/trash/deleted`
+    );
     return {
       success: res.data?.success ?? true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
+      count: res.data?.count || 0,
+      message: res.data?.message,
+    };
+  },
+
+  // Khôi phục bài viết
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; data?: Post; message?: string }> => {
+    const res = await AppConfig.api.patch(
+      `${AppConfig.routes.posts}/restore/${id}`
+    );
+    return {
+      success: res.data?.success ?? true,
+      data: res.data?.data,
       message: res.data?.message,
     };
   },
@@ -72,45 +130,6 @@ export const postService = {
     return {
       success: res.data?.success ?? true,
       message: res.data?.message,
-    };
-  },
-
-  get: async (
-    page = 0,
-    pageSize = 10,
-    filters?: {
-      search?: string;
-      title?: string;
-      slug?: string;
-      status?: string;
-      type?: string;
-      authorName?: string;
-      minCreatedAt?: string;
-      maxCreatedAt?: string;
-      minUpdatedAt?: string;
-      maxUpdatedAt?: string;
-    }
-  ): Promise<{ success: boolean; data: Post[]; totalCount: number }> => {
-    let query = `?page=${page}&pageSize=${pageSize}`;
-
-    if (filters) {
-      for (const key in filters) {
-        const value = filters[key as keyof typeof filters];
-        if (value !== undefined && value !== null && value !== "") {
-          // Thêm String(value) để đảm bảo không lỗi khi encode
-          query += `&${encodeURIComponent(key)}=${encodeURIComponent(
-            String(value)
-          )}`;
-        }
-      }
-    }
-
-    const res = await AppConfig.api.get(`${AppConfig.routes.posts}${query}`);
-
-    return {
-      success: true,
-      data: Array.isArray(res.data?.data) ? res.data.data : [],
-      totalCount: res.data.totalCount ?? 0,
     };
   },
 };

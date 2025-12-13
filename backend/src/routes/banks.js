@@ -33,6 +33,7 @@ router.get(
 
       // Build dynamic match
       const matchStage = {};
+      matchStage.isDeleted = { $ne: true };
 
       // Search text fields
       if (search) {
@@ -121,6 +122,26 @@ router.get(
       await logService.error(`Lỗi khi xem danh sách ngân hàng`, null, {
         error: err.message,
       });
+    }
+  }
+);
+
+/**
+ * @route   GET /api/banks/trash/deleted
+ * @desc    Lấy danh sách ngân hàng trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("banks", "read"),
+  async (req, res) => {
+    try {
+      const banks = await Bank.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({ success: true, count: banks.length, data: banks });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
     }
   }
 );
@@ -240,6 +261,41 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/banks/restore/:id
+ * @desc    Khôi phục ngân hàng
+ */
+router.patch(
+  "/restore/:id",
+  verifyToken,
+  checkPermission("banks", "update"),
+  async (req, res) => {
+    try {
+      const bank = await Bank.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: true },
+        { isDeleted: false, deletedAt: null },
+        { new: true }
+      );
+      if (!bank)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+      res.json({
+        success: true,
+        message: "Đã khôi phục ngân hàng",
+        data: bank,
+      });
+      await logService.info(
+        `User ${req.user.username} khôi phục ngân hàng ${bank._id}`,
+        req.user._id
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
  * @route   DELETE /api/banks/:id
  * @desc    Xóa ngân hàng
  */
@@ -249,7 +305,11 @@ router.delete(
   checkPermission("banks", "delete"),
   async (req, res) => {
     try {
-      const deletedBank = await Bank.findByIdAndDelete(req.params.id);
+      const deletedBank = await Bank.findByIdAndUpdate(
+        req.params.id,
+        { isDeleted: true, deletedAt: new Date() },
+        { new: true }
+      );
       if (!deletedBank)
         return res
           .status(404)

@@ -51,10 +51,23 @@ const BookSchema = new mongoose.Schema(
     price: { type: Number, required: true },
     oldPrice: Number,
     discount: Number,
+
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
 BookSchema.index({ title: "text", description: "text" });
+
+const NOT_DELETED_QUERY = { isDeleted: false };
+
+BookSchema.pre(/^find/, function (next) {
+  // Nếu trong query gốc chưa có điều kiện isDeleted, thì gán mặc định là false
+  if (this.getFilter().isDeleted === undefined) {
+    this.where(NOT_DELETED_QUERY);
+  }
+  next();
+});
 
 export default mongoose.model("Book", BookSchema);

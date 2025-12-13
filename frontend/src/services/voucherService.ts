@@ -4,52 +4,6 @@ import { AppConfig } from "../config/appConfig";
 const VOUCHER_URL = AppConfig.routes.voucher; // "/vouchers"
 
 export const voucherService = {
-  // Lấy danh sách tất cả voucher
-  getAll: async () => {
-    const res = await AppConfig.api.get(VOUCHER_URL);
-    return res.data; // { success, count, data }
-  },
-
-  // Lấy chi tiết 1 voucher
-  getById: async (id: string) => {
-    const res = await AppConfig.api.get(`${VOUCHER_URL}/${id}`);
-    return res.data; // { success, data }
-  },
-
-  // Tạo mới voucher (chỉ ADMIN)
-  create: async (
-    data: Pick<
-      Voucher,
-      | "code"
-      | "description"
-      | "discountType"
-      | "discountValue"
-      | "minOrderAmount"
-      | "maxDiscount"
-      | "startDate"
-      | "endDate"
-      | "quantity"
-      | "usageLimit"
-      | "status"
-      | "isActive"
-    >
-  ) => {
-    const res = await AppConfig.api.post(VOUCHER_URL, data);
-    return res.data; // { success, message, data }
-  },
-
-  // Cập nhật voucher (chỉ ADMIN)
-  update: async (id: string, data: Partial<Voucher>) => {
-    const res = await AppConfig.api.put(`${VOUCHER_URL}/${id}`, data);
-    return res.data; // { success, message, data }
-  },
-
-  // Xóa voucher (chỉ ADMIN)
-  delete: async (id: string) => {
-    const res = await AppConfig.api.delete(`${VOUCHER_URL}/${id}`);
-    return res.data; // { success, message }
-  },
-
   // Lấy danh sách voucher phân trang
   get: async (
     page = 0,
@@ -100,5 +54,73 @@ export const voucherService = {
       data: Array.isArray(res.data?.data) ? res.data.data : [],
       totalCount: res.data.totalCount ?? 0,
     };
+  },
+
+  // Lấy danh sách voucher trong thùng rác
+  getTrash: async (): Promise<{
+    success: boolean;
+    data: Voucher[];
+    count: number;
+    message?: string;
+  }> => {
+    const res = await AppConfig.api.get(`${VOUCHER_URL}/trash/deleted`);
+    return {
+      success: res.data?.success ?? true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      count: res.data?.count || 0,
+      message: res.data?.message,
+    };
+  },
+
+  // Khôi phục voucher
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; data?: Voucher; message?: string }> => {
+    const res = await AppConfig.api.patch(`${VOUCHER_URL}/restore/${id}`);
+    return {
+      success: res.data?.success ?? true,
+      data: res.data?.data,
+      message: res.data?.message,
+    };
+  },
+
+  // Lấy chi tiết 1 voucher
+  getById: async (id: string) => {
+    const res = await AppConfig.api.get(`${VOUCHER_URL}/${id}`);
+    return res.data; // { success, data }
+  },
+
+  // Tạo mới voucher (chỉ ADMIN)
+  create: async (
+    data: Pick<
+      Voucher,
+      | "code"
+      | "description"
+      | "discountType"
+      | "discountValue"
+      | "minOrderAmount"
+      | "maxDiscount"
+      | "startDate"
+      | "endDate"
+      | "quantity"
+      | "usageLimit"
+      | "status"
+      | "isActive"
+    >
+  ) => {
+    const res = await AppConfig.api.post(VOUCHER_URL, data);
+    return res.data; // { success, message, data }
+  },
+
+  // Cập nhật voucher (chỉ ADMIN)
+  update: async (id: string, data: Partial<Voucher>) => {
+    const res = await AppConfig.api.put(`${VOUCHER_URL}/${id}`, data);
+    return res.data; // { success, message, data }
+  },
+
+  // Xóa voucher (chỉ ADMIN)
+  delete: async (id: string) => {
+    const res = await AppConfig.api.delete(`${VOUCHER_URL}/${id}`);
+    return res.data; // { success, message }
   },
 };

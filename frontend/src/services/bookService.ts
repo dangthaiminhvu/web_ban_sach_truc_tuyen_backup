@@ -125,10 +125,42 @@ export const bookService = {
     return { success: true, data: res.data.data || res.data };
   },
 
+  // Hàm này gọi API DELETE, backend sẽ xử lý là Soft Delete (isDeleted = true)
   delete: async (
     id: string
   ): Promise<{ success: boolean; message?: string }> => {
     const res = await AppConfig.api.delete(`${AppConfig.routes.books}/${id}`);
     return { success: true, message: res.data.message };
+  },
+
+  // Lấy danh sách sách trong thùng rác
+  getTrash: async (): Promise<{
+    success: boolean;
+    data: Book[];
+    count: number;
+    message?: string;
+  }> => {
+    const res = await AppConfig.api.get(
+      `${AppConfig.routes.books}/trash/deleted-books`
+    );
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      count: res.data?.count || 0,
+    };
+  },
+
+  // Khôi phục sách từ thùng rác
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; data?: Book; message?: string }> => {
+    const res = await AppConfig.api.patch(
+      `${AppConfig.routes.books}/restore/${id}`
+    );
+    return {
+      success: true,
+      data: res.data.data,
+      message: res.data.message,
+    };
   },
 };

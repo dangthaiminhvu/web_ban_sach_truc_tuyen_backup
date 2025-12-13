@@ -35,6 +35,7 @@ router.get("/", async (req, res) => {
 
     // Build filters array and combine later so we don't lose other criteria
     const filters = [];
+    filters.push({ isDeleted: { $ne: true } });
 
     // Search text fields (global search)
     if (search) {
@@ -133,6 +134,26 @@ router.get("/", async (req, res) => {
     });
   }
 });
+
+/**
+ * @route   GET /api/posts/trash/deleted
+ * @desc    Lấy danh sách bài viết trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("posts", "read"),
+  async (req, res) => {
+    try {
+      const posts = await Post.find({ isDeleted: true })
+        .populate("authorId", "firstName lastName username")
+        .sort({ deletedAt: -1 });
+      res.json({ success: true, count: posts.length, data: posts });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route GET /api/posts/slug/:slug
@@ -300,6 +321,43 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/posts/restore/:id
+ * @desc    Khôi phục bài viết
+ */
+router.patch("/restore/:id", verifyToken, async (req, res) => {
+  try {
+    // Logic check quyền thủ công (giữ nguyên style của bạn)
+    if (req.user.role.name !== "ADMIN") {
+      const canUpdate = req.user.role.permissions.find(
+        (p) => p.resource === "posts"
+      )?.update;
+      if (!canUpdate)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền khôi phục" });
+    }
+
+    const post = await Post.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: true },
+      { isDeleted: false, deletedAt: null },
+      { new: true }
+    );
+    if (!post)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+    res.json({ success: true, message: "Đã khôi phục bài viết", data: post });
+    await logService.info(
+      `User ${req.user.username} khôi phục bài viết ${post._id}`,
+      req.user._id
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
  * @route DELETE /api/posts/:id
  * @desc Xóa bài viết
  * @access Phụ thuộc permission "delete" của resource "posts"
@@ -322,7 +380,10 @@ router.delete("/:id", verifyToken, async (req, res) => {
           .json({ success: false, message: "Không đủ quyền xóa" });
     }
 
-    await Post.findByIdAndDelete(req.params.id);
+    await Post.findByIdAndUpdate(req.params.id, {
+      isDeleted: true,
+      deletedAt: new Date(),
+    });
     res.status(200).json({ success: true, message: "Xóa bài viết thành công" });
     await logService.info(
       `User ${req.user.username} xóa bài viết ${req.params.id}`,

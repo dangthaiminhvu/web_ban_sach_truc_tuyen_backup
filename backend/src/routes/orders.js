@@ -40,6 +40,7 @@ router.get("/", verifyToken, async (req, res) => {
 
     // === 1. Các filter TRƯỚC lookup (chỉ dùng field gốc của Order) ===
     const preLookupFilters = [];
+    preLookupFilters.push({ isDeleted: { $ne: true } });
 
     // Nếu không phải admin → chỉ lấy đơn của chính mình
     if (!hasAdminAccess) {
@@ -175,6 +176,27 @@ router.get("/", verifyToken, async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+/**
+ * @route   GET /api/orders/trash/deleted
+ * @desc    Lấy danh sách đơn hàng trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("orders", "read"),
+  async (req, res) => {
+    try {
+      const orders = await Order.find({ isDeleted: true })
+        .populate("accountId", "username email firstName lastName") // Populate để biết đơn của ai
+        .sort({ deletedAt: -1 });
+
+      res.json({ success: true, count: orders.length, data: orders });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route   GET /api/orders/:id
@@ -488,6 +510,49 @@ router.put(
     }
   }
 );
+
+/**
+ * @route   PATCH /api/orders/restore/:id
+ * @desc    Khôi phục đơn hàng
+ */
+router.patch("/restore/:id", verifyToken, async (req, res) => {
+  try {
+    // Check quyền (Admin hoặc Manager mới được khôi phục đơn)
+    const canRestore =
+      req.user.role.name === "ADMIN" ||
+      req.user.role.permissions.some(
+        (p) => p.resource === "orders" && p.update
+      );
+
+    if (!canRestore) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Không đủ quyền khôi phục đơn hàng" });
+    }
+
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: true },
+      { isDeleted: false, deletedAt: null },
+      { new: true }
+    );
+
+    if (!order)
+      return res
+        .status(404)
+        .json({
+          success: false,
+          message: "Không tìm thấy đơn trong thùng rác",
+        });
+
+    res.json({ success: true, message: "Đã khôi phục đơn hàng", data: order });
+    await logService.info(
+      `User ${req.user.username} khôi phục đơn hàng ${order._id}`,
+      req.user._id
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 
 /**
  * @route   DELETE /api/orders/:id

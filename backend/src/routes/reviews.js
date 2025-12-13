@@ -30,6 +30,7 @@ router.get("/", async (req, res) => {
 
     // === 1. Filter TRƯỚC lookup (chỉ dùng field gốc của Review) → dùng được index ===
     const preLookupFilters = [];
+    preLookupFilters.push({ isDeleted: { $ne: true } });
 
     // Global search trên comment (field gốc)
     if (search) {
@@ -149,6 +150,28 @@ router.get("/", async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+/**
+ * @route   GET /api/reviews/trash/deleted
+ * @desc    Lấy danh sách đánh giá trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("reviews", "read"),
+  async (req, res) => {
+    try {
+      const reviews = await Review.find({ isDeleted: true })
+        .populate("bookId", "title")
+        .populate("accountId", "firstName lastName username")
+        .sort({ deletedAt: -1 });
+
+      res.json({ success: true, count: reviews.length, data: reviews });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route GET /api/reviews/:id
@@ -277,6 +300,51 @@ router.put("/:id", verifyToken, async (req, res) => {
 });
 
 /**
+ * @route   PATCH /api/reviews/restore/:id
+ * @desc    Khôi phục đánh giá
+ */
+router.patch("/restore/:id", verifyToken, async (req, res) => {
+  try {
+    const review = await Review.findOne({
+      _id: req.params.id,
+      isDeleted: true,
+    });
+    if (!review)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+    // Check quyền: Admin hoặc Chính chủ mới được khôi phục
+    if (
+      req.user.role.name !== "ADMIN" &&
+      review.accountId.toString() !== req.user._id.toString()
+    ) {
+      // Nếu không phải chính chủ, check quyền update của role
+      const canUpdate = req.user.role.permissions.find(
+        (p) => p.resource === "reviews"
+      )?.update;
+      if (!canUpdate)
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền khôi phục" });
+    }
+
+    // Thực hiện khôi phục
+    review.isDeleted = false;
+    review.deletedAt = null;
+    await review.save();
+
+    res.json({ success: true, message: "Đã khôi phục đánh giá", data: review });
+    await logService.info(
+      `User ${req.user.username} khôi phục đánh giá ${review._id}`,
+      req.user._id
+    );
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
  * @route DELETE /api/reviews/:id
  * @desc Xóa đánh giá
  * @access Owner hoặc dựa trên permission "delete"
@@ -302,7 +370,10 @@ router.delete("/:id", verifyToken, async (req, res) => {
           .json({ success: false, message: "Không có quyền xóa đánh giá này" });
     }
 
-    await review.deleteOne();
+    review.isDeleted = true;
+    review.deletedAt = new Date();
+    await review.save();
+
     res.status(200).json({ success: true, message: "Xóa đánh giá thành công" });
     await logService.info(
       `User ${req.user.username} xóa đánh giá ${req.params.id}`,

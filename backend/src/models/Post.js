@@ -31,8 +31,17 @@ const PostSchema = new mongoose.Schema(
         "OTHER ACTIVITIES",
       ],
     },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+PostSchema.pre(/^find/, function (next) {
+  if (this.getFilter().isDeleted === undefined) {
+    this.where({ isDeleted: false });
+  }
+  next();
+});
 
 export default mongoose.model("Post", PostSchema);

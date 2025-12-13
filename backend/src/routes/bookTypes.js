@@ -9,11 +9,6 @@ const router = express.Router();
 
 /**
  * @route   GET /api/book-types
- * @desc    Lấy danh sách loại sách + hỗ trợ tìm tên cha
- * @access  Protected (nên thêm verifyToken nếu cần)
- */
-/**
- * @route   GET /api/book-types
  * @desc    Lấy danh sách loại sách + hỗ trợ tìm tên cha + search tiếng Việt chuẩn
  */
 router.get("/", async (req, res) => {
@@ -24,6 +19,7 @@ router.get("/", async (req, res) => {
 
     // === 1. Filter TRƯỚC lookup (Chỉ lọc các field tĩnh khác nếu có, KHÔNG lọc search ở đây) ===
     const preLookupFilters = [];
+    preLookupFilters.push({ isDeleted: { $ne: true } });
 
     const preMatch =
       preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
@@ -161,6 +157,26 @@ router.get("/tree", async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 });
+
+/**
+ * @route   GET /api/book-types/trash/deleted
+ * @desc    Lấy danh sách loại sách trong thùng rác
+ */
+router.get(
+  "/trash/deleted",
+  verifyToken,
+  checkPermission("book-types", "read"),
+  async (req, res) => {
+    try {
+      const types = await BookType.find({ isDeleted: true }).sort({
+        deletedAt: -1,
+      });
+      res.json({ success: true, count: types.length, data: types });
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
 
 /**
  * @route   GET /api/book-types/by-slug/:slug
@@ -312,6 +328,41 @@ router.put(
 );
 
 /**
+ * @route   PATCH /api/book-types/restore/:id
+ * @desc    Khôi phục loại sách
+ */
+router.patch(
+  "/restore/:id",
+  verifyToken,
+  checkPermission("book-types", "update"),
+  async (req, res) => {
+    try {
+      const type = await BookType.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: true },
+        { isDeleted: false, deletedAt: null },
+        { new: true }
+      );
+      if (!type)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy trong thùng rác" });
+
+      res.json({
+        success: true,
+        message: "Đã khôi phục loại sách",
+        data: type,
+      });
+      await logService.info(
+        `User ${req.user.username} khôi phục loại sách ${type._id}`,
+        req.user._id
+      );
+    } catch (err) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  }
+);
+
+/**
  * @route   DELETE /api/book-types/:id
  * @desc    Xóa loại sách
  */
@@ -321,7 +372,11 @@ router.delete(
   checkPermission("book-types", "delete"),
   async (req, res) => {
     try {
-      const deletedBookType = await BookType.findByIdAndDelete(req.params.id);
+      const deletedBookType = await BookType.findByIdAndUpdate(
+        req.params.id,
+        { isDeleted: true, deletedAt: new Date() },
+        { new: true }
+      );
       if (!deletedBookType)
         return res
           .status(404)
