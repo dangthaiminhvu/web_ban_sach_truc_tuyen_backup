@@ -63,37 +63,37 @@ import Contests from "./pages/Contests/Contests.tsx"; // Cuộc thi
 import AdminDashboard from "./pages/admin/Dashboard/Dashboard.tsx"; // Tổng quan
 
 // Quản lý tài khoản
-import AdminUsers from "./pages/admin/Users/Users.tsx"; // Danh sách người dùng
+import AdminUsers from "./pages/admin/AdminUsers/AdminUsers.tsx"; // Danh sách người dùng
 
 // Quản lý sách
-import AdminBooks from "./pages/admin/Books/Books.tsx"; // Danh sách / thêm / sửa / xóa sách
-import AdminBookTypes from "./pages/admin/Books/BookTypes.tsx"; // Quản lý thể loại
-import AdminAuthors from "./pages/admin/Books/Authors.tsx"; // Quản lý tác giả
-import AdminPublishers from "./pages/admin/Books/Publishers.tsx"; // Quản lý nhà xuất bản
-import AdminReviews from "./pages/admin/Reviews/Reviews.tsx"; // Quản lý đánh giá sản phẩm
-import AdminBookCovers from "./pages/admin/Books/BookCovers.tsx"; // Quản lý các loại bìa sách
+import AdminBooks from "./pages/admin/AdminBooks/AdminBooks/AdminBooks.tsx"; // Danh sách / thêm / sửa / xóa sách
+import AdminBookTypes from "./pages/admin/AdminBooks/AdminBookTypes/AdminBookTypes.tsx"; // Quản lý thể loại
+import AdminAuthors from "./pages/admin/AdminBooks/AdminAuthors/AdminAuthors.tsx"; // Quản lý tác giả
+import AdminPublishers from "./pages/admin/AdminBooks/AdminPublishers/AdminPublishers.tsx"; // Quản lý nhà xuất bản
+import AdminReviews from "./pages/admin/AdminReviews/AdminReviews.tsx"; // Quản lý đánh giá sản phẩm
+import AdminBookCovers from "./pages/admin/AdminBooks/AdminBookCovers/AdminBookCovers.tsx"; // Quản lý các loại bìa sách
 
 // Quản lý bài viết
-import AdminPosts from "./pages/admin/Posts/Posts.tsx"; // Danh sách bài viết
-import AdminPostEditor from "./pages/admin/Posts/PostEditor.tsx"; // Tạo / sửa bài viết
+import AdminPosts from "./pages/admin/AdminPosts/AdminPosts.tsx"; // Danh sách bài viết
+import AdminPostEditor from "./pages/admin/AdminPosts/PostEditor.tsx"; // Tạo / sửa bài viết
 
 // Quản lý banner
-import AdminBanners from "./pages/admin/Banners/Banners.tsx"; // Quản lý banner
+import AdminBanners from "./pages/admin/AdminBanners/AdminBanners.tsx"; // Quản lý banner
 
 // Quản lý công ty
-import AdminCompany from "./pages/admin/Company/Company/Company.tsx"; // Thông tin công ty
-import AdminBranches from "./pages/admin/Company/Branch/Branch.tsx"; // Địa chỉ chi nhánh
+import AdminCompany from "./pages/admin/AdminCompanies/AdminCompanies/AdminCompanies.tsx"; // Thông tin công ty
+import AdminBranches from "./pages/admin/AdminCompanies/AdminBranches/AdminBranches.tsx"; // Địa chỉ chi nhánh
 
 // Quản lý phân phối
-import AdminDistributor from "./pages/admin/Company/Distributor/Distributor.tsx"; // Địa chỉ phân phối
+import AdminDistributor from "./pages/admin/AdminCompanies/AdminDistributors/AdminDistributors.tsx"; // Địa chỉ phân phối
 
 // Quản lý đơn hàng
-import AdminOrders from "./pages/admin/Orders/Orders.tsx"; // Danh sách đơn hàng
-import AdminCarts from "./pages/admin/Carts/Carts.tsx"; // Danh sách hàng xem trước
+import AdminOrders from "./pages/admin/AdminOrders/AdminOrders.tsx"; // Danh sách đơn hàng
+import AdminCarts from "./pages/admin/AdminCarts/AdminCarts.tsx"; // Danh sách hàng xem trước
 
 // Quản lý thanh toán & khuyến mãi
 import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
-import AdminPromotions from "./pages/admin/Vouchers/Vouchers.tsx"; // Mã giảm giá, khuyến mãi, voucher
+import AdminPromotions from "./pages/admin/AdminVouchers/AdminVouchers.tsx"; // Mã giảm giá, khuyến mãi, voucher
 
 // Cài đặt hệ thống
 import AdminPermissions from "./pages/admin/Settings/Permissions.tsx"; // Phân quyền quản trị
@@ -103,7 +103,7 @@ import AdminLogs from "./pages/admin/Log/Log.tsx"; // Theo dõi hoạt động, 
 
 import NotFound from "./pages/NotFound/NotFound.tsx"; // Trang 404 - Không tìm thấy
 import Forbidden from "./pages/Error/Forbidden.tsx"; // Trang 403 - Không có quyền thấy
-import AddUser from "./pages/admin/Users/components/AddUserModal.tsx";
+import AddUser from "./pages/admin/AdminUsers/components/AddUserModal.tsx";
 import socketService from "./services/socketService.ts";
 import { useEffect, useMemo } from "react";
 import { usePermissions } from "./hooks/usePermissions.ts";
