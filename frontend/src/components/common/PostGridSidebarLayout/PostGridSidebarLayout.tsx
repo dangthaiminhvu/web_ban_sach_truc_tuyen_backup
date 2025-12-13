@@ -58,8 +58,8 @@ const PostGridSidebarLayout = ({
           {/* CỘT CONTENT (BÊN TRÁI) */}
           <Grid size={{ xs: 12, md: 9 }} 
             sx={{ 
-              position: "relative", // Quan trọng: Thiết lập vị trí
-              zIndex: 0             // Quan trọng: Hạ thấp độ ưu tiên để Menu đè lên được
+              position: "relative",
+              zIndex: 0
             }}
           >
             

@@ -28,8 +28,6 @@ const Recruitment = () => {
   const navigate = useNavigate();
   const location = useLocation(); 
 
-  // --- LOGIC GIỮ TRANG ---
-  // Ưu tiên lấy page từ state trả về, nếu không có thì mặc định là 1
   const [currentPage, setCurrentPage] = useState<number>(() => {
     return location.state?.page || 1;
   });
@@ -86,67 +84,72 @@ const Recruitment = () => {
 
   const isSingleColumn = loading || !!error || posts.length === 0;
 
+  // --- HÀM XỬ LÝ CLICK ---
   const handlePostClick = (slug: string) => {
     if (slug) {
-      // --- GỬI PAGE HIỆN TẠI ĐI ---
       navigate(`/article/${slug}`, { 
-        state: { fromPage: currentPage } 
+        state: { 
+          fromPage: currentPage,
+          source: "/recruitment",
+          sourceLabel: "Tuyển dụng"
+        } 
       });
     }
   };
 
   return (
-    <PostGridSidebarLayout 
-      title="Tuyển dụng" 
-      breadcrumbItems={[{ label: "Tuyển dụng" }]}
-      pagination={
-        totalPages > 1 ? (
-          <Pagination 
-            currentPage={currentPage} 
-            totalPages={totalPages} 
-            onPageChange={handlePageChange} 
-          />
-        ) : null
-      }
-      singleColumn={isSingleColumn}
-    >
-      {loading && (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 5, width: "100%" }}>
-          <CircularProgress />
-        </Box>
-      )}
+    <Box sx={{ position: "relative", zIndex: 0 }}>
+      <PostGridSidebarLayout 
+        title="Tuyển dụng" 
+        breadcrumbItems={[{ label: "Tuyển dụng" }]}
+        pagination={
+          totalPages > 1 ? (
+            <Pagination 
+              currentPage={currentPage} 
+              totalPages={totalPages} 
+              onPageChange={handlePageChange} 
+            />
+          ) : null
+        }
+        singleColumn={isSingleColumn}
+      >
+        {loading && (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 5, width: "100%" }}>
+            <CircularProgress />
+          </Box>
+        )}
 
-      {!loading && error && (
-        <Typography color="error" align="center">{error}</Typography>
-      )}
+        {!loading && error && (
+          <Typography color="error" align="center">{error}</Typography>
+        )}
 
-      {!loading && !error && posts.length === 0 && (
-        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", width: "100%", minHeight: "200px" }}>
-            <Typography align="center" color="text.secondary">Hiện chưa có tin tuyển dụng nào.</Typography>
-        </Box>
-      )}
+        {!loading && !error && posts.length === 0 && (
+          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", width: "100%", minHeight: "200px" }}>
+              <Typography align="center" color="text.secondary">Hiện chưa có tin tuyển dụng nào.</Typography>
+          </Box>
+        )}
 
-      {/* ĐÃ XÓA: Phần override sx={{ "& .MuiCardMedia-root": ... }} */}
-      {!loading && posts.map((post) => (
-        <Box key={post._id}
-          onClick={() => handlePostClick(post.slug)} 
-          sx={{ 
-            cursor: "pointer",
-            transition: "transform 0.2s",
-            "&:hover": { transform: "translateY(-4px)" }
-          }}
-        >
-          <PostCard
-            imageUrl={post.thumbnailUrl || "https://via.placeholder.com/400x300.png?text=Tuyen+Dung"}
-            title={post.title}
-            author={getAuthorName(post.author)}
-            date={post.createdAt ? format(new Date(post.createdAt), "dd/MM/yyyy") : ""}
-            content={post.content}
-            titleColor="#333"
-          />
-        </Box>
-      ))}
-    </PostGridSidebarLayout>
+        {!loading && posts.map((post) => (
+          <Box key={post._id}
+            onClick={() => handlePostClick(post.slug)} 
+            sx={{ 
+              cursor: "pointer",
+              transition: "transform 0.2s",
+              "&:hover": { transform: "translateY(-4px)" }
+            }}
+          >
+            <PostCard
+              imageUrl={post.thumbnailUrl || "https://via.placeholder.com/400x300.png?text=Tuyen+Dung"}
+              title={post.title}
+              author={getAuthorName(post.author)}
+              date={post.createdAt ? format(new Date(post.createdAt), "dd/MM/yyyy") : ""}
+              content={post.content}
+              titleColor="#333"
+            />
+          </Box>
+        ))}
+      </PostGridSidebarLayout>
+    </Box>
   );
 };
 

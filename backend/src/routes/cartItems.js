@@ -1,5 +1,5 @@
 import express from "express";
-import mongoose from "mongoose"; // Cần import để check ID
+import mongoose from "mongoose";
 import CartItem from "../models/CartItem.js";
 import Cart from "../models/Cart.js";
 import verifyToken from "../middlewares/verifyToken.js";

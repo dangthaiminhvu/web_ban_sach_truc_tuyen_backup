@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 
-// Import Layout (Đường dẫn chuẩn trong common)
+// Import Layout
 import InfoPageLayout from "../../components/common/InfoPageLayout"; 
 import { postService } from "../../services/postService";
 import type { Post } from "../../types/Post";
@@ -12,8 +12,14 @@ export default function ArticleDetail() {
   const navigate = useNavigate();
   const location = useLocation(); 
   
-  // Lấy trang trước đó từ state, mặc định là 1 nếu vào trực tiếp link
+  // --- LOGIC NHẬN THÔNG TIN TỪ TRANG DANH SÁCH ---
+  // Lấy trang trước đó từ state, mặc định là 1
   const previousPage = location.state?.fromPage || 1;
+  // Lấy đường dẫn quay lại (mặc định là /recruitment nếu không có)
+  const backPath = location.state?.source || "/recruitment";
+  // Lấy tên breadcrumb (mặc định là Tuyển dụng nếu không có)
+  const backLabel = location.state?.sourceLabel || "Tuyển dụng";
+  // ------------------------------------------------
 
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -48,9 +54,9 @@ export default function ArticleDetail() {
     fetchPostDetail();
   }, [slug]);
 
-  // Hàm quay lại danh sách với đúng trang cũ
+  // Hàm quay lại danh sách
   const handleBackToList = () => {
-    navigate("/recruitment", { 
+    navigate(backPath, { 
       state: { page: previousPage } 
     });
   };
@@ -85,15 +91,15 @@ export default function ArticleDetail() {
   // View: Hiển thị nội dung
   return (
     <InfoPageLayout 
-      // InfoPageLayout sẽ tự render tiêu đề ở đây (KHÔNG render thêm bên dưới nữa)
       title={post.title} 
       
       breadcrumbItems={[
-        { label: "Tuyển dụng", to: "/recruitment", state: { page: previousPage } }, // Giữ state khi click breadcrumb
+        // Dùng biến động backLabel và backPath để hiển thị đúng "Sự kiện" hoặc "Tuyển dụng"
+        { label: backLabel, to: backPath, state: { page: previousPage } }, 
         { label: post.title } 
       ]}
     >
-      {/* 1. Hình ảnh bài viết (Căn giữa) - Lên đầu nội dung */}
+      {/* 1. Hình ảnh bài viết (Căn giữa) */}
       {post.thumbnailUrl && (
         <Box 
           sx={{ 
@@ -140,17 +146,17 @@ export default function ArticleDetail() {
         dangerouslySetInnerHTML={{ __html: post.content || "" }} 
       />
 
-      {/* 3. Nút quay lại (Góc phải dưới, bỏ mũi tên) */}
+      {/* 3. Nút quay lại (Góc phải dưới) */}
       <Box sx={{ 
         mt: 5, 
         pt: 3, 
         borderTop: "1px solid #eee",
         display: "flex",           
-        justifyContent: "flex-end" // Đẩy sang phải
+        justifyContent: "flex-end"
       }}>
         <Button 
           variant="contained"
-          onClick={handleBackToList} // Gọi hàm điều hướng giữ trang
+          onClick={handleBackToList} // Gọi hàm điều hướng động
           sx={{
             textTransform: "none",
             minWidth: "150px"

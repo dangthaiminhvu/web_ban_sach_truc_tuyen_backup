@@ -8,7 +8,7 @@ const CartItemSchema = new mongoose.Schema(
       required: true,
     },
     bookId: {
-      type: mongoose.Schema.Types.ObjectId, // Chỉ nhận ObjectId chuẩn
+      type: mongoose.Schema.Types.ObjectId,
       ref: "Book",
       required: true,
     },
