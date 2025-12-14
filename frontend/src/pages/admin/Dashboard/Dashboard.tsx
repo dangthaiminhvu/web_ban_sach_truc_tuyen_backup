@@ -50,18 +50,7 @@ export default function Dashboard() {
   }, []);
 
   return (
-    // Thay thế PageTemplate bằng Box có padding
     <Box sx={{ p: 3 }}>
-      {/* Phần tiêu đề trang */}
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" fontWeight="bold" color="text.primary">
-          Tổng quan
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Báo cáo thống kê tình hình kinh doanh
-        </Typography>
-      </Box>
-
       {/* Nội dung chính */}
       {loading ? (
         <Box

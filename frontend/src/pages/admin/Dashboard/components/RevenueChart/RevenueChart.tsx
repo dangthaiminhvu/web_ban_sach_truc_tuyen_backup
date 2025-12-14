@@ -26,9 +26,12 @@ import {
   Bar,
   Legend,
   Brush,
+  ComposedChart,
+  Line,
 } from "recharts";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 import BarChartIcon from "@mui/icons-material/BarChart";
+import MultilineChartIcon from "@mui/icons-material/MultilineChart";
 import HistoryIcon from "@mui/icons-material/History";
 import { format, subDays, subMonths, subYears, parseISO } from "date-fns";
 import {
@@ -44,83 +47,58 @@ interface RevenueChartProps {
 export default function RevenueChart({ initialData }: RevenueChartProps) {
   const theme = useTheme();
 
-  // State dữ liệu
   const [data, setData] = useState<RevenueChartItem[]>([]);
-
-  // State loại biểu đồ: Area vs Bar
-  const [chartType, setChartType] = useState<"area" | "bar">("area");
-
-  // State bộ lọc thời gian: Day | Month | Year
+  const [chartType, setChartType] = useState<"area" | "bar" | "mixed">("mixed");
   const [viewType, setViewType] = useState<"day" | "month" | "year">("day");
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  // Loading states
-  const [loading, setLoading] = useState(false); // Loading khi đổi filter
-  const [loadingMore, setLoadingMore] = useState(false); // Loading khi tải cũ
-
-  // Khởi tạo dữ liệu ban đầu
   useEffect(() => {
     if (initialData && initialData.length > 0) {
       setData(initialData);
     }
   }, [initialData]);
 
-  // --- 1. Xử lý đổi Filter (Ngày/Tháng/Năm) ---
   const handleViewTypeChange = async (event: SelectChangeEvent) => {
     const newType = event.target.value as "day" | "month" | "year";
     setViewType(newType);
     setLoading(true);
-
     try {
-      // Khi đổi loại xem, ta tải lại dữ liệu mặc định (VD: 30 đơn vị gần nhất)
       const res = await dashboardService.getRevenueChart({ type: newType });
-      if (res.success) {
-        setData(res.data);
-      }
+      if (res.success) setData(res.data);
     } catch (error) {
-      console.error("Lỗi đổi view type:", error);
+      console.error(error);
     } finally {
       setLoading(false);
     }
   };
 
-  // --- 2. Xử lý tải thêm dữ liệu cũ (Logic thông minh hơn) ---
   const handleLoadMoreHistory = async () => {
     if (data.length === 0) return;
     setLoadingMore(true);
-
     try {
       const oldestDateStr = data[0]._id;
-      // Cần parse đúng format tùy theo viewType, nhưng để đơn giản ta cứ parseISO
-      // Lưu ý: Nếu viewType='year', _id có thể là "2023", parseISO vẫn chạy được hoặc cần xử lý thêm
       let oldestDate = parseISO(oldestDateStr);
       if (viewType === "year")
         oldestDate = new Date(parseInt(oldestDateStr), 0, 1);
-
       let fromDate: Date, toDate: Date;
-
-      // Tính toán ngày based on ViewType
       if (viewType === "day") {
         toDate = subDays(oldestDate, 1);
         fromDate = subDays(toDate, 30);
       } else if (viewType === "month") {
         toDate = subMonths(oldestDate, 1);
-        fromDate = subMonths(toDate, 12); // Lấy thêm 1 năm
+        fromDate = subMonths(toDate, 12);
       } else {
         toDate = subYears(oldestDate, 1);
-        fromDate = subYears(toDate, 5); // Lấy thêm 5 năm
+        fromDate = subYears(toDate, 5);
       }
-
-      // Format gửi lên server
       const dateFormat = viewType === "year" ? "yyyy" : "yyyy-MM-dd";
-
       const filter: ChartFilter = {
         type: viewType,
         from: format(fromDate, dateFormat),
         to: format(toDate, dateFormat),
       };
-
       const response = await dashboardService.getRevenueChart(filter);
-
       if (response.success && response.data.length > 0) {
         setData((prev) => [...response.data, ...prev]);
       }
@@ -131,31 +109,104 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
     }
   };
 
-  // --- Helpers Format ---
+  // --- HÀM FORMAT TIỀN RÚT GỌN (1k, 1.5tr) ---
+  const formatCompactNumber = (number: number) => {
+    if (number >= 1000000000) {
+      return (number / 1000000000).toFixed(1).replace(/\.0$/, "") + " tỷ";
+    }
+    if (number >= 1000000) {
+      return (number / 1000000).toFixed(1).replace(/\.0$/, "") + " tr";
+    }
+    if (number >= 1000) {
+      return (number / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    }
+    return number.toString();
+  };
+
   const formatXAxis = (tickItem: string) => {
     try {
       if (viewType === "day") return format(parseISO(tickItem), "dd/MM");
       if (viewType === "month") return format(parseISO(tickItem), "MM/yyyy");
-      return tickItem; // Year
+      return tickItem;
     } catch {
       return tickItem;
     }
   };
 
-  const formatCurrency = (value: number) => {
+  const formatCurrencyFull = (value: number) => {
     return new Intl.NumberFormat("vi-VN", {
       style: "currency",
       currency: "VND",
-      maximumFractionDigits: 0,
     }).format(value);
   };
 
   const handleChartTypeChange = (
     _event: React.MouseEvent<HTMLElement>,
-    newType: "area" | "bar" | null
+    newType: "area" | "bar" | "mixed" | null
   ) => {
     if (newType !== null) setChartType(newType);
   };
+
+  const CommonAxisAndGrid = () => (
+    <>
+      <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.6} />
+      <XAxis
+        dataKey="_id"
+        tickFormatter={formatXAxis}
+        axisLine={false}
+        tickLine={false}
+        dy={10}
+      />
+      {/* TRỤC Y TRÁI: DOANH THU (RÚT GỌN) */}
+      <YAxis
+        yAxisId="left"
+        orientation="left"
+        stroke={theme.palette.primary.main}
+        tickFormatter={formatCompactNumber} //  Áp dụng format rút gọn
+        axisLine={false}
+        tickLine={false}
+      />
+      {/* TRỤC Y PHẢI: SỐ ĐƠN */}
+      <YAxis
+        yAxisId="right"
+        orientation="right"
+        stroke="#ed6c02"
+        axisLine={false}
+        tickLine={false}
+      />
+      <Tooltip
+        contentStyle={{
+          borderRadius: 8,
+          border: "none",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+        }}
+        formatter={(value: number, name: string) => [
+          name === "totalRevenue" ? formatCurrencyFull(value) : value, // Tooltip hiện full
+          name === "totalRevenue" ? "Doanh thu" : "Đơn hàng",
+        ]}
+        labelFormatter={(label) => {
+          try {
+            if (viewType === "year") return `Năm ${label}`;
+            return format(
+              parseISO(label),
+              viewType === "month" ? "MM/yyyy" : "dd/MM/yyyy"
+            );
+          } catch {
+            return label;
+          }
+        }}
+      />
+      <Legend wrapperStyle={{ paddingTop: "20px" }} />
+
+      <Brush
+        dataKey="_id"
+        height={30}
+        stroke={theme.palette.primary.main}
+        tickFormatter={formatXAxis}
+        startIndex={data.length > 20 ? data.length - 20 : 0}
+      />
+    </>
+  );
 
   return (
     <Card sx={{ height: "100%", boxShadow: 3 }}>
@@ -164,14 +215,12 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
         subheader="Tương quan giữa Doanh số và Đơn hàng"
         action={
           <Box display="flex" gap={2} alignItems="center">
-            {/* 1. Select View Type */}
             <FormControl size="small" sx={{ minWidth: 100 }}>
               <Select
                 value={viewType}
                 onChange={handleViewTypeChange}
                 disabled={loading}
                 displayEmpty
-                inputProps={{ "aria-label": "Without label" }}
               >
                 <MenuItem value="day">Theo Ngày</MenuItem>
                 <MenuItem value="month">Theo Tháng</MenuItem>
@@ -179,7 +228,6 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
               </Select>
             </FormControl>
 
-            {/* 2. Load More Button */}
             <Button
               startIcon={
                 loadingMore ? <CircularProgress size={20} /> : <HistoryIcon />
@@ -192,17 +240,19 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
               {loadingMore ? "..." : "Tải cũ hơn"}
             </Button>
 
-            {/* 3. Toggle Chart Type */}
             <ToggleButtonGroup
               value={chartType}
               exclusive
               onChange={handleChartTypeChange}
               size="small"
             >
-              <ToggleButton value="area">
+              <ToggleButton value="mixed" title="Kết hợp">
+                <MultilineChartIcon />
+              </ToggleButton>
+              <ToggleButton value="area" title="Vùng">
                 <ShowChartIcon />
               </ToggleButton>
-              <ToggleButton value="bar">
+              <ToggleButton value="bar" title="Cột">
                 <BarChartIcon />
               </ToggleButton>
             </ToggleButtonGroup>
@@ -210,7 +260,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
         }
       />
 
-      <CardContent sx={{ height: 450 }}>
+      <CardContent sx={{ height: 500 }}>
         {loading ? (
           <Box
             display="flex"
@@ -222,7 +272,31 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
           </Box>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            {chartType === "area" ? (
+            {chartType === "mixed" ? (
+              <ComposedChart
+                data={data}
+                margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
+              >
+                <CommonAxisAndGrid />
+                <Bar
+                  yAxisId="left"
+                  dataKey="totalRevenue"
+                  name="doanh thu"
+                  fill={theme.palette.primary.main}
+                  barSize={20}
+                  radius={[4, 4, 0, 0]}
+                />
+                <Line
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="orderCount"
+                  name="số đơn"
+                  stroke="#ed6c02"
+                  strokeWidth={3}
+                  dot={{ r: 4 }}
+                />
+              </ComposedChart>
+            ) : chartType === "area" ? (
               <AreaChart
                 data={data}
                 margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
@@ -241,38 +315,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                     />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="_id" tickFormatter={formatXAxis} />
-
-                {/* TRỤC TRÁI: DOANH THU */}
-                <YAxis
-                  yAxisId="left"
-                  orientation="left"
-                  stroke={theme.palette.primary.main}
-                />
-
-                {/* TRỤC PHẢI: SỐ ĐƠN (Màu Cam) */}
-                <YAxis yAxisId="right" orientation="right" stroke="#ed6c02" />
-
-                <Tooltip
-                  labelFormatter={(label) => {
-                    try {
-                      if (viewType === "year") return `Năm ${label}`;
-                      return format(
-                        parseISO(label),
-                        viewType === "month" ? "MM/yyyy" : "dd/MM/yyyy"
-                      );
-                    } catch {
-                      return label;
-                    }
-                  }}
-                  formatter={(value: number, name: string) => [
-                    name === "totalRevenue" ? formatCurrency(value) : value,
-                    name === "totalRevenue" ? "Doanh thu" : "Đơn hàng",
-                  ]}
-                />
-                <Legend />
-
+                <CommonAxisAndGrid />
                 <Area
                   yAxisId="left"
                   type="monotone"
@@ -280,24 +323,15 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                   name="doanh thu"
                   stroke={theme.palette.primary.main}
                   fill="url(#colorRevenue)"
-                  activeDot={{ r: 6 }}
                 />
-                {/* Đường số 2: Số đơn hàng (Line style trong AreaChart) */}
                 <Area
                   yAxisId="right"
                   type="monotone"
                   dataKey="orderCount"
                   name="số đơn"
-                  stroke="#ed6c02" // Màu cam
-                  fill="none" // Không fill nền để đỡ rối
+                  stroke="#ed6c02"
+                  fill="none"
                   strokeWidth={2}
-                />
-                <Brush
-                  dataKey="_id"
-                  height={30}
-                  stroke={theme.palette.primary.main}
-                  tickFormatter={formatXAxis}
-                  startIndex={data.length > 20 ? data.length - 20 : 0}
                 />
               </AreaChart>
             ) : (
@@ -305,21 +339,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                 data={data}
                 margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="_id" tickFormatter={formatXAxis} />
-                <YAxis
-                  yAxisId="left"
-                  orientation="left"
-                  stroke={theme.palette.primary.main}
-                />
-                <YAxis yAxisId="right" orientation="right" stroke="#ed6c02" />
-                <Tooltip
-                  formatter={(value: number, name: string) => [
-                    name === "totalRevenue" ? formatCurrency(value) : value,
-                    name === "totalRevenue" ? "Doanh thu" : "Đơn hàng",
-                  ]}
-                />
-                <Legend />
+                <CommonAxisAndGrid />
                 <Bar
                   yAxisId="left"
                   dataKey="totalRevenue"
@@ -333,13 +353,6 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                   name="số đơn"
                   fill="#ed6c02"
                   radius={[4, 4, 0, 0]}
-                />
-                <Brush
-                  dataKey="_id"
-                  height={30}
-                  stroke={theme.palette.primary.main}
-                  tickFormatter={formatXAxis}
-                  startIndex={data.length > 20 ? data.length - 20 : 0}
                 />
               </BarChart>
             )}
