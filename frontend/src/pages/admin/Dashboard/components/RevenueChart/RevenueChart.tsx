@@ -204,6 +204,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
         stroke={theme.palette.primary.main}
         tickFormatter={formatXAxis}
         startIndex={data.length > 20 ? data.length - 20 : 0}
+        y={400}
       />
     </>
   );

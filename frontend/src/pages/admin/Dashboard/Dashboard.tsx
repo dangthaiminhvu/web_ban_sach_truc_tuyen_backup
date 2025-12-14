@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Grid, Box, CircularProgress, Typography } from "@mui/material";
+import { Grid, Box, CircularProgress } from "@mui/material";
 
 import {
   dashboardService,
