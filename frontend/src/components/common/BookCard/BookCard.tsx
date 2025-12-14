@@ -54,6 +54,9 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
       alert("Có lỗi xảy ra.");
     }
   };
+ const handleViewDetail = () => {
+          navigate(`/books/${book._id}`);
+       };
 
   return (
     <Card
@@ -105,7 +108,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
         >
           <BookActionButtons
             className={hovered ? "show" : ""}
-            onViewDetail={() => console.log("Xem chi tiết")}
+            onViewDetail={handleViewDetail}
             onPreview={() => console.log("Xem nhanh")}
             // GẮN HÀM XỬ LÝ VÀO ĐÂY
             onAddToCart={handleAddToCart}

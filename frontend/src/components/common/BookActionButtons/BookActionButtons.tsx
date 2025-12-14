@@ -23,8 +23,8 @@ const BookActionButtons: React.FC<BookActionButtonsProps> = ({
   className,
 }) => {
   const handlers = {
-    search: onViewDetail,
-    view: onPreview,
+    search: onPreview,
+    view: onViewDetail,
     cart: onAddToCart,
   };
 
