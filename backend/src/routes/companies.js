@@ -109,12 +109,90 @@ router.get(
   checkPermission("companies", "read"),
   async (req, res) => {
     try {
-      const companies = await Company.find({ isDeleted: true }).sort({
-        deletedAt: -1,
+      const {
+        search,
+        name,
+        taxCode,
+        description,
+        storeAddress,
+        mainPhone,
+        mainEmail,
+        status,
+      } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const filters = [];
+      filters.push({ isDeleted: true });
+
+      if (search) {
+        filters.push({
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { taxCode: { $regex: search, $options: "i" } },
+            { description: { $regex: search, $options: "i" } },
+            { storeAddress: { $regex: search, $options: "i" } },
+            { mainPhone: { $regex: search, $options: "i" } },
+            { mainEmail: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (name) {
+        filters.push({ name: { $regex: name, $options: "i" } });
+      }
+
+      if (taxCode) {
+        filters.push({ taxCode: { $regex: taxCode, $options: "i" } });
+      }
+
+      if (description) {
+        filters.push({ description: { $regex: description, $options: "i" } });
+      }
+
+      if (storeAddress) {
+        filters.push({ storeAddress: { $regex: storeAddress, $options: "i" } });
+      }
+
+      if (mainPhone) {
+        filters.push({ mainPhone: { $regex: mainPhone, $options: "i" } });
+      }
+
+      if (mainEmail) {
+        filters.push({ mainEmail: { $regex: mainEmail, $options: "i" } });
+      }
+
+      if (status) {
+        filters.push({ status: status.toUpperCase() });
+      }
+
+      const matchStage = filters.length > 0 ? { $and: filters } : {};
+
+      const result = await Company.aggregate([
+        { $match: matchStage },
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ]);
+
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
       });
-      res.json({ success: true, count: companies.length, data: companies });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác công ty`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

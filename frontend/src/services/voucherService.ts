@@ -57,18 +57,52 @@ export const voucherService = {
   },
 
   // Lấy danh sách voucher trong thùng rác
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Voucher[];
-    count: number;
-    message?: string;
-  }> => {
-    const res = await AppConfig.api.get(`${VOUCHER_URL}/trash/deleted`);
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      code?: string;
+      description?: string;
+      discountType?: string;
+      status?: string;
+      isActive?: boolean;
+      minDiscountValue?: number;
+      maxDiscountValue?: number;
+      minMinOrderAmount?: number;
+      maxMinOrderAmount?: number;
+      minMaxDiscount?: number;
+      maxMaxDiscount?: number;
+      minQuantity?: number;
+      maxQuantity?: number;
+      minUsageLimit?: number;
+      maxUsageLimit?: number;
+      minUsedCount?: number;
+      maxUsedCount?: number;
+      minStartDate?: string;
+      maxStartDate?: string;
+      minEndDate?: string;
+      maxEndDate?: string;
+    }
+  ): Promise<{ success: boolean; data: Voucher[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          if (typeof value === "boolean") {
+            query += `&${encodeURIComponent(key)}=${value}`;
+          } else {
+            query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+          }
+        }
+      }
+    }
+    const res = await AppConfig.api.get(`${VOUCHER_URL}/trash/deleted${query}`);
     return {
-      success: res.data?.success ?? true,
+      success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
-      message: res.data?.message,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

@@ -33,20 +33,31 @@ export const roleService = {
   },
 
   // Lấy danh sách role trong thùng rác
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Role[];
-    count: number;
-    message?: string;
-  }> => {
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      name?: string;
+      resource?: string;
+    }
+  ): Promise<{ success: boolean; data: Role[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.roles}/trash/deleted`
+      `${AppConfig.routes.roles}/trash/deleted${query}`
     );
     return {
-      success: res.data?.success ?? true,
+      success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
-      message: res.data?.message,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

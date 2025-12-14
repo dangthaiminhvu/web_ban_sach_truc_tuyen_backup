@@ -61,7 +61,7 @@ const menuItems = [
     icon: <Wallet size={20} />,
     children: [
       { label: "Thanh toán", path: "/admin/payments" },
-      { label: "Khuyến mãi", path: "/admin/promotions" },
+      { label: "Khuyến mãi", path: "/admin/vouchers" },
     ],
   },
   {
@@ -82,7 +82,7 @@ const menuItems = [
     label: "Hệ thống",
     icon: <Settings size={20} />,
     children: [
-      { label: "Phân quyền", path: "/admin/permissions" },
+      { label: "Phân quyền", path: "/admin/roles" },
       { label: "Nhật ký", path: "/admin/logs" },
     ],
   },

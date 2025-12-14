@@ -161,14 +161,129 @@ router.get(
   checkPermission("reviews", "read"),
   async (req, res) => {
     try {
-      const reviews = await Review.find({ isDeleted: true })
-        .populate("bookId", "title")
-        .populate("accountId", "firstName lastName username")
-        .sort({ deletedAt: -1 });
+      const {
+        search,
+        comment,
+        bookTitle,
+        accountName,
+        minRating,
+        maxRating,
+        minCreatedAt,
+        maxCreatedAt,
+        minUpdatedAt,
+        maxUpdatedAt,
+      } = req.query;
 
-      res.json({ success: true, count: reviews.length, data: reviews });
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const preLookupFilters = [];
+      preLookupFilters.push({ isDeleted: true });
+
+      if (search) {
+        preLookupFilters.push({
+          comment: { $regex: search, $options: "i" },
+        });
+      }
+
+      if (comment) {
+        preLookupFilters.push({
+          comment: { $regex: comment, $options: "i" },
+        });
+      }
+
+      const addRange = (field, min, max, isRating = false) => {
+        if (min !== undefined || max !== undefined) {
+          const range = {};
+          if (min !== undefined)
+            range.$gte = isRating ? parseFloat(min) : new Date(min);
+          if (max !== undefined)
+            range.$lte = isRating ? parseFloat(max) : new Date(max);
+          preLookupFilters.push({ [field]: range });
+        }
+      };
+
+      addRange("rating", minRating, maxRating, true);
+      addRange("createdAt", minCreatedAt, maxCreatedAt);
+      addRange("updatedAt", minUpdatedAt, maxUpdatedAt);
+
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+      const postLookupFilters = [];
+
+      if (search) {
+        postLookupFilters.push({
+          $or: [
+            { "book.title": { $regex: search, $options: "i" } },
+            { "account.username": { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (bookTitle) {
+        postLookupFilters.push({
+          "book.title": { $regex: bookTitle, $options: "i" },
+        });
+      }
+
+      if (accountName) {
+        postLookupFilters.push({
+          $or: [
+            { "account.firstName": { $regex: accountName, $options: "i" } },
+            { "account.lastName": { $regex: accountName, $options: "i" } },
+            { "account.username": { $regex: accountName, $options: "i" } },
+          ],
+        });
+      }
+
+      const postMatch =
+        postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+      const pipeline = [
+        { $match: preMatch },
+        {
+          $lookup: {
+            from: "books",
+            localField: "bookId",
+            foreignField: "_id",
+            as: "book",
+          },
+        },
+        { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
+        {
+          $lookup: {
+            from: "accounts",
+            localField: "accountId",
+            foreignField: "_id",
+            as: "account",
+          },
+        },
+        { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
+        ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await Review.aggregate(pipeline);
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
+      });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác đánh giá`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

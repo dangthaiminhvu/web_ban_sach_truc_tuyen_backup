@@ -103,7 +103,7 @@ const menuItems = [
     icon: <Wallet size={18} />,
     children: [
       { label: "Thanh toán", path: "/admin/payments" },
-      { label: "Khuyến mãi", path: "/admin/promotions" },
+      { label: "Khuyến mãi", path: "/admin/vouchers" },
     ],
   },
 
@@ -111,9 +111,9 @@ const menuItems = [
     label: "Công ty",
     icon: <Building2 size={18} />,
     children: [
-      { label: "Thông tin", path: "/admin/company" },
+      { label: "Thông tin", path: "/admin/companies" },
       { label: "Chi nhánh", path: "/admin/branches" },
-      { label: "Nhà phân phối", path: "/admin/distributor" },
+      { label: "Nhà phân phối", path: "/admin/distributors" },
     ],
   },
 
@@ -130,7 +130,7 @@ const menuItems = [
     label: "Hệ thống",
     icon: <Settings size={18} />,
     children: [
-      { label: "Phân quyền", path: "/admin/permissions" },
+      { label: "Phân quyền", path: "/admin/roles" },
       { label: "Nhật ký", path: "/admin/logs" },
     ],
   },

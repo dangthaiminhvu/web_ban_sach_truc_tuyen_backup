@@ -9,10 +9,10 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Filter, Pencil, Plus, X } from "lucide-react";
+import { Filter, Pencil, Plus, Trash2, X } from "lucide-react";
 import { voucherService } from "../../../services/voucherService";
 import type { Voucher } from "../../../types/Voucher";
-import VoucherAddModal from "./components/VoucherAddModal";
+import VoucherAddModal from "./components/VoucherAddModal/VoucherAddModal.tsx";
 import CustomDataGrid, {
   type ColumnDef,
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
@@ -20,6 +20,7 @@ import { usePermissions } from "../../../hooks/usePermissions";
 import theme from "../../../themes/theme";
 import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminVouchers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -86,6 +87,8 @@ const AdminVouchers: React.FC = () => {
   const debouncedMaxUsedCount = useDebounce(maxUsedCount, 400);
 
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
   // Reset page khi filter thay đổi
   useEffect(() => {
@@ -227,13 +230,11 @@ const AdminVouchers: React.FC = () => {
     maxEndDate,
   ]);
 
-  /** Mở modal thêm mới */
   const handleAdd = () => {
     setEditData(null);
     setOpenModal(true);
   };
 
-  /** Mở modal chỉnh sửa */
   const handleEdit = (row: Voucher) => {
     setEditData(row);
     setOpenModal(true);
@@ -615,6 +616,7 @@ const AdminVouchers: React.FC = () => {
               color="success"
               onClick={handleAdd}
               startIcon={<Plus size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Thêm mã giảm giá
             </Button>
@@ -625,8 +627,20 @@ const AdminVouchers: React.FC = () => {
               color="error"
               disabled={!selectedIds.length}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Xóa đã chọn
+            </Button>
+          )}
+          {can("vouchers", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/vouchers/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
             </Button>
           )}
           <Button

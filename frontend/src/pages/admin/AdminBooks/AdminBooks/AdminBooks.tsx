@@ -9,7 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Filter, Plus, X } from "lucide-react";
+import { Filter, Plus, Trash2, X } from "lucide-react";
 import type { Book } from "../../../../types/Book";
 import CustomDataGrid, {
   type ColumnDef,
@@ -29,6 +29,7 @@ import { publisherService } from "../../../../services/publisherService";
 import { bookCoverService } from "../../../../services/bookCoverService";
 import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminBooks: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -140,20 +141,21 @@ const AdminBooks: React.FC = () => {
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [bookTypes, setBookTypes] = useState<BookType[]>([]);
   const [bookCovers, setBookCovers] = useState<BookCover[]>([]);
+
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
   useEffect(() => {
     if (!filterDrawerOpen) return;
     const fetchAuthors = async () => {
       setAuthorLoading(true);
       try {
-        // ADDED: Effective search to avoid refetch after select
         const effectiveSearch =
           debouncedAuthorFilterSearch === authorFilter
             ? undefined
             : debouncedAuthorFilterSearch || undefined;
         const res = await authorService.get(0, 20, {
-          // CHANGED: limit to 100
           search: effectiveSearch,
         });
         setAuthors(res.success ? res.data : []);
@@ -171,7 +173,6 @@ const AdminBooks: React.FC = () => {
     const fetchPublishers = async () => {
       setPublisherLoading(true);
       try {
-        // ADDED: Effective search
         const effectiveSearch =
           debouncedPublisherFilterSearch === publisherFilter
             ? undefined
@@ -194,7 +195,6 @@ const AdminBooks: React.FC = () => {
     const fetchBookTypes = async () => {
       setBookTypeLoading(true);
       try {
-        // ADDED: Effective search for thể loại (bookType)
         const effectiveSearch =
           debouncedBookTypeFilterSearch === bookTypeFilter
             ? undefined
@@ -217,7 +217,6 @@ const AdminBooks: React.FC = () => {
     const fetchBookCovers = async () => {
       setBookCoverLoading(true);
       try {
-        // ADDED: Effective search
         const effectiveSearch =
           debouncedBookCoverFilterSearch === bookCoverFilter
             ? undefined
@@ -827,31 +826,45 @@ const AdminBooks: React.FC = () => {
         </Typography>
 
         <Box display="flex" gap={2}>
-          {/* Nút thêm sách */}
+          {/* 1. Nút thêm sách */}
           {can("books", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
               startIcon={<Plus size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }} // Căn độ rộng
             >
               Thêm sách
             </Button>
           )}
 
-          {/* Nút xóa sách */}
+          {/* 2. Nút xóa sách (Xóa nhiều) */}
           {can("books", "delete") && (
             <Button
               variant="outlined"
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Xóa sách đã chọn
             </Button>
           )}
 
-          {/* Nút mở Drawer Filter */}
+          {can("books", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/books/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
+            </Button>
+          )}
+
+          {/* 4. Nút mở Drawer Filter (Giữ nguyên size mặc định) */}
           <Button
             variant="outlined"
             startIcon={<Filter size={20} />}

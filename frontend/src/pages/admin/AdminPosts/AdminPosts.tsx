@@ -9,7 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Filter, Plus, X } from "lucide-react";
+import { Filter, Plus, Trash2, X } from "lucide-react";
 
 import type { Post } from "../../../types/Post";
 import CustomDataGrid, {
@@ -28,7 +28,6 @@ const AdminPosts: React.FC = () => {
   const storedUser = localStorage.getItem("user");
   const currentUser = storedUser ? JSON.parse(storedUser) : null;
   const { can } = usePermissions(currentUser);
-  const navigate = useNavigate();
 
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -41,7 +40,7 @@ const AdminPosts: React.FC = () => {
   const [slugFilter, setSlugFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [authorFilter, setAuthorFilter] = useState(""); // username
+  const [authorFilter, setAuthorFilter] = useState("");
   const [minCreatedAt, setMinCreatedAt] = useState("");
   const [maxCreatedAt, setMaxCreatedAt] = useState("");
   const [minUpdatedAt, setMinUpdatedAt] = useState("");
@@ -57,8 +56,9 @@ const AdminPosts: React.FC = () => {
   const [authorOptions, setAuthorOptions] = useState<string[]>([]);
 
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
-  // Load danh sách tác giả chỉ khi mở drawer (tối ưu)
   useEffect(() => {
     if (!filterDrawerOpen) return;
 
@@ -403,6 +403,7 @@ const AdminPosts: React.FC = () => {
               color="success"
               onClick={handleAdd}
               startIcon={<Plus size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Thêm bài viết
             </Button>
@@ -413,8 +414,20 @@ const AdminPosts: React.FC = () => {
               color="error"
               disabled={!selectedIds.length}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Xóa đã chọn
+            </Button>
+          )}
+          {can("posts", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/posts/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
             </Button>
           )}
           <Button

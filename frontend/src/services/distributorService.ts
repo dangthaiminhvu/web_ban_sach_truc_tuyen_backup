@@ -39,19 +39,36 @@ export const distributorService = {
   },
 
   /** Lấy danh sách nhà phân phối trong thùng rác */
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Distributor[];
-    count: number;
-    message?: string;
-  }> => {
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      name?: string;
+      address?: string;
+      phone?: string;
+      email?: string;
+      contactPerson?: string;
+      status?: string;
+      companyName?: string;
+    }
+  ): Promise<{ success: boolean; data: Distributor[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.distributors}/trash/deleted`
+      `${AppConfig.routes.distributors}/trash/deleted${query}`
     );
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

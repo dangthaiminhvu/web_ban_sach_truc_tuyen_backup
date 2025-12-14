@@ -44,18 +44,39 @@ export const bannerService = {
   },
 
   // Lấy danh sách banner trong thùng rác
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Banner[];
-    count: number;
-    message?: string;
-  }> => {
-    // Lưu ý: Đảm bảo BANNER_URL trỏ đúng tới /api/banners
-    const res = await AppConfig.api.get(`${BANNER_URL}/trash/deleted`);
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      title?: string;
+      linkUrl?: string;
+      position?: string;
+      isActive?: boolean;
+      minStartDate?: string;
+      maxStartDate?: string;
+      minEndDate?: string;
+      maxEndDate?: string;
+    }
+  ): Promise<{ success: boolean; data: Banner[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          if (typeof value === "boolean") {
+            query += `&${encodeURIComponent(key)}=${value}`;
+          } else {
+            query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+          }
+        }
+      }
+    }
+    const res = await AppConfig.api.get(`${BANNER_URL}/trash/deleted${query}`);
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

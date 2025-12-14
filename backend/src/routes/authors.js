@@ -119,13 +119,100 @@ router.get(
   checkPermission("authors", "read"),
   async (req, res) => {
     try {
-      // Override middleware bằng cách query trực tiếp
-      const authors = await Author.find({ isDeleted: true }).sort({
-        deletedAt: -1,
+      const {
+        search,
+        firstName,
+        lastName,
+        email,
+        address,
+        gender,
+        minDateOfBirth,
+        maxDateOfBirth,
+      } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const filters = [];
+      filters.push({ isDeleted: true });
+
+      if (search) {
+        const searchRegex = search.trim();
+        filters.push({
+          $or: [
+            { firstName: { $regex: searchRegex, $options: "i" } },
+            { lastName: { $regex: searchRegex, $options: "i" } },
+            {
+              $expr: {
+                $regexMatch: {
+                  input: { $concat: ["$firstName", " ", "$lastName"] },
+                  regex: searchRegex,
+                  options: "i",
+                },
+              },
+            },
+          ],
+        });
+      }
+
+      if (email) {
+        filters.push({ email: { $regex: email, $options: "i" } });
+      }
+
+      if (address) {
+        filters.push({ address: { $regex: address, $options: "i" } });
+      }
+
+      if (gender) {
+        filters.push({ gender: gender.toUpperCase() });
+      }
+
+      if (firstName) {
+        filters.push({ firstName: { $regex: firstName, $options: "i" } });
+      }
+
+      if (lastName) {
+        filters.push({ lastName: { $regex: lastName, $options: "i" } });
+      }
+
+      if (minDateOfBirth || maxDateOfBirth) {
+        const dobFilter = {};
+        if (minDateOfBirth) dobFilter.$gte = new Date(minDateOfBirth);
+        if (maxDateOfBirth) dobFilter.$lte = new Date(maxDateOfBirth);
+        filters.push({ dateOfBirth: dobFilter });
+      }
+
+      const matchStage = filters.length > 0 ? { $and: filters } : {};
+
+      const result = await Author.aggregate([
+        { $match: matchStage },
+        { $sort: { deletedAt: -1, createdAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ]).collation({ locale: "vi", strength: 1 });
+
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      const data = result[0].data.map((i) => ({
+        ...i,
+        fullName: `${i.firstName || ""} ${i.lastName || ""}`.trim(),
+      }));
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data,
       });
-      res.json({ success: true, data: authors });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác tác giả`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

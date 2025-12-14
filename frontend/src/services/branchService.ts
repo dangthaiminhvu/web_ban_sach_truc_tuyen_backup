@@ -39,17 +39,44 @@ export const branchService = {
   },
 
   /** Lấy danh sách chi nhánh trong thùng rác */
-  getTrash: async (): Promise<{
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      name?: string;
+      address?: string;
+      phone?: string;
+      email?: string;
+      status?: string;
+      companyName?: string;
+    }
+  ): Promise<{
     success: boolean;
     data: Branch[];
-    count: number;
+    totalCount: number; // Đổi thành totalCount để đồng bộ với UI
     message?: string;
   }> => {
-    const res = await API.get(`${ROUTE}/trash/deleted`);
+    // 1. Build Query String (Giống hệt hàm get)
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
+
+    // 2. Call API
+    const res = await API.get(`${ROUTE}/trash/deleted${query}`);
+
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
+      // Map cả totalCount hoặc count tùy backend trả về
+      totalCount: res.data?.totalCount ?? res.data?.count ?? 0,
+      message: res.data?.message,
     };
   },
 
@@ -64,12 +91,6 @@ export const branchService = {
       message: res.data.message,
     };
   },
-
-  // /** Lấy tất cả chi nhánh */
-  // getAll: async (): Promise<{ success: boolean; data: Branch[] }> => {
-  //   const res = await API.get(ROUTE);
-  //   return res.data;
-  // },
 
   /** Lấy chi nhánh theo ID */
   getById: async (id: string): Promise<{ success: boolean; data: Branch }> => {

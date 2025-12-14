@@ -38,20 +38,36 @@ export const companyService = {
   },
 
   // Lấy danh sách công ty trong thùng rác
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Company[];
-    count: number;
-    message?: string;
-  }> => {
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      name?: string;
+      taxCode?: string;
+      description?: string;
+      storeAddress?: string;
+      mainPhone?: string;
+      mainEmail?: string;
+      status?: string;
+    }
+  ): Promise<{ success: boolean; data: Company[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.companies}/trash/deleted`
+      `${AppConfig.routes.companies}/trash/deleted${query}`
     );
     return {
-      success: res.data?.success ?? true,
+      success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
-      message: res.data?.message,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

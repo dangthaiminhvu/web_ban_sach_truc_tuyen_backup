@@ -236,34 +236,219 @@ router.get("/list-filter", async (req, res) => {
 
 /**
  * @route   GET /api/books/trash/deleted-books
- * @desc    Lấy danh sách sách trong thùng rác
+ * @desc    Lấy danh sách sách trong thùng rác (Có Filter + Phân trang xịn)
  * @access  Admin/Manager
- * @note    PHẢI ĐẶT TRƯỚC route /:id
  */
 router.get(
   "/trash/deleted-books",
   verifyToken,
-  checkPermission("books", "read"), // Hoặc check role admin tùy logic bạn
+  checkPermission("books", "update"), // Giữ nguyên bảo mật
   async (req, res) => {
     try {
-      // 1. Query trực tiếp isDeleted: true để override middleware
-      const deletedBooks = await Book.find({ isDeleted: true })
-        .populate("authorId", "firstName lastName") // Để hiện tên thay vì ID
-        .populate("publisherId", "name")
-        .populate("bookTypeId", "name")
-        .sort({ deletedAt: -1 }) // Sách mới xóa hiện lên đầu
-        .lean(); // Dùng lean() cho nhẹ nếu chỉ để hiển thị
+      // 1. Lấy tất cả query params y hệt trang danh sách chính
+      const {
+        search,
+        authorName,
+        publisherName,
+        bookTypeName,
+        bookCoverName,
+        language,
+        translator,
+        size,
 
-      res.json({
+        // Range filters
+        minPageNumber,
+        maxPageNumber,
+        minWeight,
+        maxWeight,
+        minPrice,
+        maxPrice,
+        minOldPrice,
+        maxOldPrice,
+        minDiscount,
+        maxDiscount,
+        minAverageRating,
+        maxAverageRating,
+        minQuantity,
+        maxQuantity,
+        minSoldCount,
+        maxSoldCount,
+        sort,
+      } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      // === 2. Filter TRƯỚC lookup ===
+      const preLookupFilters = [];
+
+      // Chỉ lấy sách ĐÃ XÓA
+      preLookupFilters.push({ isDeleted: true });
+
+      // -- Copy logic Filter từ trang chính xuống --
+      // Global search
+      if (search) {
+        preLookupFilters.push({
+          $or: [
+            { title: { $regex: search, $options: "i" } },
+            { tags: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (language)
+        preLookupFilters.push({
+          language: { $regex: language, $options: "i" },
+        });
+      if (translator)
+        preLookupFilters.push({
+          translator: { $regex: translator, $options: "i" },
+        });
+      if (size)
+        preLookupFilters.push({ size: { $regex: size, $options: "i" } });
+
+      const addRange = (field, min, max) => {
+        if (min !== undefined || max !== undefined) {
+          const range = {};
+          if (min !== undefined) range.$gte = parseFloat(min);
+          if (max !== undefined) range.$lte = parseFloat(max);
+          preLookupFilters.push({ [field]: range });
+        }
+      };
+
+      addRange("pageNumber", minPageNumber, maxPageNumber);
+      addRange("weight", minWeight, maxWeight);
+      addRange("price", minPrice, maxPrice);
+      addRange("oldPrice", minOldPrice, maxOldPrice);
+      addRange("discount", minDiscount, maxDiscount);
+      addRange("averageRating", minAverageRating, maxAverageRating);
+      addRange("quantity", minQuantity, maxQuantity);
+      addRange("soldCount", minSoldCount, maxSoldCount);
+
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+      // === 3. Filter SAU lookup ===
+      const postLookupFilters = [];
+      if (authorName) {
+        postLookupFilters.push({
+          $or: [
+            { "author.fullName": { $regex: authorName.trim(), $options: "i" } },
+            {
+              $expr: {
+                $regexMatch: {
+                  input: {
+                    $concat: ["$author.firstName", " ", "$author.lastName"],
+                  },
+                  regex: authorName.trim(),
+                  options: "i",
+                },
+              },
+            },
+          ],
+        });
+      }
+      if (publisherName)
+        postLookupFilters.push({
+          "publisher.name": { $regex: publisherName, $options: "i" },
+        });
+      if (bookTypeName)
+        postLookupFilters.push({
+          "bookType.name": { $regex: bookTypeName, $options: "i" },
+        });
+      if (bookCoverName)
+        postLookupFilters.push({
+          "bookCover.name": { $regex: bookCoverName, $options: "i" },
+        });
+
+      const postMatch =
+        postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+      // === 4. Xử lý Sort ===
+      let sortStage = { deletedAt: -1 }; // Mặc định sort theo ngày xóa mới nhất
+      if (sort) {
+        const sortStr = String(sort);
+        const isDesc = sortStr.startsWith("-");
+        const sortField = isDesc ? sortStr.substring(1) : sortStr;
+        const sortOrder = isDesc ? -1 : 1;
+        sortStage = { [sortField]: sortOrder };
+      }
+
+      // === 5. Pipeline (Copy y hệt) ===
+      const pipeline = [
+        { $match: preMatch },
+        // Lookup Author
+        {
+          $lookup: {
+            from: "authors",
+            localField: "authorId",
+            foreignField: "_id",
+            as: "author",
+          },
+        },
+        { $unwind: { path: "$author", preserveNullAndEmptyArrays: true } },
+        // Lookup Publisher
+        {
+          $lookup: {
+            from: "publishers",
+            localField: "publisherId",
+            foreignField: "_id",
+            as: "publisher",
+          },
+        },
+        { $unwind: { path: "$publisher", preserveNullAndEmptyArrays: true } },
+        // Lookup BookType
+        {
+          $lookup: {
+            from: "booktypes",
+            localField: "bookTypeId",
+            foreignField: "_id",
+            as: "bookType",
+          },
+        },
+        { $unwind: { path: "$bookType", preserveNullAndEmptyArrays: true } },
+        // Lookup BookCover
+        {
+          $lookup: {
+            from: "bookcovers",
+            localField: "bookCoverId",
+            foreignField: "_id",
+            as: "bookCover",
+          },
+        },
+        { $unwind: { path: "$bookCover", preserveNullAndEmptyArrays: true } },
+
+        // Filter sau khi đã có thông tin Author/Publisher...
+        ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+
+        { $sort: sortStage },
+
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await Book.aggregate(pipeline).collation({
+        locale: "vi",
+        strength: 1,
+      });
+      const total = result[0]?.metadata[0]?.total || 0;
+
+      res.status(200).json({
         success: true,
-        count: deletedBooks.length,
-        data: deletedBooks,
+        // Frontend đang mong đợi 'totalCount', nên trả về đúng key này
+        totalCount: total,
+        data: result[0].data || [],
       });
     } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
+      console.error(err);
       await logService.error(`Lỗi khi xem thùng rác`, req.user?._id, {
         error: err.message,
       });
+      res.status(500).json({ success: false, message: err.message });
     }
   }
 );

@@ -42,20 +42,40 @@ export const postService = {
   },
 
   // Lấy danh sách bài viết trong thùng rác
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Post[];
-    count: number;
-    message?: string;
-  }> => {
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      title?: string;
+      slug?: string;
+      status?: string;
+      type?: string;
+      authorName?: string;
+      minCreatedAt?: string;
+      maxCreatedAt?: string;
+      minUpdatedAt?: string;
+      maxUpdatedAt?: string;
+    }
+  ): Promise<{ success: boolean; data: Post[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(
+            String(value)
+          )}`;
+        }
+      }
+    }
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.posts}/trash/deleted`
+      `${AppConfig.routes.posts}/trash/deleted${query}`
     );
     return {
-      success: res.data?.success ?? true,
+      success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
-      message: res.data?.message,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

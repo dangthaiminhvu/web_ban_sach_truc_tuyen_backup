@@ -102,12 +102,74 @@ router.get(
   checkPermission("publishers", "read"),
   async (req, res) => {
     try {
-      const publishers = await Publisher.find({ isDeleted: true }).sort({
-        deletedAt: -1,
+      const { search, name, address, phone, email, taxCode } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const filters = [];
+      filters.push({ isDeleted: true });
+
+      if (search) {
+        filters.push({
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { address: { $regex: search, $options: "i" } },
+            { phone: { $regex: search, $options: "i" } },
+            { email: { $regex: search, $options: "i" } },
+            { taxCode: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (name) {
+        filters.push({ name: { $regex: name, $options: "i" } });
+      }
+
+      if (address) {
+        filters.push({ address: { $regex: address, $options: "i" } });
+      }
+
+      if (phone) {
+        filters.push({ phone: { $regex: phone, $options: "i" } });
+      }
+
+      if (email) {
+        filters.push({ email: { $regex: email, $options: "i" } });
+      }
+
+      if (taxCode) {
+        filters.push({ taxCode: { $regex: taxCode, $options: "i" } });
+      }
+
+      const matchStage = filters.length > 0 ? { $and: filters } : {};
+
+      const result = await Publisher.aggregate([
+        { $match: matchStage },
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ]);
+
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
       });
-      res.json({ success: true, count: publishers.length, data: publishers });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(
+        `Lỗi khi xem thùng rác nhà xuất bản`,
+        req.user?._id,
+        { error: err.message }
+      );
     }
   }
 );

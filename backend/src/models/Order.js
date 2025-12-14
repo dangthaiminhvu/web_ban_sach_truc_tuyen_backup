@@ -20,8 +20,17 @@ const OrderSchema = new mongoose.Schema(
       enum: ["CASH", "CREDIT_CARD", "BANK_TRANSFER"],
       default: "CASH",
     },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+OrderSchema.pre(/^find/, function (next) {
+  if (this.getFilter().isDeleted === undefined) {
+    this.where({ isDeleted: false });
+  }
+  next();
+});
 
 export default mongoose.model("Order", OrderSchema);

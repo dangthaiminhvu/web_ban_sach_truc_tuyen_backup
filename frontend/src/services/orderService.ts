@@ -37,19 +37,48 @@ export const orderService = {
   },
 
   // Lấy danh sách đơn hàng trong thùng rác
-  getTrash: async (): Promise<{
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      status?: string;
+      paymentMethod?: string;
+      shippingAddress?: string;
+      accountName?: string;
+      minOrderDate?: string;
+      maxOrderDate?: string;
+      minTotalAmount?: number;
+      maxTotalAmount?: number;
+    }
+  ): Promise<{
     success: boolean;
     data: Order[];
-    count: number;
+    totalCount: number; // Đổi tên thành totalCount cho đồng bộ với UI
     message?: string;
   }> => {
+    // 1. Build Query String (Giống hệt hàm get)
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
+
+    // 2. Gọi API
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.orders}/trash/deleted`
+      `${AppConfig.routes.orders}/trash/deleted${query}`
     );
+
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
+      // Map cả totalCount hoặc count tùy backend trả về để UI không bị lỗi
+      totalCount: res.data?.totalCount ?? res.data?.count ?? 0,
+      message: res.data?.message,
     };
   },
 

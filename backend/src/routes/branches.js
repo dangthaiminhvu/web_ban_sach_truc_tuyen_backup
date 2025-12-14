@@ -119,12 +119,95 @@ router.get(
   checkPermission("branches", "read"),
   async (req, res) => {
     try {
-      const branches = await Branch.find({ isDeleted: true }).sort({
-        deletedAt: -1,
+      const { search, name, address, phone, email, status, companyName } =
+        req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const preLookupFilters = [];
+      preLookupFilters.push({ isDeleted: true });
+
+      if (search) {
+        preLookupFilters.push({
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { address: { $regex: search, $options: "i" } },
+            { phone: { $regex: search, $options: "i" } },
+            { email: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (name) {
+        preLookupFilters.push({ name: { $regex: name, $options: "i" } });
+      }
+
+      if (address) {
+        preLookupFilters.push({ address: { $regex: address, $options: "i" } });
+      }
+
+      if (phone) {
+        preLookupFilters.push({ phone: { $regex: phone, $options: "i" } });
+      }
+
+      if (email) {
+        preLookupFilters.push({ email: { $regex: email, $options: "i" } });
+      }
+
+      if (status) {
+        preLookupFilters.push({ status: status.toUpperCase() });
+      }
+
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+      const postLookupFilters = [];
+
+      if (companyName) {
+        postLookupFilters.push({
+          "company.name": { $regex: companyName, $options: "i" },
+        });
+      }
+
+      const postMatch =
+        postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+      const pipeline = [
+        { $match: preMatch },
+        {
+          $lookup: {
+            from: "companies",
+            localField: "companyId",
+            foreignField: "_id",
+            as: "company",
+          },
+        },
+        { $unwind: { path: "$company", preserveNullAndEmptyArrays: true } },
+        ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await Branch.aggregate(pipeline);
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
       });
-      res.json({ success: true, count: branches.length, data: branches });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác chi nhánh`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

@@ -13,7 +13,7 @@ import {
 } from "@mui/material";
 import type { Account } from "../../../types/Account";
 import { accountService } from "../../../services/accountService";
-import AddUserModal from "./components/AddUserModal";
+import AddUserModal from "./components/AddUserModal/AddUserModal.tsx";
 import CustomDataGrid, {
   type ColumnDef,
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
@@ -23,6 +23,7 @@ import {
   Filter,
   Pencil,
   Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import { usePermissions } from "../../../hooks/usePermissions";
@@ -33,6 +34,7 @@ import timezone from "dayjs/plugin/timezone";
 import { roleService } from "../../../services/roleService";
 import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -82,10 +84,11 @@ const AdminUsers: React.FC = () => {
   const debouncedAddress = useDebounce(addressFilter, 400);
   const debouncedRole = useDebounce(roleFilter, 400);
 
-  const notification = useNotification();
-
-  // Dữ liệu cho autocomplete
   const [roles, setRoles] = useState<any[]>([]);
+
+  const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
   useEffect(() => {
     const loadRoles = async () => {
@@ -113,7 +116,6 @@ const AdminUsers: React.FC = () => {
         address: debouncedAddress || undefined,
         roleName: debouncedRole || undefined,
 
-        // DÙNG BIẾN GỐC (Select/Date)
         gender: genderFilter || undefined,
         status: statusFilter || undefined,
         isVerified:
@@ -283,12 +285,10 @@ const AdminUsers: React.FC = () => {
     dateOfBirthTo,
   ]);
 
-  /** Xóa các user đã chọn */
   /** Xóa (Soft Delete) các user đã chọn */
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
 
-    // SỬA 1: Đổi câu thông báo cho đúng bản chất
     if (
       !window.confirm(
         "Bạn có chắc muốn vô hiệu hóa (xóa mềm) các tài khoản đã chọn? Dữ liệu lịch sử vẫn sẽ được giữ lại."
@@ -299,14 +299,7 @@ const AdminUsers: React.FC = () => {
     try {
       await Promise.all(selectedIds.map((id) => accountService.delete(id)));
 
-      // SỬA 2: Thay vì xóa row, hãy cập nhật status thành DELETED
-      // setUsers((prev) => prev.filter((u) => !selectedIds.includes(u._id))); // <-- Code cũ (Xóa cứng)
-
-      setUsers((prev) =>
-        prev.map((u) =>
-          selectedIds.includes(u._id) ? { ...u, status: "DELETED" } : u
-        )
-      );
+      await fetchUsers();
 
       setSelectedIds([]);
 
@@ -472,7 +465,6 @@ const AdminUsers: React.FC = () => {
     return baseColumns;
   }, [can]);
 
-  /** Mở modal thêm mới */
   const handleAdd = () => {
     setEditData(null);
     setOpenModal(true);
@@ -498,6 +490,7 @@ const AdminUsers: React.FC = () => {
               color="success"
               onClick={handleAdd}
               startIcon={<Plus size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Thêm người dùng
             </Button>
@@ -505,11 +498,23 @@ const AdminUsers: React.FC = () => {
           {can("accounts", "delete") && (
             <Button
               variant="outlined"
-              color="error" // Giữ màu đỏ để cảnh báo
+              color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
-              Vô hiệu hóa người dùng đã chọn
+              Vô hiệu hóa người đã chọn
+            </Button>
+          )}
+          {can("accounts", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/users/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
             </Button>
           )}
           <Button

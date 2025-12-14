@@ -16,10 +16,11 @@ import AuthorAddModal from "../components/AuthorAddModal/AuthorAddModal";
 import type { Author } from "../../../../types/Author";
 import { authorService } from "../../../../services/authorService";
 import { usePermissions } from "../../../../hooks/usePermissions";
-import { Filter, Pencil, Plus, X } from "lucide-react";
+import { Filter, Pencil, Plus, Trash2, X } from "lucide-react";
 import theme from "../../../../themes/theme";
 import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminAuthors: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -61,6 +62,8 @@ const AdminAuthors: React.FC = () => {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
   const fetchAuthors = async () => {
     setLoading(true);
@@ -335,27 +338,48 @@ const AdminAuthors: React.FC = () => {
         <Typography variant="h5" fontWeight="bold">
           Danh sách tác giả
         </Typography>
+
         <Box display="flex" gap={2}>
+          {/* 1. Nút Thêm tác giả */}
           {can("authors", "create") && (
             <Button
               variant="contained"
               color="success"
               onClick={handleAdd}
               startIcon={<Plus size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Thêm tác giả
             </Button>
           )}
+
+          {/* 2. Nút Xóa tác giả */}
           {can("authors", "delete") && (
             <Button
               variant="outlined"
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Xóa đã chọn
             </Button>
           )}
+
+          {/* 3. Nút Thùng rác */}
+          {can("authors", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/authors/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
+            </Button>
+          )}
+
+          {/* 4. Nút Lọc (Giữ nguyên size tự động) */}
           <Button
             variant="outlined"
             startIcon={<Filter size={20} />}

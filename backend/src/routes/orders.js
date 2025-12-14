@@ -187,13 +187,125 @@ router.get(
   checkPermission("orders", "read"),
   async (req, res) => {
     try {
-      const orders = await Order.find({ isDeleted: true })
-        .populate("accountId", "username email firstName lastName") // Populate để biết đơn của ai
-        .sort({ deletedAt: -1 });
+      const {
+        search,
+        status,
+        paymentMethod,
+        shippingAddress,
+        accountName,
+        minOrderDate,
+        maxOrderDate,
+        minTotalAmount,
+        maxTotalAmount,
+      } = req.query;
 
-      res.json({ success: true, count: orders.length, data: orders });
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const hasAdminAccess = req.user.role.permissions.some(
+        (p) => p.resource === "admin_panel" && p.read
+      );
+
+      const preLookupFilters = [];
+      preLookupFilters.push({ isDeleted: true });
+
+      if (!hasAdminAccess) {
+        preLookupFilters.push({
+          accountId: new mongoose.Types.ObjectId(req.user._id),
+        });
+      }
+
+      if (search) {
+        preLookupFilters.push({
+          $or: [
+            { shippingAddress: { $regex: search, $options: "i" } },
+            { status: { $regex: search, $options: "i" } },
+            { paymentMethod: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (shippingAddress) {
+        preLookupFilters.push({
+          shippingAddress: { $regex: shippingAddress, $options: "i" },
+        });
+      }
+
+      if (status) {
+        preLookupFilters.push({ status: status.toUpperCase() });
+      }
+
+      if (paymentMethod) {
+        preLookupFilters.push({ paymentMethod: paymentMethod.toUpperCase() });
+      }
+
+      const addRange = (field, min, max, isDate = false) => {
+        if (min !== undefined || max !== undefined) {
+          const range = {};
+          if (min !== undefined)
+            range.$gte = isDate ? new Date(min) : parseFloat(min);
+          if (max !== undefined)
+            range.$lte = isDate ? new Date(max) : parseFloat(max);
+          preLookupFilters.push({ [field]: range });
+        }
+      };
+
+      addRange("orderDate", minOrderDate, maxOrderDate, true);
+      addRange("totalAmount", minTotalAmount, maxTotalAmount);
+
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+      const postLookupFilters = [];
+
+      if (accountName) {
+        postLookupFilters.push({
+          $or: [
+            { "account.firstName": { $regex: accountName, $options: "i" } },
+            { "account.lastName": { $regex: accountName, $options: "i" } },
+            { "account.username": { $regex: accountName, $options: "i" } },
+          ],
+        });
+      }
+
+      const postMatch =
+        postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+      const pipeline = [
+        { $match: preMatch },
+        {
+          $lookup: {
+            from: "accounts",
+            localField: "accountId",
+            foreignField: "_id",
+            as: "account",
+          },
+        },
+        { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
+        ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await Order.aggregate(pipeline);
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
+      });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác đơn hàng`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );
@@ -537,12 +649,10 @@ router.patch("/restore/:id", verifyToken, async (req, res) => {
     );
 
     if (!order)
-      return res
-        .status(404)
-        .json({
-          success: false,
-          message: "Không tìm thấy đơn trong thùng rác",
-        });
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy đơn trong thùng rác",
+      });
 
     res.json({ success: true, message: "Đã khôi phục đơn hàng", data: order });
     await logService.info(
@@ -556,8 +666,8 @@ router.patch("/restore/:id", verifyToken, async (req, res) => {
 
 /**
  * @route   DELETE /api/orders/:id
- * @desc    Xóa đơn hàng
- * @access  Phụ thuộc permission "delete" của resource "orders"
+ * @desc    Xóa đơn hàng (Nếu chưa xóa -> vào thùng rác. Nếu đã trong thùng rác -> xóa vĩnh viễn)
+ * @access  Phụ thuộc permission "delete"
  */
 router.delete(
   "/:id",
@@ -571,7 +681,7 @@ router.delete(
           .status(404)
           .json({ success: false, message: "Không tìm thấy đơn hàng" });
 
-      // Nếu không có quyền admin_panel read, chỉ xóa đơn của họ
+      // --- Kiểm tra quyền sở hữu (Owner vs Admin) ---
       const hasAdminAccess =
         req.user.role.permissions.find((p) => p.resource === "admin_panel")
           ?.read || false;
@@ -586,16 +696,40 @@ router.delete(
         });
       }
 
+      // --- LOGIC XÓA (2 NẤC) ---
+
+      // TRƯỜNG HỢP 1: ĐANG Ở TRẠNG THÁI BÌNH THƯỜNG -> SOFT DELETE (VÀO THÙNG RÁC)
+      if (!order.isDeleted) {
+        order.isDeleted = true;
+        order.deletedAt = new Date();
+        await order.save();
+
+        await logService.info(
+          `User ${req.user.username} chuyển đơn hàng ${req.params.id} vào thùng rác`,
+          req.user._id
+        );
+
+        return res.status(200).json({
+          success: true,
+          message: "Đã chuyển đơn hàng vào thùng rác",
+          data: { isDeleted: true, deletedAt: order.deletedAt },
+        });
+      }
+
+      // TRƯỜNG HỢP 2: ĐANG Ở TRONG THÙNG RÁC -> HARD DELETE (XÓA VĨNH VIỄN)
+      // Chỉ Admin hoặc Manager mới được phép xóa vĩnh viễn (tùy logic của bạn, ở đây mình để logic cũ)
+
       await Order.findByIdAndDelete(req.params.id);
       await OrderDetail.deleteMany({ orderId: req.params.id });
 
-      res
-        .status(200)
-        .json({ success: true, message: "Xóa đơn hàng thành công" });
-      await logService.info(
-        `User ${req.user.username} xóa đơn hàng ${req.params.id}`,
+      await logService.warn(
+        `User ${req.user.username} xóa vĩnh viễn đơn hàng ${req.params.id}`,
         req.user._id
       );
+
+      return res
+        .status(200)
+        .json({ success: true, message: "Đã xóa vĩnh viễn đơn hàng" });
     } catch (err) {
       res
         .status(500)

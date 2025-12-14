@@ -9,7 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Filter, Plus, X } from "lucide-react";
+import { Filter, Plus, Trash2, X } from "lucide-react";
 
 import type { Company } from "../../../../types/Company";
 import CustomDataGrid, {
@@ -22,6 +22,7 @@ import { Pencil } from "lucide-react";
 import theme from "../../../../themes/theme";
 import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminCompanies: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -59,6 +60,8 @@ const AdminCompanies: React.FC = () => {
   const [editData, setEditData] = useState<Company | null>(null);
 
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
   // Reset page khi filter thay đổi
   useEffect(() => {
@@ -294,6 +297,7 @@ const AdminCompanies: React.FC = () => {
               color="success"
               onClick={handleAdd}
               startIcon={<Plus />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Thêm công ty
             </Button>
@@ -304,10 +308,23 @@ const AdminCompanies: React.FC = () => {
               color="error"
               disabled={!selectedIds.length}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Xóa đã chọn
             </Button>
           )}
+          {can("companies", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/companies/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
+            </Button>
+          )}
+
           <Button
             variant="outlined"
             startIcon={<Filter />}

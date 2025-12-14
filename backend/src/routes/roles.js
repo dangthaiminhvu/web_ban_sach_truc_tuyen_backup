@@ -101,10 +101,61 @@ router.get("/", ...adminOnly, async (req, res) => {
  */
 router.get("/trash/deleted", ...adminOnly, async (req, res) => {
   try {
-    const roles = await Role.find({ isDeleted: true }).sort({ deletedAt: -1 });
-    res.json({ success: true, count: roles.length, data: roles });
+    const { search, name, resource } = req.query;
+
+    const page = parseInt(req.query.page) || 0;
+    const pageSize = parseInt(req.query.pageSize) || 10;
+
+    const filters = [];
+    filters.push({ isDeleted: true });
+
+    if (search) {
+      filters.push({
+        $or: [
+          { name: { $regex: search, $options: "i" } },
+          { "permissions.resource": { $regex: search, $options: "i" } },
+        ],
+      });
+    }
+
+    if (name) {
+      filters.push({
+        name: { $regex: name, $options: "i" },
+      });
+    }
+
+    if (resource) {
+      filters.push({
+        "permissions.resource": { $regex: resource, $options: "i" },
+      });
+    }
+
+    const matchStage = filters.length > 0 ? { $and: filters } : {};
+
+    const result = await Role.aggregate([
+      { $match: matchStage },
+      { $sort: { deletedAt: -1 } },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+        },
+      },
+    ]);
+
+    const total =
+      result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+    res.status(200).json({
+      success: true,
+      totalCount: total,
+      data: result[0].data,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+    await logService.error(`Lỗi khi xem thùng rác role`, req.user?._id, {
+      error: err.message,
+    });
   }
 });
 

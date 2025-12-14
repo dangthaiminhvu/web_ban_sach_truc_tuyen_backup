@@ -14,13 +14,13 @@ import { useParams, useNavigate } from "react-router-dom";
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 
-import { postService } from "../../../services/postService";
-import { uploadFile } from "../../../services/uploadService";
-import { accountService } from "../../../services/accountService";
-import type { Post } from "../../../types/Post";
-import type { Account } from "../../../types/Account";
-import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
-import useDebounce from "../../../hooks/useDebounce";
+import { postService } from "../../../../../services/postService";
+import { uploadFile } from "../../../../../services/uploadService";
+import { accountService } from "../../../../../services/accountService";
+import type { Post } from "../../../../../types/Post";
+import type { Account } from "../../../../../types/Account";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
+import useDebounce from "../../../../../hooks/useDebounce";
 
 const PostEditor: React.FC = () => {
   const { id } = useParams<{ id: string }>();

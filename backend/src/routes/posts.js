@@ -145,12 +145,115 @@ router.get(
   checkPermission("posts", "read"),
   async (req, res) => {
     try {
-      const posts = await Post.find({ isDeleted: true })
-        .populate("authorId", "firstName lastName username")
-        .sort({ deletedAt: -1 });
-      res.json({ success: true, count: posts.length, data: posts });
+      const {
+        search,
+        title,
+        slug,
+        status,
+        type,
+        authorName,
+        minCreatedAt,
+        maxCreatedAt,
+        minUpdatedAt,
+        maxUpdatedAt,
+      } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const preLookupFilters = [];
+      preLookupFilters.push({ isDeleted: true });
+
+      if (search) {
+        preLookupFilters.push({
+          $or: [
+            { title: { $regex: search, $options: "i" } },
+            { content: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (title) {
+        preLookupFilters.push({ title: { $regex: title, $options: "i" } });
+      }
+
+      if (slug) {
+        preLookupFilters.push({ slug: { $regex: slug, $options: "i" } });
+      }
+
+      if (status) {
+        preLookupFilters.push({ status: status.toUpperCase() });
+      }
+
+      if (type) {
+        preLookupFilters.push({ type: type });
+      }
+
+      const addRange = (field, min, max) => {
+        if (min || max) {
+          const range = {};
+          if (min) range.$gte = new Date(min);
+          if (max) range.$lte = new Date(max);
+          preLookupFilters.push({ [field]: range });
+        }
+      };
+
+      addRange("createdAt", minCreatedAt, maxCreatedAt);
+      addRange("updatedAt", minUpdatedAt, maxUpdatedAt);
+
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+      const postLookupFilters = [];
+
+      if (authorName) {
+        postLookupFilters.push({
+          $or: [
+            { "author.firstName": { $regex: authorName, $options: "i" } },
+            { "author.lastName": { $regex: authorName, $options: "i" } },
+            { "author.username": { $regex: authorName, $options: "i" } },
+          ],
+        });
+      }
+
+      const postMatch =
+        postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+      const pipeline = [
+        { $match: preMatch },
+        {
+          $lookup: {
+            from: "accounts",
+            localField: "authorId",
+            foreignField: "_id",
+            as: "author",
+          },
+        },
+        { $unwind: { path: "$author", preserveNullAndEmptyArrays: true } },
+        ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await Post.aggregate(pipeline);
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
+      });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác bài viết`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

@@ -81,6 +81,59 @@ export const accountService = {
     }
   },
 
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      username?: string;
+      email?: string;
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      address?: string;
+      gender?: "MALE" | "FEMALE" | "OTHER";
+      isVerified?: boolean;
+      dateOfBirthFrom?: string;
+      dateOfBirthTo?: string;
+      roleName?: string;
+      status?: "ACTIVE" | "SUSPENDED" | "DELETED";
+    }
+  ): Promise<{ success: boolean; data: Account[]; totalCount: number }> => {
+    // 1. Build Query String (Giống hệt hàm get)
+    let query = `?page=${page}&pageSize=${pageSize}`;
+
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(
+            String(value)
+          )}`;
+        }
+      }
+    }
+
+    // 2. Gọi API Trash
+    const res = await AppConfig.api.get(`${ACCOUNT_URL}/trash/deleted${query}`);
+
+    return {
+      success: true,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      // Map totalCount/count để UI không bị lỗi
+      totalCount:
+        res.data?.totalCount ?? res.data?.total ?? res.data?.count ?? 0,
+    };
+  },
+
+  /** Khôi phục tài khoản */
+  restore: async (
+    id: string
+  ): Promise<{ success: boolean; message?: string }> => {
+    const res = await AppConfig.api.patch(`${ACCOUNT_URL}/restore/${id}`);
+    return res.data;
+  },
+
   // Lấy chi tiết 1 tài khoản
   getById: async (id: string) => {
     try {

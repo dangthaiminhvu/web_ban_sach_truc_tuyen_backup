@@ -17,10 +17,11 @@ import { bookCoverService } from "../../../../services/bookCoverService";
 import BookCoverAddModal from "../components/BookCoverAddModal/BookCoverAddModal";
 
 import { usePermissions } from "../../../../hooks/usePermissions";
-import { Filter, Pencil, Plus, X } from "lucide-react";
+import { Filter, Pencil, Plus, Trash2, X } from "lucide-react";
 import theme from "../../../../themes/theme";
 import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminBookCovers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -37,7 +38,6 @@ const AdminBookCovers: React.FC = () => {
   const [nameFilter, setNameFilter] = useState("");
   const [descriptionFilter, setDescriptionFilter] = useState("");
 
-  // Áp dụng Hook cho cả 3 trường
   const debouncedSearch = useDebounce(searchValue, 400);
   const debouncedName = useDebounce(nameFilter, 400);
   const debouncedDescription = useDebounce(descriptionFilter, 400);
@@ -48,6 +48,8 @@ const AdminBookCovers: React.FC = () => {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
   const fetchData = async () => {
     setLoading(true);
@@ -223,6 +225,17 @@ const AdminBookCovers: React.FC = () => {
               onClick={handleDeleteSelected}
             >
               Xóa đã chọn
+            </Button>
+          )}
+          {can("books", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/book-covers/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
             </Button>
           )}
           <Button

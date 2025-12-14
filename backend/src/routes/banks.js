@@ -136,12 +136,118 @@ router.get(
   checkPermission("banks", "read"),
   async (req, res) => {
     try {
-      const banks = await Bank.find({ isDeleted: true }).sort({
-        deletedAt: -1,
+      const {
+        search,
+        bankName,
+        branchName,
+        accountName,
+        accountNumber,
+        swiftCode,
+        companyName,
+        isActive,
+      } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const preLookupFilters = [];
+      preLookupFilters.push({ isDeleted: true });
+
+      if (search) {
+        preLookupFilters.push({
+          $or: [
+            { bankName: { $regex: search, $options: "i" } },
+            { branchName: { $regex: search, $options: "i" } },
+            { accountName: { $regex: search, $options: "i" } },
+            { accountNumber: { $regex: search, $options: "i" } },
+            { swiftCode: { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (bankName) {
+        preLookupFilters.push({
+          bankName: { $regex: bankName, $options: "i" },
+        });
+      }
+
+      if (branchName) {
+        preLookupFilters.push({
+          branchName: { $regex: branchName, $options: "i" },
+        });
+      }
+
+      if (accountName) {
+        preLookupFilters.push({
+          accountName: { $regex: accountName, $options: "i" },
+        });
+      }
+
+      if (accountNumber) {
+        preLookupFilters.push({
+          accountNumber: { $regex: accountNumber, $options: "i" },
+        });
+      }
+
+      if (swiftCode) {
+        preLookupFilters.push({
+          swiftCode: { $regex: swiftCode, $options: "i" },
+        });
+      }
+
+      if (isActive !== undefined) {
+        preLookupFilters.push({ isActive: isActive === "true" });
+      }
+
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+      const postLookupFilters = [];
+
+      if (companyName) {
+        postLookupFilters.push({
+          "company.name": { $regex: companyName, $options: "i" },
+        });
+      }
+
+      const postMatch =
+        postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+      const pipeline = [
+        { $match: preMatch },
+        {
+          $lookup: {
+            from: "companies",
+            localField: "companyId",
+            foreignField: "_id",
+            as: "company",
+          },
+        },
+        { $unwind: { path: "$company", preserveNullAndEmptyArrays: true } },
+        ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await Bank.aggregate(pipeline);
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
       });
-      res.json({ success: true, count: banks.length, data: banks });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác ngân hàng`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

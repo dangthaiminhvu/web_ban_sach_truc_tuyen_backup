@@ -1,224 +1,114 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { usePermissions } from "../../../../../hooks/usePermissions";
+import { useEffect, useMemo, useState } from "react";
+import type { Role } from "../../../../../types/Role";
+import useDebounce from "../../../../../hooks/useDebounce";
+import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
+import { roleService } from "../../../../../services/roleService";
+import type { ColumnDef } from "../../../../../components/common/CustomDataGrid/CustomDataGrid";
+import {
+  ArrowLeft,
+  CheckCircleIcon,
+  Filter,
+  OctagonX,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import {
   Box,
   Button,
   Chip,
   CircularProgress,
   Drawer,
+  IconButton,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import {
-  CheckCircle as CheckCircleIcon,
-  Filter,
-  OctagonX,
-  Pencil,
-  Plus,
-  X,
-} from "lucide-react";
-import theme from "../../../themes/theme";
+import CustomDataGrid from "../../../../../components/common/CustomDataGrid/CustomDataGrid";
 
-import type { Role } from "../../../types/Role";
-import { roleService } from "../../../services/roleService";
-import { usePermissions } from "../../../hooks/usePermissions";
-import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
-import CustomDataGrid, {
-  type ColumnDef,
-} from "../../../components/common/CustomDataGrid/CustomDataGrid";
-import useDebounce from "../../../hooks/useDebounce";
-import type { Permission } from "../../../types/Permission";
-import RoleAddModal from "./components/RoleAddModal/RoleAddModal";
+const RoleTrash: React.FC = () => {
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
-// Danh sách resource để phân quyền (Giữ nguyên)
-const resources = [
-  "accounts",
-  "books",
-  "book-types",
-  "authors",
-  "publishers",
-  "posts",
-  "banners",
-  "companies",
-  "branches",
-  "distributors",
-  "orders",
-  "carts",
-  "payments",
-  "promotions",
-  "vouchers",
-  "reviews",
-  "logs",
-  "admin_panel",
-];
-
-const Roles: React.FC = () => {
   const storedUser = localStorage.getItem("user");
-  const currentUserRole = storedUser ? JSON.parse(storedUser).role.name : "";
   const currentUser = storedUser ? JSON.parse(storedUser) : null;
   const { can } = usePermissions(currentUser);
 
-  // Data & Pagination
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(false);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
 
-  // Search & Filters
   const [searchValue, setSearchValue] = useState("");
-  const [nameFilter, setNameFilter] = useState(""); // Filter trong Drawer
+  const [nameFilter, setNameFilter] = useState("");
 
-  // Debounce
   const debouncedSearch = useDebounce(searchValue, 400);
   const debouncedName = useDebounce(nameFilter, 400);
 
-  // UI States
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
-  const [openModal, setOpenModal] = useState(false);
-  const [editingRole, setEditingRole] = useState<Role | null>(null);
-  const [roleName, setRoleName] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [permissions, setPermissions] = useState<Record<string, Permission>>(
-    {}
-  );
 
   const notification = useNotification();
 
-  // Reset page khi filter thay đổi
-  useEffect(() => {
-    setPage(0);
-  }, [debouncedSearch, debouncedName, pageSize]);
-
-  // Fetch Roles
   const fetchRoles = async () => {
     setLoading(true);
     try {
-      const res = await roleService.get(page, pageSize, {
+      // Gọi API getTrash
+      const res = await roleService.getTrash(page, pageSize, {
         search: debouncedSearch || undefined,
-        name: debouncedName || undefined, // Gửi thêm nameFilter nếu có
+        name: debouncedName || undefined,
       });
 
       if (res.success) {
         setRoles(res.data);
         setTotalCount(res.totalCount);
-      } else {
-        notification.showModal(
-          "error",
-          "Lỗi!",
-          "Không thể tải danh sách quyền."
-        );
       }
     } catch (err: any) {
-      notification.showModal(
-        "error",
-        "Lỗi!",
-        err?.message || "Lỗi tải dữ liệu."
-      );
+      notification.showModal("error", "Lỗi!", "Lỗi tải dữ liệu thùng rác.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    setPage(0);
+  }, [debouncedSearch, debouncedName, pageSize]);
+
+  useEffect(() => {
     fetchRoles();
   }, [page, pageSize, debouncedSearch, debouncedName]);
 
-  // --- Logic Modal & Delete (Giữ nguyên logic cũ) ---
-  const handleDeleteSelectedRoles = async () => {
+  const handleRestoreSelected = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm("Bạn có chắc muốn xóa các Role đã chọn?")) return;
+    if (!window.confirm("Bạn muốn khôi phục các Role đã chọn?")) return;
+
     try {
-      await Promise.all(selectedIds.map((id) => roleService.delete(id)));
-      fetchRoles();
+      await Promise.all(selectedIds.map((id) => roleService.restore(id)));
+      setRoles((prev) => prev.filter((r) => !selectedIds.includes(r._id!)));
       setSelectedIds([]);
       notification.showModal(
         "success",
         "Thành công!",
-        `Đã xóa ${selectedIds.length} Role.`
+        `Đã khôi phục ${selectedIds.length} Role.`
       );
-    } catch (err: any) {
-      notification.showModal("error", "Lỗi!", "Không thể xóa Role.");
-    }
-  };
-
-  const handleOpenModal = (role?: Role) => {
-    if (role) {
-      setEditingRole(role);
-      setRoleName(role.name);
-      const perms: Record<string, Permission> = {};
-      role.permissions.forEach((p) => {
-        perms[p.resource] = { ...p };
-      });
-      resources.forEach((r) => {
-        if (!perms[r])
-          perms[r] = {
-            resource: r,
-            create: false,
-            read: false,
-            update: false,
-            delete: false,
-          };
-      });
-      setPermissions(perms);
-    } else {
-      setEditingRole(null);
-      setRoleName("");
-      const perms: Record<string, Permission> = {};
-      resources.forEach((r) => {
-        perms[r] = {
-          resource: r,
-          create: false,
-          read: false,
-          update: false,
-          delete: false,
-        };
-      });
-      setPermissions(perms);
-    }
-    setOpenModal(true);
-  };
-
-  const handleCheckboxChange = (
-    resource: string,
-    action: keyof Omit<Permission, "resource">
-  ) => {
-    setPermissions((prev) => ({
-      ...prev,
-      [resource]: { ...prev[resource], [action]: !prev[resource][action] },
-    }));
-  };
-
-  const handleSaveRole = async () => {
-    try {
-      setLoading(true); // Tạm dùng loading của trang
-      const permsArray = Object.values(permissions);
-      const payload = { name: roleName.toUpperCase(), permissions: permsArray };
-
-      if (editingRole) {
-        await roleService.update(editingRole._id!, payload);
-        notification.showModal(
-          "success",
-          "Thành công!",
-          "Cập nhật vai trò thành công."
-        );
-      } else {
-        await roleService.create(payload);
-        notification.showModal(
-          "success",
-          "Thành công!",
-          "Tạo vai trò mới thành công."
-        );
-      }
-      setOpenModal(false);
       fetchRoles();
     } catch (err: any) {
-      notification.showModal("error", "Lỗi!", "Lỗi lưu vai trò.");
-    } finally {
-      setLoading(false);
+      notification.showModal("error", "Lỗi!", "Khôi phục thất bại.");
     }
   };
 
-  // --- Filter Logic ---
+  const handleRestoreOne = async (id: string) => {
+    try {
+      await roleService.restore(id);
+      notification.showModal("success", "Thành công", "Đã khôi phục Role.");
+      fetchRoles();
+    } catch (err: any) {
+      notification.showModal("error", "Lỗi", err.message);
+    }
+  };
+
   const activeFilters = useMemo(() => {
     const filters: { key: string; label: string }[] = [];
     if (searchValue)
@@ -238,7 +128,6 @@ const Roles: React.FC = () => {
     setNameFilter("");
   };
 
-  // --- Columns ---
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       { id: "name", label: "Tên Role", flex: 1 },
@@ -248,7 +137,7 @@ const Roles: React.FC = () => {
         flex: 0.5,
         renderCell: (params: any) => {
           const hasPermission = params.row.permissions.find(
-            (p: Permission) => p.resource === "admin_panel"
+            (p: any) => p.resource === "admin_panel"
           )?.read;
           return hasPermission ? (
             <CheckCircleIcon style={{ color: "green" }} size={20} />
@@ -258,16 +147,20 @@ const Roles: React.FC = () => {
         },
       },
     ];
+
     if (can("roles", "update")) {
       baseColumns.push({
         id: "actions",
-        label: "Sửa",
+        label: "Khôi phục",
         renderCell: (params) => (
-          <Pencil
-            onClick={() => handleOpenModal(params.row)}
-            style={{ cursor: "pointer", color: theme.palette.primary.main }}
-            size={20}
-          />
+          <Tooltip title="Khôi phục">
+            <IconButton
+              onClick={() => handleRestoreOne(params.row._id)}
+              color="success"
+            >
+              <RotateCcw size={20} />
+            </IconButton>
+          </Tooltip>
         ),
       });
     }
@@ -283,30 +176,33 @@ const Roles: React.FC = () => {
         alignItems="center"
         mb={2}
       >
-        <Typography variant="h5" fontWeight="bold">
-          Quản lý Role & Quyền
-        </Typography>
+        <Box display="flex" alignItems="center" gap={1}>
+          <Button
+            startIcon={<ArrowLeft size={20} />}
+            onClick={() => navigate("/admin/roles")}
+            color="inherit"
+          >
+            Quay lại
+          </Button>
+          <Typography variant="h5" fontWeight="bold">
+            Thùng rác Role
+          </Typography>
+        </Box>
+
         <Box display="flex" gap={2}>
-          {currentUserRole === "ADMIN" && (
-            <>
-              <Button
-                variant="contained"
-                color="success"
-                onClick={() => handleOpenModal()}
-                startIcon={<Plus />}
-              >
-                Thêm Role
-              </Button>
-              <Button
-                variant="outlined"
-                color="error"
-                disabled={selectedIds.length === 0}
-                onClick={handleDeleteSelectedRoles}
-              >
-                Xóa đã chọn
-              </Button>
-            </>
+          {can("roles", "update") && (
+            <Button
+              variant="contained"
+              color="success"
+              disabled={selectedIds.length === 0}
+              onClick={handleRestoreSelected}
+              startIcon={<RotateCcw size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Khôi phục đã chọn
+            </Button>
           )}
+
           <Button
             variant="outlined"
             startIcon={<Filter size={20} />}
@@ -317,7 +213,6 @@ const Roles: React.FC = () => {
         </Box>
       </Box>
 
-      {/* Active Filters */}
       {activeFilters.length > 0 ? (
         <Box display="flex" gap={1} mb={2} flexWrap="wrap" alignItems="center">
           <Filter fontSize="small" />
@@ -380,7 +275,6 @@ const Roles: React.FC = () => {
               <X size={20} />
             </Button>
           </Box>
-
           <TextField
             label="Tìm kiếm chung"
             value={searchValue}
@@ -412,22 +306,8 @@ const Roles: React.FC = () => {
           </Box>
         </Box>
       </Drawer>
-
-      {/* Modal */}
-      <RoleAddModal
-        open={openModal}
-        onClose={() => setOpenModal(false)}
-        roleName={roleName}
-        setRoleName={setRoleName}
-        resources={resources}
-        permissions={permissions}
-        handleCheckboxChange={handleCheckboxChange}
-        handleSaveRole={handleSaveRole}
-        editingRole={!!editingRole}
-        loading={loading}
-      />
     </Box>
   );
 };
 
-export default Roles;
+export default RoleTrash;

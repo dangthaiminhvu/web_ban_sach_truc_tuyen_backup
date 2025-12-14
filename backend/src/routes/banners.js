@@ -112,12 +112,89 @@ router.get(
   checkPermission("banners", "read"),
   async (req, res) => {
     try {
-      const banners = await Banner.find({ isDeleted: true }).sort({
-        deletedAt: -1,
+      const {
+        search,
+        title,
+        imageUrl,
+        linkUrl,
+        position,
+        isActive,
+        minStartDate,
+        maxStartDate,
+        minEndDate,
+        maxEndDate,
+      } = req.query;
+
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const filters = [];
+      filters.push({ isDeleted: true });
+
+      if (search) {
+        filters.push({
+          $or: [{ title: { $regex: search, $options: "i" } }],
+        });
+      }
+
+      if (title) {
+        filters.push({ title: { $regex: title, $options: "i" } });
+      }
+
+      if (imageUrl) {
+        filters.push({ imageUrl: { $regex: imageUrl, $options: "i" } });
+      }
+
+      if (linkUrl) {
+        filters.push({ linkUrl: { $regex: linkUrl, $options: "i" } });
+      }
+
+      if (position) {
+        filters.push({ position: position.toUpperCase() });
+      }
+
+      if (isActive !== undefined) {
+        filters.push({ isActive: isActive === "true" });
+      }
+
+      const addRange = (field, min, max) => {
+        if (min || max) {
+          const range = {};
+          if (min) range.$gte = new Date(min);
+          if (max) range.$lte = new Date(max);
+          filters.push({ [field]: range });
+        }
+      };
+
+      addRange("startDate", minStartDate, maxStartDate);
+      addRange("endDate", minEndDate, maxEndDate);
+
+      const matchStage = filters.length > 0 ? { $and: filters } : {};
+
+      const result = await Banner.aggregate([
+        { $match: matchStage },
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ]);
+
+      const total =
+        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+
+      res.status(200).json({
+        success: true,
+        totalCount: total,
+        data: result[0].data,
       });
-      res.json({ success: true, count: banners.length, data: banners });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác banner`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

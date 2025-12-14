@@ -16,10 +16,11 @@ import type { Publisher } from "../../../../types/Publisher";
 import { publisherService } from "../../../../services/publisherService";
 import PublisherAddModal from "../components/PublisherAddModal/PublisherAddModal";
 import { usePermissions } from "../../../../hooks/usePermissions";
-import { Filter, Pencil, Plus, X } from "lucide-react";
+import { Filter, Pencil, Plus, Trash2, X } from "lucide-react";
 import theme from "../../../../themes/theme";
 import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminPublishers: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -54,6 +55,8 @@ const AdminPublishers: React.FC = () => {
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
   const fetchPublishers = async () => {
     setLoading(true);
@@ -231,7 +234,7 @@ const AdminPublishers: React.FC = () => {
             style={{
               cursor: "pointer",
               marginRight: 8,
-              color: theme.palette.primary.main, // Lấy màu từ theme
+              color: theme.palette.primary.main,
             }}
           />
         ),
@@ -260,6 +263,7 @@ const AdminPublishers: React.FC = () => {
               color="success"
               onClick={handleAdd}
               startIcon={<Plus size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Thêm nhà xuất bản
             </Button>
@@ -270,8 +274,20 @@ const AdminPublishers: React.FC = () => {
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Xóa đã chọn
+            </Button>
+          )}
+          {can("publishers", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/publishers/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
             </Button>
           )}
           <Button

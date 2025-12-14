@@ -41,18 +41,36 @@ export const reviewService = {
   },
 
   // Lấy danh sách đánh giá trong thùng rác
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Review[];
-    count: number;
-    message?: string;
-  }> => {
-    const res = await AppConfig.api.get(`${REVIEW_URL}/trash/deleted`);
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      comment?: string;
+      bookTitle?: string;
+      accountName?: string;
+      minRating?: number;
+      maxRating?: number;
+      minCreatedAt?: string;
+      maxCreatedAt?: string;
+      minUpdatedAt?: string;
+      maxUpdatedAt?: string;
+    }
+  ): Promise<{ success: boolean; data: Review[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
+    const res = await AppConfig.api.get(`${REVIEW_URL}/trash/deleted${query}`);
     return {
-      success: res.data?.success ?? true,
+      success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
-      message: res.data?.message,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

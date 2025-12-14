@@ -16,10 +16,11 @@ import type { BookType } from "../../../../types/BookType";
 import { bookTypeService } from "../../../../services/bookTypeService";
 import BookTypeAddModal from "../components/BookTypeAddModal/BookTypeAddModal";
 import { usePermissions } from "../../../../hooks/usePermissions";
-import { Filter, Pencil, Plus, X } from "lucide-react";
+import { Filter, Pencil, Plus, Trash2, X } from "lucide-react";
 import theme from "../../../../themes/theme";
 import { useNotification } from "../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminBookTypes: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -43,26 +44,22 @@ const AdminBookTypes: React.FC = () => {
 
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
-  // 1. State nhập liệu
   const [parentNameFilter, setParentNameFilter] = useState("");
-  const [parentFilterInput, setParentFilterInput] = useState(""); // Input gõ trong Autocomplete
+  const [parentFilterInput, setParentFilterInput] = useState("");
   const [parentFilterOptions, setParentFilterOptions] = useState<BookType[]>(
     []
   );
   const [parentFilterLoading, setParentFilterLoading] = useState(false);
 
-  // 2. Tạo biến Debounce
-  // Dùng cho tìm kiếm danh sách chính
   const debouncedSearch = useDebounce(searchValue, 400);
   const debouncedParentNameFilter = useDebounce(parentNameFilter, 400);
-
-  // Dùng cho việc tìm kiếm Parent trong Autocomplete (quan trọng)
   const debouncedParentInput = useDebounce(parentFilterInput, 400);
 
-  // 3. Logic Fetch Options cho Autocomplete (Thay thế cái useEffect dài cũ)
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
+
   useEffect(() => {
     const fetchParents = async () => {
-      // Logic: Nếu không gõ gì và chưa chọn gì thì clear option
       if (!debouncedParentInput.trim() && !debouncedParentNameFilter) {
         setParentFilterOptions([]);
         return;
@@ -71,7 +68,7 @@ const AdminBookTypes: React.FC = () => {
       setParentFilterLoading(true);
       try {
         const res = await bookTypeService.get(0, 20, {
-          search: debouncedParentInput || undefined, // Dùng biến đã debounce để gọi API
+          search: debouncedParentInput || undefined,
         });
         setParentFilterOptions(res.data || []);
       } catch (err: any) {
@@ -251,6 +248,17 @@ const AdminBookTypes: React.FC = () => {
               onClick={handleDeleteSelected}
             >
               Xóa đã chọn
+            </Button>
+          )}
+          {can("book-types", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/book-types/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
             </Button>
           )}
           <Button

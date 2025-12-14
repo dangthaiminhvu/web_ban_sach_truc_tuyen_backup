@@ -168,12 +168,78 @@ router.get(
   checkPermission("book-types", "read"),
   async (req, res) => {
     try {
-      const types = await BookType.find({ isDeleted: true }).sort({
-        deletedAt: -1,
+      const { search, parentName } = req.query;
+      const page = parseInt(req.query.page) || 0;
+      const pageSize = parseInt(req.query.pageSize) || 10;
+
+      const preLookupFilters = [];
+      preLookupFilters.push({ isDeleted: true });
+
+      const preMatch =
+        preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
+
+      const postLookupFilters = [];
+
+      if (search) {
+        postLookupFilters.push({
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { "parent.name": { $regex: search, $options: "i" } },
+          ],
+        });
+      }
+
+      if (parentName) {
+        postLookupFilters.push({
+          "parent.name": { $regex: parentName, $options: "i" },
+        });
+      }
+
+      const postMatch =
+        postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
+
+      const pipeline = [
+        ...(Object.keys(preMatch).length > 0 ? [{ $match: preMatch }] : []),
+        {
+          $lookup: {
+            from: "booktypes",
+            localField: "parent",
+            foreignField: "_id",
+            as: "parent",
+          },
+        },
+        { $unwind: { path: "$parent", preserveNullAndEmptyArrays: true } },
+        ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
+        { $sort: { deletedAt: -1 } },
+        {
+          $facet: {
+            metadata: [{ $count: "total" }],
+            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+          },
+        },
+      ];
+
+      const result = await BookType.aggregate(pipeline).collation({
+        locale: "vi",
+        strength: 1,
       });
-      res.json({ success: true, count: types.length, data: types });
+
+      const total = result[0]?.metadata[0]?.total || 0;
+      const totalPages = Math.ceil(total / pageSize);
+
+      res.status(200).json({
+        success: true,
+        page,
+        pageSize,
+        totalCount: total,
+        totalPages,
+        data: result[0].data || [],
+      });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
+      await logService.error(`Lỗi khi xem thùng rác loại sách`, req.user?._id, {
+        error: err.message,
+      });
     }
   }
 );

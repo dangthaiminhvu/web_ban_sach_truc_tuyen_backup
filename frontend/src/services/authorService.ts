@@ -59,19 +59,36 @@ export const authorService = {
   },
 
   // Lấy danh sách tác giả trong thùng rác
-  getTrash: async (): Promise<{
-    success: boolean;
-    data: Author[];
-    count: number;
-    message?: string;
-  }> => {
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      address?: string;
+      gender?: string;
+      minDateOfBirth?: string;
+      maxDateOfBirth?: string;
+    }
+  ): Promise<{ success: boolean; data: Author[]; totalCount: number }> => {
+    let query = `?page=${page}&pageSize=${pageSize}`;
+    if (filters) {
+      for (const key in filters) {
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+      }
+    }
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.authors}/trash/deleted`
+      `${AppConfig.routes.authors}/trash/deleted${query}`
     );
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
+      totalCount: res.data.totalCount ?? 0,
     };
   },
 

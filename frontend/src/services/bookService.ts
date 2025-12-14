@@ -2,18 +2,6 @@ import { AppConfig } from "../config/appConfig";
 import type { Book } from "../types/Book";
 
 export const bookService = {
-  getAll: async (): Promise<{
-    success: boolean;
-    data: Book[];
-    message?: string;
-  }> => {
-    const res = await AppConfig.api.get(AppConfig.routes.books);
-    return {
-      success: true,
-      data: Array.isArray(res.data?.data) ? res.data.data : [],
-    };
-  },
-
   get: async (
     page = 0,
     pageSize = 10,
@@ -125,7 +113,6 @@ export const bookService = {
     return { success: true, data: res.data.data || res.data };
   },
 
-  // Hàm này gọi API DELETE, backend sẽ xử lý là Soft Delete (isDeleted = true)
   delete: async (
     id: string
   ): Promise<{ success: boolean; message?: string }> => {
@@ -134,19 +121,71 @@ export const bookService = {
   },
 
   // Lấy danh sách sách trong thùng rác
-  getTrash: async (): Promise<{
+  getTrash: async (
+    page = 0,
+    pageSize = 10,
+    filters?: {
+      search?: string;
+      authorName?: string;
+      publisherName?: string;
+      bookTypeName?: string;
+      bookCoverName?: string;
+      language?: string;
+      translator?: string;
+      size?: string;
+      minPageNumber?: number;
+      maxPageNumber?: number;
+      minWeight?: number;
+      maxWeight?: number;
+      minPrice?: number;
+      maxPrice?: number;
+      minOldPrice?: number;
+      maxOldPrice?: number;
+      minDiscount?: number;
+      maxDiscount?: number;
+      minAverageRating?: number;
+      maxAverageRating?: number;
+      minQuantity?: number;
+      maxQuantity?: number;
+      minSoldCount?: number;
+      maxSoldCount?: number;
+    },
+    sort?: string
+  ): Promise<{
     success: boolean;
     data: Book[];
-    count: number;
+    totalCount: number;
     message?: string;
   }> => {
+    // 1. Logic tạo query string (Copy từ hàm get xuống)
+    let query = `?page=${page}&pageSize=${pageSize}`;
+
+    if (sort) {
+      query += `&sort=${sort}`;
+    }
+
+    if (filters) {
+      for (const key in filters) {
+        // Ép kiểu keyof typeof filters để TypeScript không bắt bẻ
+        const value = filters[key as keyof typeof filters];
+        if (value !== undefined && value !== null && value !== "") {
+          query += `&${encodeURIComponent(key)}=${encodeURIComponent(
+            value.toString()
+          )}`;
+        }
+      }
+    }
+
+    // 2. Gọi API
     const res = await AppConfig.api.get(
-      `${AppConfig.routes.books}/trash/deleted-books`
+      `${AppConfig.routes.books}/trash/deleted-books${query}`
     );
+
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      count: res.data?.count || 0,
+      // Map lại totalCount
+      totalCount: res.data?.totalCount || res.data?.count || 0,
     };
   },
 

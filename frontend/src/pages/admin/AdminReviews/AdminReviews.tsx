@@ -13,15 +13,16 @@ import type { Review } from "../../../types/Review";
 import CustomDataGrid, {
   type ColumnDef,
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
-import ReviewAddModal from "./components/ReviewAddModal";
+import ReviewAddModal from "./components/ReviewAddModal/ReviewAddModal";
 import { reviewService } from "../../../services/reviewService";
 import { usePermissions } from "../../../hooks/usePermissions";
-import { Filter, Pencil, Plus, Star, X } from "lucide-react";
+import { Filter, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import theme from "../../../themes/theme";
 import { bookService } from "../../../services/bookService";
 import { accountService } from "../../../services/accountService";
 import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../hooks/useDebounce";
+import { useNavigate } from "react-router-dom";
 
 const AdminReviews: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -49,7 +50,6 @@ const AdminReviews: React.FC = () => {
   const [bookFilterLoading, setBookFilterLoading] = useState(false);
   const [accountFilterLoading, setAccountFilterLoading] = useState(false);
 
-  // Filters
   const [searchValue, setSearchValue] = useState("");
   const [commentFilter, setCommentFilter] = useState("");
   const [bookTitleFilter, setBookTitleFilter] = useState("");
@@ -59,10 +59,6 @@ const AdminReviews: React.FC = () => {
   const [minCreatedAt, setMinCreatedAt] = useState("");
   const [maxCreatedAt, setMaxCreatedAt] = useState("");
 
-  // Search input trong Autocomplete của Drawer
-
-  // --- ÁP DỤNG DEBOUNCE ---
-  // 1. Cho các bộ lọc danh sách
   const debouncedSearch = useDebounce(searchValue, 400);
   const debouncedComment = useDebounce(commentFilter, 400);
   const debouncedBookTitle = useDebounce(bookTitleFilter, 400);
@@ -73,8 +69,9 @@ const AdminReviews: React.FC = () => {
   const debouncedAccountFilterSearch = useDebounce(accountFilterSearch, 400);
 
   const notification = useNotification();
+  const navigate = useNavigate();
+  const ACTION_BUTTON_WIDTH = 200;
 
-  /** Lấy danh sách đánh giá */
   const fetchReviews = async () => {
     setLoading(true);
     try {
@@ -102,7 +99,6 @@ const AdminReviews: React.FC = () => {
     }
   };
 
-  // Reset page khi filter thay đổi
   useEffect(() => {
     setPage(0);
   }, [
@@ -117,7 +113,6 @@ const AdminReviews: React.FC = () => {
     pageSize,
   ]);
 
-  // Gọi API khi cần
   useEffect(() => {
     fetchReviews();
   }, [
@@ -133,19 +128,16 @@ const AdminReviews: React.FC = () => {
     maxCreatedAt,
   ]);
 
-  /** Mở modal thêm */
   const handleAdd = () => {
     setEditData(null);
     setOpenModal(true);
   };
 
-  /** Mở modal chỉnh sửa */
   const handleEdit = (row: Review) => {
     setEditData(row);
     setOpenModal(true);
   };
 
-  /** Xóa đánh giá */
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     if (!window.confirm("Bạn có chắc muốn xóa các đánh giá đã chọn?")) return;
@@ -244,7 +236,6 @@ const AdminReviews: React.FC = () => {
     maxCreatedAt,
   ]);
 
-  /** Cấu hình cột */
   const columns: ColumnDef[] = useMemo(() => {
     const baseColumns: ColumnDef[] = [
       {
@@ -313,7 +304,7 @@ const AdminReviews: React.FC = () => {
             style={{
               cursor: "pointer",
               marginRight: 8,
-              color: theme.palette.primary.main, // Lấy màu từ theme
+              color: theme.palette.primary.main,
             }}
           />
         ),
@@ -323,7 +314,6 @@ const AdminReviews: React.FC = () => {
     return baseColumns;
   }, [can]);
 
-  // Load + tìm sách trong filter drawer
   useEffect(() => {
     if (!filterDrawerOpen) return;
 
@@ -346,7 +336,6 @@ const AdminReviews: React.FC = () => {
     fetchBooks();
   }, [filterDrawerOpen, debouncedBookFilterSearch]);
 
-  // Load + tìm người dùng trong filter drawer
   useEffect(() => {
     if (!filterDrawerOpen) return;
 
@@ -391,6 +380,7 @@ const AdminReviews: React.FC = () => {
               color="success"
               onClick={handleAdd}
               startIcon={<Plus size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Thêm đánh giá
             </Button>
@@ -401,8 +391,20 @@ const AdminReviews: React.FC = () => {
               color="error"
               disabled={selectedIds.length === 0}
               onClick={handleDeleteSelected}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
             >
               Xóa đã chọn
+            </Button>
+          )}
+          {can("reviews", "read") && (
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={() => navigate("/admin/books/reviews/trash")}
+              startIcon={<Trash2 size={20} />}
+              sx={{ minWidth: ACTION_BUTTON_WIDTH }}
+            >
+              Thùng rác
             </Button>
           )}
           <Button

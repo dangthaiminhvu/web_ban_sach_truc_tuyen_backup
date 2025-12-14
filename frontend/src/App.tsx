@@ -73,9 +73,11 @@ import AdminPublishers from "./pages/admin/AdminBooks/AdminPublishers/AdminPubli
 import AdminReviews from "./pages/admin/AdminReviews/AdminReviews.tsx"; // Quản lý đánh giá sản phẩm
 import AdminBookCovers from "./pages/admin/AdminBooks/AdminBookCovers/AdminBookCovers.tsx"; // Quản lý các loại bìa sách
 
+import BookTrash from "./pages/admin/AdminBooks/components/BookTrash/BookTrash.tsx";
+
 // Quản lý bài viết
 import AdminPosts from "./pages/admin/AdminPosts/AdminPosts.tsx"; // Danh sách bài viết
-import AdminPostEditor from "./pages/admin/AdminPosts/PostEditor.tsx"; // Tạo / sửa bài viết
+import AdminPostEditor from "./pages/admin/AdminPosts/components/PostEditor/PostEditor.tsx"; // Tạo / sửa bài viết
 
 // Quản lý banner
 import AdminBanners from "./pages/admin/AdminBanners/AdminBanners.tsx"; // Quản lý banner
@@ -93,17 +95,16 @@ import AdminCarts from "./pages/admin/AdminCarts/AdminCarts.tsx"; // Danh sách 
 
 // Quản lý thanh toán & khuyến mãi
 import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
-import AdminPromotions from "./pages/admin/AdminVouchers/AdminVouchers.tsx"; // Mã giảm giá, khuyến mãi, voucher
+import AdminVouchers from "./pages/admin/AdminVouchers/AdminVouchers.tsx"; // Quản lý voucher
 
 // Cài đặt hệ thống
-import AdminPermissions from "./pages/admin/Settings/Permissions.tsx"; // Phân quyền quản trị
+import AdminRoles from "./pages/admin/Settings/AdminRoles.tsx";
 
 // Nhật ký hệ thống
 import AdminLogs from "./pages/admin/Log/Log.tsx"; // Theo dõi hoạt động, đăng nhập
 
 import NotFound from "./pages/NotFound/NotFound.tsx"; // Trang 404 - Không tìm thấy
 import Forbidden from "./pages/Error/Forbidden.tsx"; // Trang 403 - Không có quyền thấy
-import AddUser from "./pages/admin/AdminUsers/components/AddUserModal.tsx";
 import socketService from "./services/socketService.ts";
 import { useEffect, useMemo } from "react";
 import { usePermissions } from "./hooks/usePermissions.ts";
@@ -111,6 +112,20 @@ import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { playNotificationSound } from "./utils/audioPlayer.ts";
 import { CartProvider } from "./contexts/CartContext.tsx";
+import AuthorTrash from "./pages/admin/AdminBooks/components/AuthorTrash/AuthorTrash.tsx";
+import BannerTrash from "./pages/admin/AdminBanners/components/BannerTrash/BannerTrash.tsx";
+import BookCoverTrash from "./pages/admin/AdminBooks/components/BookCoverTrash/BookCoverTrash.tsx";
+import BookTypeTrash from "./pages/admin/AdminBooks/components/BookTypeTrash/BookTypeTrash.tsx";
+import PublisherTrash from "./pages/admin/AdminBooks/components/PublisherTrash/PublisherTrash.tsx";
+import ReviewTrash from "./pages/admin/AdminReviews/components/ReviewTrash/ReviewTrash.tsx";
+import PostTrash from "./pages/admin/AdminPosts/components/PostTrash/PostTrash.tsx";
+import BranchTrash from "./pages/admin/AdminCompanies/components/BranchTrash/BranchTrash.tsx";
+import CompanyTrash from "./pages/admin/AdminCompanies/components/CompanyTrash/CompanyTrash.tsx";
+import DistributorTrash from "./pages/admin/AdminCompanies/components/DistributorTrash/DistributorTrash.tsx";
+import OrderTrash from "./pages/admin/AdminOrders/components/OrderTrash/OrderTrash.tsx";
+import UserTrash from "./pages/admin/AdminUsers/components/UserTrash/UserTrash.tsx";
+import VoucherTrash from "./pages/admin/AdminVouchers/components/VoucherTrash/VoucherTrash.tsx";
+import RoleTrash from "./pages/admin/Settings/components/RoleTrash/RoleTrash.tsx";
 
 const App = () => {
   // Lấy user từ localStorage
@@ -267,17 +282,7 @@ const App = () => {
 
               {/* Quản lý tài khoản */}
               <Route path="users" element={<AdminUsers />} />
-              <Route
-                path="users/add"
-                element={
-                  <AddUser
-                    onClose={function (): void {
-                      throw new Error("Function not implemented.");
-                    }}
-                    open={false}
-                  />
-                }
-              />
+              <Route path="users/trash" element={<UserTrash />} />
 
               {/* Quản lý sách */}
               <Route path="books" element={<AdminBooks />} />
@@ -287,35 +292,61 @@ const App = () => {
               <Route path="authors" element={<AdminAuthors />} />
               <Route path="publishers" element={<AdminPublishers />} />
 
+              <Route path="books/trash" element={<BookTrash />} />
+              <Route path="books/reviews/trash" element={<ReviewTrash />} />
+              <Route path="book-types/trash" element={<BookTypeTrash />} />
+              <Route path="book-covers/trash" element={<BookCoverTrash />} />
+              <Route path="authors/trash" element={<AuthorTrash />} />
+              <Route path="publishers/trash" element={<PublisherTrash />} />
+
               {/* Quản lý bài viết */}
               <Route path="posts" element={<AdminPosts />} />
               <Route path="posts/new" element={<AdminPostEditor />} />
               <Route path="posts/:id" element={<AdminPostEditor />} />
+              <Route path="posts/trash" element={<PostTrash />} />
 
               {/* Quản lý banner */}
               <Route path="banners" element={<AdminBanners />} />
+              <Route path="banners/trash" element={<BannerTrash />} />
 
               {/* Quản lý công ty */}
-              <Route path="company" element={<AdminCompany />} />
+              <Route path="companies" element={<AdminCompany />} />
+              <Route path="companies/trash" element={<CompanyTrash />} />
               <Route path="branches" element={<AdminBranches />} />
+              <Route path="branches/trash" element={<BranchTrash />} />
 
               {/* Quản lý phân phối */}
-              <Route path="distributor" element={<AdminDistributor />} />
+              <Route path="distributors" element={<AdminDistributor />} />
+              <Route path="distributors/trash" element={<DistributorTrash />} />
 
               {/* Quản lý đơn hàng */}
               <Route path="orders" element={<AdminOrders />} />
+              <Route path="orders/trash" element={<OrderTrash />} />
               <Route path="carts" element={<AdminCarts />} />
 
               {/* Quản lý thanh toán & khuyến mãi */}
               <Route path="payments" element={<AdminPayments />} />
-              <Route path="promotions" element={<AdminPromotions />} />
+              <Route path="vouchers" element={<AdminVouchers />} />
+              <Route path="vouchers/trash" element={<VoucherTrash />} />
 
               {/* Cài đặt hệ thống — chỉ ADMIN được phép */}
               <Route
-                path="permissions"
+                path="roles"
                 element={
                   <ProtectedRoute
-                    element={<AdminPermissions />}
+                    element={<AdminRoles />}
+                    requirePermission={{
+                      resource: "admin_panel",
+                      action: "read",
+                    }}
+                  />
+                }
+              />
+              <Route
+                path="roles/trash"
+                element={
+                  <ProtectedRoute
+                    element={<RoleTrash />}
                     requirePermission={{
                       resource: "admin_panel",
                       action: "read",
