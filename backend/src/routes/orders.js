@@ -537,7 +537,7 @@ router.post(
 
 /**
  * @route   PUT /api/orders/:id
- * @desc    Cập nhật đơn hàng
+ * @desc    Cập nhật thông tin đơn hàng (Có cập nhật tồn kho khi sửa số lượng)
  * @access  Phụ thuộc permission "update" của resource "orders"
  */
 router.put(
@@ -545,14 +545,18 @@ router.put(
   verifyToken,
   checkPermission("orders", "update"),
   async (req, res) => {
-    try {
-      const order = await Order.findById(req.params.id);
-      if (!order)
-        return res
-          .status(404)
-          .json({ success: false, message: "Không tìm thấy đơn hàng" });
+    // 1. Khởi tạo Transaction
+    const session = await mongoose.startSession();
+    session.startTransaction();
 
-      // Nếu không có quyền admin_panel read, chỉ cập nhật đơn của họ
+    try {
+      // 2. Lấy đơn hàng hiện tại
+      const order = await Order.findById(req.params.id).session(session);
+      if (!order) {
+        throw new Error("Không tìm thấy đơn hàng");
+      }
+
+      // Check quyền (như cũ)
       const hasAdminAccess =
         req.user.role.permissions.find((p) => p.resource === "admin_panel")
           ?.read || false;
@@ -561,64 +565,236 @@ router.put(
         !hasAdminAccess &&
         order.accountId.toString() !== req.user._id.toString()
       ) {
-        return res.status(403).json({
-          success: false,
-          message: "Không đủ quyền cập nhật đơn hàng này",
-        });
+        throw new Error("Không đủ quyền cập nhật đơn hàng này");
       }
 
-      // Cập nhật các field cơ bản
+      // 3. CHẶN sửa Status ở route này
+      if (req.body.status && req.body.status !== order.status) {
+        throw new Error("Vui lòng dùng chức năng cập nhật trạng thái riêng.");
+      }
+
+      // 4. Cập nhật thông tin cơ bản
       order.totalAmount = req.body.totalAmount ?? order.totalAmount;
-      order.status = req.body.status ?? order.status;
       order.paymentMethod = req.body.paymentMethod ?? order.paymentMethod;
       order.shippingAddress = req.body.shippingAddress ?? order.shippingAddress;
 
-      // ---- Xử lý orderDetails ----
+      // 5. XỬ LÝ ORDER DETAILS & ĐỒNG BỘ KHO (Phần quan trọng nhất)
       if (req.body.orderDetails && Array.isArray(req.body.orderDetails)) {
-        for (const d of req.body.orderDetails) {
-          if (!d._id) {
-            // Item mới thì push vào
+        // Chỉ cho phép sửa kho khi đơn hàng chưa Hoàn thành hoặc chưa Hủy
+        const CAN_EDIT_STOCK = ["PENDING", "PAID", "SHIPPED"].includes(
+          order.status
+        );
+
+        for (const inputItem of req.body.orderDetails) {
+          // --- TRƯỜNG HỢP A: THÊM SẢN PHẨM MỚI VÀO ĐƠN ---
+          if (!inputItem._id) {
+            const book = await Book.findById(inputItem.bookId).session(session);
+            if (!book)
+              throw new Error(`Sách ID ${inputItem.bookId} không tồn tại`);
+
+            if (CAN_EDIT_STOCK) {
+              if (book.quantity < inputItem.quantity) {
+                throw new Error(
+                  `Sách "${book.title}" không đủ hàng (Còn: ${book.quantity}, Muốn thêm: ${inputItem.quantity})`
+                );
+              }
+              // Trừ kho
+              book.quantity -= inputItem.quantity;
+              book.soldCount += inputItem.quantity;
+              await book.save({ session });
+            }
+
+            // Push vào order
             order.orderDetails.push({
               orderId: order._id,
-              bookId: d.bookId,
-              quantity: d.quantity,
-              price: d.price,
+              bookId: inputItem.bookId,
+              quantity: inputItem.quantity,
+              price: inputItem.price,
             });
-          } else {
-            // Item cũ thì update
-            const existing = order.orderDetails.id(d._id);
-            if (existing) {
-              existing.bookId = d.bookId ?? existing.bookId;
-              existing.quantity = d.quantity ?? existing.quantity;
-              existing.price = d.price ?? existing.price;
+          }
+          // --- TRƯỜNG HỢP B: SỬA SẢN PHẨM ĐÃ CÓ ---
+          else {
+            const existingItem = order.orderDetails.id(inputItem._id);
+            if (!existingItem) continue; // Hoặc báo lỗi tùy bạn
+
+            // Nếu thay đổi số lượng
+            if (
+              inputItem.quantity !== undefined &&
+              inputItem.quantity !== existingItem.quantity
+            ) {
+              const diff = inputItem.quantity - existingItem.quantity;
+              // diff > 0: Tăng số lượng mua (cần trừ thêm kho)
+              // diff < 0: Giảm số lượng mua (cần trả lại kho)
+
+              if (CAN_EDIT_STOCK && diff !== 0) {
+                const book = await Book.findById(existingItem.bookId).session(
+                  session
+                );
+
+                // Nếu tăng số lượng mua, phải check xem kho còn đủ cái phần chênh lệch không
+                if (diff > 0 && book.quantity < diff) {
+                  throw new Error(
+                    `Sách "${book.title}" không đủ hàng để thêm ${diff} cuốn`
+                  );
+                }
+
+                // Cập nhật kho (Trừ đi diff)
+                // Nếu diff dương -> quantity giảm. Nếu diff âm -> quantity tăng.
+                book.quantity -= diff;
+                book.soldCount += diff;
+                await book.save({ session });
+              }
+
+              // Update số lượng trong đơn
+              existingItem.quantity = inputItem.quantity;
             }
+
+            // Update giá nếu có
+            if (inputItem.price !== undefined)
+              existingItem.price = inputItem.price;
+
+            // Nếu muốn đổi sách, khuyên user nên xóa item cũ và thêm item mới.
           }
         }
       }
 
-      await order.save();
+      await order.save({ session });
+
+      // Commit Transaction
+      await session.commitTransaction();
+      session.endSession();
 
       res.status(200).json({
         success: true,
         message: "Cập nhật thành công",
         data: order,
       });
+
+      // Log action
       await logService.info(
         `User ${req.user.username} cập nhật đơn hàng ${req.params.id}`,
         req.user._id,
         { payload: req.body }
       );
     } catch (err) {
+      // Rollback nếu có lỗi
+      await session.abortTransaction();
+      session.endSession();
+
       res.status(400).json({
         success: false,
-        message: "Cập nhật thất bại",
-        error: err.message,
+        message: err.message, // Trả về message lỗi cụ thể (ví dụ: Không đủ hàng)
       });
+
       await logService.error(
-        `Lỗi khi User ${req.user?.username} cập nhật đơn hàng ${req.params.id}`,
+        `Lỗi update đơn hàng ${req.params.id}`,
         req.user?._id,
-        { error: err.message, payload: req.body }
+        { error: err.message }
       );
+    }
+  }
+);
+
+/**
+ * @route   PUT /api/orders/:id/status
+ * @desc    Chuyên dùng để đổi trạng thái và xử lý kho (Hoàn hàng nếu hủy)
+ */
+router.put(
+  "/:id/status",
+  verifyToken,
+  checkPermission("orders", "update"),
+  async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      const { status: newStatus } = req.body;
+      const orderId = req.params.id;
+
+      const order = await Order.findById(orderId).session(session);
+      if (!order) throw new Error("Không tìm thấy đơn hàng");
+
+      const oldStatus = order.status;
+      if (oldStatus === newStatus) {
+        await session.abortTransaction();
+        return res.json({
+          success: true,
+          message: "Trạng thái không đổi",
+          order,
+        });
+      }
+
+      // Logic nhóm trạng thái
+      // Những trạng thái coi là "đang giữ hàng"
+      const HOLDING_STOCK = ["PENDING", "PAID", "SHIPPED", "COMPLETED"];
+      // Trạng thái trả hàng
+      const RETURN_STOCK = ["CANCELED"];
+      // (Nếu bạn có status "RETURNED/REFUNDED" thì thêm vào mảng này)
+
+      const isCanceling =
+        HOLDING_STOCK.includes(oldStatus) && RETURN_STOCK.includes(newStatus);
+      const isReOpening =
+        RETURN_STOCK.includes(oldStatus) && HOLDING_STOCK.includes(newStatus);
+
+      const orderDetails = await OrderDetail.find({
+        orderId: order._id,
+      }).session(session);
+
+      // --- CASE 1: HỦY ĐƠN (Đang giữ hàng -> Hủy) ---
+      // => HOÀN LẠI KHO
+      if (isCanceling) {
+        for (const item of orderDetails) {
+          await Book.findByIdAndUpdate(
+            item.bookId,
+            {
+              $inc: { quantity: item.quantity, soldCount: -item.quantity },
+            },
+            { session }
+          );
+        }
+      }
+
+      // --- CASE 2: KHÔI PHỤC ĐƠN HỦY (Đã hủy -> Mở lại/Pending) ---
+      // => TRỪ LẠI KHO (Cần check xem còn đủ hàng không)
+      else if (isReOpening) {
+        for (const item of orderDetails) {
+          const book = await Book.findById(item.bookId).session(session);
+          if (!book || book.quantity < item.quantity) {
+            throw new Error(
+              `Sách "${book?.title}" không đủ hàng để khôi phục đơn`
+            );
+          }
+          book.quantity -= item.quantity;
+          book.soldCount += item.quantity;
+          await book.save({ session });
+        }
+      }
+
+      // --- CASE 3: PENDING -> SHIPPED / PAID ---
+      // => KHÔNG LÀM GÌ CẢ (Vì lúc tạo đơn POST đã trừ kho rồi)
+
+      // Cập nhật trạng thái
+      order.status = newStatus;
+      await order.save({ session });
+
+      await session.commitTransaction();
+      session.endSession();
+
+      res.json({
+        success: true,
+        message: `Đã cập nhật sang ${newStatus}`,
+        order,
+      });
+
+      // Log
+      await logService.info(
+        `User ${req.user.username} đổi trạng thái đơn ${order._id} sang ${newStatus}`,
+        req.user._id
+      );
+    } catch (err) {
+      await session.abortTransaction();
+      session.endSession();
+      res.status(400).json({ success: false, message: err.message });
     }
   }
 );
