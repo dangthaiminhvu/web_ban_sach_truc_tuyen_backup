@@ -198,7 +198,7 @@ export default function Orders() {
               position: { md: "sticky" },
               top: { md: "20px" },
               alignSelf: { md: "flex-start" },
-              maxHeight: { md: "auto" },
+              maxHeight: { md: "100vh" },
               height: { md: "fit-content" },
               zIndex: { md: 1 },
             }}

@@ -8,7 +8,7 @@ import {
   Button,
   InputAdornment,
 } from "@mui/material";
-import { Tag } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, Tag } from "lucide-react";
 import type { Order } from "../../../types/Order";
 
 interface OrderSummaryProps {
@@ -31,6 +31,7 @@ export default function OrderSummary({
   isSubmitting = false,
 }: OrderSummaryProps) {
   const [voucherCode, setVoucherCode] = useState("");
+  const [showAllItems, setShowAllItems] = useState(false);
 
   // Tính tổng tiền hàng
   const calculateSubtotal = (order: Order) => {
@@ -68,8 +69,8 @@ export default function OrderSummary({
           Giỏ hàng
         </Typography>
         <Divider sx={{ mb: 2 }} />
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          {order.orderDetails.map((detail, index) => (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          {(showAllItems ? order.orderDetails : order.orderDetails.slice(0, 3)).map((detail, index) => (
             <Box
               key={detail._id || index}
               sx={{
@@ -123,6 +124,28 @@ export default function OrderSummary({
             </Box>
           ))}
         </Box>
+        {order.orderDetails.length > 3 && (
+          <Box sx={{ mt: 1.5, textAlign: "center" }}>
+            <Button
+              variant="text"
+              size="small"
+              disableRipple // tắt hiệu ứng ripple khi click
+              onClick={() => setShowAllItems((prev) => !prev)}
+              sx={{
+                textTransform: "none",
+                p: 0,
+                minWidth: "auto",
+                "&:hover": {
+                  backgroundColor: "transparent",
+                  textDecoration: "underline",
+                }
+              }}
+            >
+              {showAllItems ? "Thu gọn" : "Xem thêm"} 
+              {showAllItems ? (<ArrowUpIcon size={12} style={{ marginLeft: 4 }} />) : (<ArrowDownIcon size={12} style={{ marginLeft: 4 }} />)}
+            </Button>
+          </Box>
+        )}
       </Paper>
 
       {/* Mã khuyến mãi */}
