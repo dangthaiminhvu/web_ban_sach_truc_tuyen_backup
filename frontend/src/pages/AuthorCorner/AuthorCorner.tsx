@@ -1,85 +1,109 @@
-// src/pages/AuthorCorner.tsx
-import { useState } from "react";
+// src/pages/AuthorCorner/AuthorCorner.tsx
+import { useEffect, useState } from "react";
+import axios from "axios";
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";
-import banner1 from "../../assets/test_product.png";
+import type { Post } from "../../types/Post";
 
+const API_BASE_URL = "http://localhost:5000/api";
+const PAGE_SIZE = 6;
 
-type BlogItem = {
-  id: number;
+type Banner = {
+  _id: string;
   title: string;
-  author: string;
-  desc: string;
-  img: string;
+  imageUrl: string;
+  position: "HOME_TOP" | "HOME_MIDDLE";
 };
 
-
-const authorData: BlogItem[] = [
-  {
-    id: 1,
-    title: "Tác giả Nguyễn Nhật Ánh – Người kể chuyện tuổi thơ",
-    author: "Mùi Mực",
-    desc: "Những cuốn sách của Nguyễn Nhật Ánh như 'Mắt Biếc', 'Cho tôi xin một vé đi tuổi thơ' đã trở thành kỷ niệm đẹp của bao thế hệ...",
-    img: banner1,
-  },
-  {
-    id: 2,
-    title: "Marc Levy – Ông hoàng tiểu thuyết lãng mạn Pháp",
-    author: "Mùi Mực",
-    desc: "Với văn phong nhẹ nhàng, sâu lắng, Marc Levy đã chinh phục hàng triệu trái tim trên toàn thế giới...",
-    img: banner1,
-  },
-  {
-    id: 3,
-    title: "Rosie Nguyễn – Nữ tác giả truyền cảm hứng sống tích cực",
-    author: "Mùi Mực",
-    desc: "Từ 'Tuổi trẻ đáng giá bao nhiêu' đến 'Đi tìm lẽ sống', Rosie đã giúp hàng ngàn bạn trẻ tìm thấy hướng đi...",
-    img: banner1,
-  },
-  {
-    id: 4,
-    title: "Yuval Noah Harari – Nhà sử học thay đổi cách nhìn về loài người",
-    author: "Mùi Mực",
-    desc: "'Sapiens', 'Homo Deus' – những tác phẩm làm thay đổi hoàn toàn cách chúng ta hiểu về lịch sử và tương lai...",
-    img: banner1,
-  },
-  {
-    id: 5,
-    title: "Ichikawa Takuji – Tác giả Nhật Bản của những câu chuyện kỳ diệu",
-    author: "Mùi Mực",
-    desc: "Nếu bạn đã khóc vì 'Em sẽ đến cùng cơn mưa' thì chắc chắn không thể bỏ qua Ichikawa...",
-    img: banner1,
-  },
-  {
-    id: 6,
-    title: "Nguyễn Ngọc Tư – Người phụ nữ viết bằng trái tim miền Tây",
-    author: "Mùi Mực",
-    desc: "Cánh đồng bất tận, Sông... – những tác phẩm đong đầy yêu thương và nỗi đau của con người miền Tây sông nước...",
-    img: banner1,
-  },
-];
-
-const ITEMS_PER_PAGE = 6;
-
 export default function AuthorCorner() {
+  const [posts, setPosts] = useState<Post[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
-  const totalPages = Math.ceil(authorData.length / ITEMS_PER_PAGE);
-  const paginatedData = authorData.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
+  const [topBanner, setTopBanner] = useState<Banner | null>(null);
+  const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
+  /* =======================
+     FETCH POSTS
+  ======================= */
+  const fetchAuthorPosts = async (page: number) => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/posts`, {
+        params: {
+          type: "AUTHORS",
+          status: "PUBLISHED",
+          page: page - 1,
+          pageSize: PAGE_SIZE,
+          sort: "-createdAt",
+        },
+      });
+
+      if (res.data?.success) {
+        const totalCount = res.data.totalCount || 0;
+        setPosts(res.data.data || []);
+        setTotalPages(Math.ceil(totalCount / PAGE_SIZE));
+      }
+    } catch (error) {
+      console.error("Error fetching author posts:", error);
+    }
+  };
+
+  /* =======================
+     FETCH BANNERS
+  ======================= */
+  const fetchBanners = async () => {
+    try {
+      const [topRes, middleRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/banners`, {
+          params: { position: "HOME_TOP", isActive: true },
+        }),
+        axios.get(`${API_BASE_URL}/banners`, {
+          params: { position: "HOME_MIDDLE", isActive: true },
+        }),
+      ]);
+
+      if (topRes.data?.success) {
+        setTopBanner(topRes.data.data?.[0] || null);
+      }
+
+      if (middleRes.data?.success) {
+        setMiddleBanners((middleRes.data.data || []).slice(0, 3));
+      }
+    } catch (error) {
+      console.error("Error fetching banners:", error);
+    }
+  };
+
+  /* =======================
+     EFFECT
+  ======================= */
+  useEffect(() => {
+    fetchAuthorPosts(currentPage);
+    fetchBanners();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [currentPage]);
+
+  /* =======================
+     RENDER
+  ======================= */
   return (
     <BlogCategoryPage
       title="Góc tác giả"
-      items={paginatedData}
+      items={posts}
       activeMenu="Góc tác giả"
       logoSrc={logo}
       brandName="Mùi Mực"
       followers="5K người đang theo dõi"
       facebookUrl="#"
-      banners={[{ src: banner1, alt: "Banner Mùi Mực" }]}
+      topBanner={
+        topBanner
+          ? { src: topBanner.imageUrl, alt: topBanner.title }
+          : undefined
+      }
+      sidebarBanners={middleBanners.map((b) => ({
+        src: b.imageUrl,
+        alt: b.title,
+      }))}
       currentPage={currentPage}
       totalPages={totalPages}
       onPageChange={setCurrentPage}

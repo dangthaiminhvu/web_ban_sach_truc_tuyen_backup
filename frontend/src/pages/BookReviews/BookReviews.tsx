@@ -1,62 +1,109 @@
-// src/pages/BookReviews.tsx
-import { useState } from "react";
+// src/pages/BookReviews/BookReviews.tsx
+import { useEffect, useState } from "react";
+import axios from "axios";
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";
-import banner1 from "../../assets/test_product.png";
+import type { Post } from "../../types/Post";
 
-type BlogItem = {
-  id: number;
+const API_BASE_URL = "http://localhost:5000/api";
+const PAGE_SIZE = 6;
+
+type Banner = {
+  _id: string;
   title: string;
-  author: string;
-  desc: string;
-  img: string;
+  imageUrl: string;
+  position: "HOME_TOP" | "HOME_MIDDLE";
 };
 
-const reviewData: BlogItem[] = [
-  {
-    id: 1,
-    title: "Review: 'Cà Phê Cùng Tony' – Cuốn sách truyền cảm hứng nhất mình từng đọc",
-    author: "Nguyễn Ngọc Ánh",
-    desc: "Không chỉ là những câu chuyện, đây là hành trình trưởng thành đầy nước mắt và nụ cười của Tony Buổi Sáng...",
-    img: banner1,
-  },
-  {
-    id: 2,
-    title: "Review: 'Nhà Giả Kim' – Hành trình theo đuổi giấc mơ",
-    author: "Trần Minh",
-    desc: "Đã đọc đi đọc lại 3 lần mà vẫn thấy mới. Cuốn sách này thay đổi hoàn toàn cách mình nhìn về cuộc sống...",
-    img: banner1,
-  },
-  {
-    id: 3,
-    title: "Review: 'Atomic Habits' – Thay đổi nhỏ, kết quả lớn",
-    author: "Hương Ly",
-    desc: "Chỉ sau 30 ngày áp dụng, mình đã dậy sớm lúc 5h sáng mỗi ngày. Cảm ơn James Clear và Mùi Mực!",
-    img: banner1,
-  },
-];
-
-const ITEMS_PER_PAGE = 6;
-
 export default function BookReviews() {
+  const [posts, setPosts] = useState<Post[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
-  const totalPages = Math.ceil(reviewData.length / ITEMS_PER_PAGE);
-  const paginatedData = reviewData.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
+  const [topBanner, setTopBanner] = useState<Banner | null>(null);
+  const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
+  /* =======================
+     FETCH POSTS
+  ======================= */
+  const fetchBookReviews = async (page: number) => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/posts`, {
+        params: {
+          type: "BOOK REVIEWS",
+          status: "PUBLISHED",
+          page: page - 1,
+          pageSize: PAGE_SIZE,
+          sort: "-createdAt",
+        },
+      });
+
+      if (res.data?.success) {
+        const totalCount = res.data.totalCount || 0;
+        setPosts(res.data.data || []);
+        setTotalPages(Math.ceil(totalCount / PAGE_SIZE));
+      }
+    } catch (error) {
+      console.error("Error fetching book reviews:", error);
+    }
+  };
+
+  /* =======================
+     FETCH BANNERS
+  ======================= */
+  const fetchBanners = async () => {
+    try {
+      const [topRes, middleRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/banners`, {
+          params: { position: "HOME_TOP" },
+        }),
+        axios.get(`${API_BASE_URL}/banners`, {
+          params: { position: "HOME_MIDDLE" },
+        }),
+      ]);
+
+      if (topRes.data?.success) {
+        setTopBanner(topRes.data.data?.[0] || null);
+      }
+
+      if (middleRes.data?.success) {
+        setMiddleBanners(middleRes.data.data || []);
+      }
+    } catch (error) {
+      console.error("Error fetching banners:", error);
+    }
+  };
+
+  /* =======================
+     EFFECT
+  ======================= */
+  useEffect(() => {
+    fetchBookReviews(currentPage);
+    fetchBanners();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [currentPage]);
+
+  /* =======================
+     RENDER
+  ======================= */
   return (
     <BlogCategoryPage
       title="Review sách"
-      items={paginatedData}
+      items={posts}
       activeMenu="Review sách"
       logoSrc={logo}
       brandName="Mùi Mực"
       followers="5K người đang theo dõi"
-      facebookUrl="https://facebook.com/muimuc"
-      banners={[{ src: banner1, alt: "Review sách hay" }]}
+      facebookUrl="#"
+      topBanner={
+        topBanner
+          ? { src: topBanner.imageUrl, alt: topBanner.title }
+          : undefined
+      }
+      sidebarBanners={middleBanners.slice(0, 3).map((b) => ({
+        src: b.imageUrl,
+        alt: b.title,
+      }))}
       currentPage={currentPage}
       totalPages={totalPages}
       onPageChange={setCurrentPage}

@@ -1,4 +1,4 @@
-// src/components/blog/BlogSidebarArea.tsx
+// src/components/common/Blog/BlogSidebarArea.tsx
 import { Box, Paper, Typography } from "@mui/material";
 import BlogMenuSidebar from "./BlogMenuSidebar";
 
@@ -21,9 +21,10 @@ export default function BlogSidebarArea({
 }: Props) {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {/* Menu Sidebar */}
       <BlogMenuSidebar activeItem={activeItem} />
 
-     
+      {/* Render banners */}
       {banners.map((banner, index) => (
         <Paper
           key={index}
@@ -42,25 +43,7 @@ export default function BlogSidebarArea({
         </Paper>
       ))}
 
-    
-      {banners.length > 0 && (
-        <Paper
-          elevation={0}
-          sx={{
-            borderRadius: 0,
-            overflow: "hidden",
-            boxShadow: "none",
-          }}
-        >
-          <img
-            src={banners[0].src}
-            alt={banners[0].alt + " copy"}
-            style={{ width: "100%", display: "block", borderRadius: 0 }}
-          />
-        </Paper>
-      )}
-
-      
+      {/* Logo + Info + Button */}
       <Box sx={{ textAlign: "center" }}>
         <Box sx={{ mb: 2 }}>
           <Box
@@ -79,7 +62,12 @@ export default function BlogSidebarArea({
           />
         </Box>
 
-        <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ borderRadius: 0 }}>
+        <Typography
+          variant="h6"
+          fontWeight="bold"
+          gutterBottom
+          sx={{ borderRadius: 0 }}
+        >
           {brandName}
         </Typography>
 

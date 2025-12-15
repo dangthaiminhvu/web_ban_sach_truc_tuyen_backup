@@ -1,62 +1,109 @@
-// src/pages/ReaderCorner.tsx
-import { useState } from "react";
+// src/pages/ReaderCorner/ReaderCorner.tsx
+import { useEffect, useState } from "react";
+import axios from "axios";
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";
-import banner1 from "../../assets/test_product.png";
+import type { Post } from "../../types/Post";
 
-type BlogItem = {
-  id: number;
+const API_BASE_URL = "http://localhost:5000/api";
+const PAGE_SIZE = 6;
+
+type Banner = {
+  _id: string;
   title: string;
-  author: string;
-  desc: string;
-  img: string;
+  imageUrl: string;
+  position: "HOME_TOP" | "HOME_MIDDLE";
 };
 
-const readerData: BlogItem[] = [
-  {
-    id: 1,
-    title: "Mình đã khóc khi đọc 'Bố Con Cá Gai' ở tuổi 30",
-    author: "Lan Hương",
-    desc: "Cuốn sách này làm mình nhớ bố da diết. Cảm ơn Mùi Mực đã mang đến những cuốn sách chạm đến trái tim...",
-    img: banner1,
-  },
-  {
-    id: 2,
-    title: "Sách đã cứu mình khỏi trầm cảm",
-    author: "Minh Khang",
-    desc: "Có những ngày mình chỉ muốn buông xuôi, nhưng rồi 'Tuesdays with Morrie' xuất hiện... Cảm ơn sách, cảm ơn Mùi Mực!",
-    img: banner1,
-  },
-  {
-    id: 3,
-    title: "Từ một người ghét đọc sách đến đọc 50 cuốn/năm",
-    author: "Thảo Ngọc",
-    desc: "Chỉ vì một lần lướt qua Mùi Mực và mua thử 'Đắc Nhân Tâm'... giờ mình nghiện đọc sách luôn rồi!",
-    img: banner1,
-  },
-];
-
-const ITEMS_PER_PAGE = 6;
-
 export default function ReaderCorner() {
+  const [posts, setPosts] = useState<Post[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
-  const totalPages = Math.ceil(readerData.length / ITEMS_PER_PAGE);
-  const paginatedData = readerData.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
+  const [topBanner, setTopBanner] = useState<Banner | null>(null);
+  const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
+  /* =======================
+     FETCH POSTS
+  ======================= */
+  const fetchReaderPosts = async (page: number) => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/posts`, {
+        params: {
+          type: "READERS",
+          status: "PUBLISHED",
+          page: page - 1,
+          pageSize: PAGE_SIZE,
+          sort: "-createdAt",
+        },
+      });
+
+      if (res.data?.success) {
+        const totalCount = res.data.totalCount || 0;
+        setPosts(res.data.data || []);
+        setTotalPages(Math.ceil(totalCount / PAGE_SIZE));
+      }
+    } catch (error) {
+      console.error("Error fetching reader posts:", error);
+    }
+  };
+
+  /* =======================
+     FETCH BANNERS
+  ======================= */
+  const fetchBanners = async () => {
+    try {
+      const [topRes, middleRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/banners`, {
+          params: { position: "HOME_TOP" },
+        }),
+        axios.get(`${API_BASE_URL}/banners`, {
+          params: { position: "HOME_MIDDLE" },
+        }),
+      ]);
+
+      if (topRes.data?.success) {
+        setTopBanner(topRes.data.data?.[0] || null);
+      }
+
+      if (middleRes.data?.success) {
+        setMiddleBanners(middleRes.data.data || []);
+      }
+    } catch (error) {
+      console.error("Error fetching banners:", error);
+    }
+  };
+
+  /* =======================
+     EFFECT
+  ======================= */
+  useEffect(() => {
+    fetchReaderPosts(currentPage);
+    fetchBanners();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [currentPage]);
+
+  /* =======================
+     RENDER
+  ======================= */
   return (
     <BlogCategoryPage
       title="Góc bạn đọc"
-      items={paginatedData}
+      items={posts}
       activeMenu="Góc bạn đọc"
       logoSrc={logo}
       brandName="Mùi Mực"
       followers="5K người đang theo dõi"
-      facebookUrl="https://facebook.com/muimuc"
-      banners={[{ src: banner1, alt: "Cảm nhận từ bạn đọc" }]}
+      facebookUrl="#"
+      topBanner={
+        topBanner
+          ? { src: topBanner.imageUrl, alt: topBanner.title }
+          : undefined
+      }
+      sidebarBanners={middleBanners.slice(0, 3).map((b) => ({
+        src: b.imageUrl,
+        alt: b.title,
+      }))}
       currentPage={currentPage}
       totalPages={totalPages}
       onPageChange={setCurrentPage}

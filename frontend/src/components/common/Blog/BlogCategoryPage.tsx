@@ -1,35 +1,27 @@
-
+// src/components/common/Blog/BlogCategoryPage.tsx
 import { Box, Typography, Grid } from "@mui/material";
+import { useNavigate } from "react-router-dom";
 import BlogSidebarArea from "./BlogSidebarArea";
-import BlogHeroBanner from "./BlogHeroBanner";
 import BlogCardGrid from "./BlogCardGrid";
 import Pagination from "../Pagination/Pagination";
-
-
-
-
-type BlogItem = {
-  id: number;
-  title: string;
-  author: string;
-  desc: string;
-  img: string;
-};
+import type { Post } from "../../../types/Post";
 
 type Props = {
   title: string;
-  items: BlogItem[];
+  items: Post[];
   activeMenu: "Review sách" | "Góc tác giả" | "Góc bạn đọc";
+
   logoSrc: string;
   brandName?: string;
   followers?: string;
   facebookUrl?: string;
-  banners?: { src: string; alt: string }[];
 
-  // Thêm props cho phân trang
-  currentPage?: number;
-  totalPages?: number;
-  onPageChange?: (page: number) => void;
+  sidebarBanners?: { src: string; alt: string }[];
+  topBanner?: { src: string; alt: string };
+
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
 };
 
 export default function BlogCategoryPage({
@@ -40,15 +32,28 @@ export default function BlogCategoryPage({
   brandName,
   followers,
   facebookUrl,
-  banners,
-  currentPage = 1,
-  totalPages = 1,
-  onPageChange = () => {},
+  sidebarBanners,
+  topBanner,
+  currentPage,
+  totalPages,
+  onPageChange,
 }: Props) {
+  const navigate = useNavigate();
+
+  const handlePostClick = (slug?: string) => {
+    if (!slug) return;
+    navigate(`/article/${slug}`, {
+      state: {
+        fromPage: currentPage,
+        source: activeMenu,
+      },
+    });
+  };
+
   return (
-    <Box sx={{ maxWidth: 1300, mx: "auto", py: { xs: 4, md: 8 }, px: { xs: 2, md: 4 } }}>
+    <Box sx={{ maxWidth: 1300, mx: "auto", py: 6, px: { xs: 2, md: 4 } }}>
       <Grid container spacing={4}>
-        {/* CỘT TRÁI */}
+        {/* ===== SIDEBAR ===== */}
         <Grid size={{ xs: 12, lg: 3.5 }}>
           <BlogSidebarArea
             activeItem={activeMenu}
@@ -56,27 +61,44 @@ export default function BlogCategoryPage({
             brandName={brandName}
             followers={followers}
             facebookUrl={facebookUrl}
-            banners={banners}
+            banners={sidebarBanners}
           />
         </Grid>
 
-        {/* CỘT PHẢI */}
+        {/* ===== CONTENT ===== */}
         <Grid size={{ xs: 12, lg: 8.5 }}>
-          <BlogHeroBanner />
+          {/* 🔥 TOP BANNER */}
+          {topBanner && (
+            <Box mb={4}>
+              <Box
+                component="img"
+                src={topBanner.src}
+                alt={topBanner.alt}
+                sx={{
+                  width: "100%",
+                  maxHeight: 280,
+                  objectFit: "cover",
+                }}
+              />
+            </Box>
+          )}
+
           <Typography variant="h4" fontWeight="bold" mb={4} color="#1b5e20">
             {title}
           </Typography>
-          <BlogCardGrid items={items} />
 
-          {/*PAGINATION */}
-          <Pagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={onPageChange}
-            maxVisiblePages={5}
-            showNextButton={true}
-            sx={{ mt: 6, justifyContent: "center" }} 
-          />
+          <BlogCardGrid items={items} onPostClick={handlePostClick} />
+
+          {totalPages > 1 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={onPageChange}
+              maxVisiblePages={5}
+              showNextButton
+              sx={{ mt: 6, justifyContent: "center" }}
+            />
+          )}
         </Grid>
       </Grid>
     </Box>
