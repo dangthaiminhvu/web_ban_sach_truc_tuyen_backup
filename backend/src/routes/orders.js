@@ -464,18 +464,6 @@ router.post(
         const accountVoucher = await AccountVoucher.findOne({
           _id: accountVoucherId,
           accountId: userId,
-          totalAmount,
-          status: status || "PENDING",
-          paymentMethod: paymentMethod || "CASH",
-          shippingAddress,
-          customer: customer || {
-            id: userId.toString(),
-            name: req.user.firstName && req.user.lastName
-              ? `${req.user.firstName} ${req.user.lastName}`
-              : req.user.username || "",
-          },
-        });
-        await newOrder.save({ session });
         })
           .populate("voucherId") // Populate để lấy thông tin rule giảm giá
           .session(session);
@@ -545,6 +533,12 @@ router.post(
         status: status || "PENDING",
         paymentMethod: paymentMethod || "CASH",
         shippingAddress,
+        customer: customer || {
+            id: userId.toString(),
+            name: req.user.firstName && req.user.lastName
+              ? `${req.user.firstName} ${req.user.lastName}`
+              : req.user.username || "",
+          },
       });
       await newOrder.save({ session });
 

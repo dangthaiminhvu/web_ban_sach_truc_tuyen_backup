@@ -5,6 +5,10 @@ import type { Voucher } from "./Voucher";
 export interface Order {
   _id: string;
   accountId: string | Account;
+  customer: {
+    id: string;
+    name: string;
+  };
   orderDate: string;
 
   subTotal: number; // Tổng tiền hàng (trước khi giảm)
@@ -31,6 +35,10 @@ export interface Order {
 // Vì khi tạo đơn ta gửi accountVoucherId (id trong ví) chứ không phải voucherId (id gốc)
 export interface CreateOrderPayload {
   accountId?: string;
+  customer: {
+    id: string;
+    name: string;
+  };
   shippingAddress: string;
   paymentMethod: string;
   orderDetails: {

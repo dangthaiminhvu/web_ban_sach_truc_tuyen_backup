@@ -217,6 +217,8 @@ export default function Checkout() {
         accountId: user._id,
         customer: { id: user._id, name: fullName || user.username || "" },
         orderDate: new Date().toISOString(),
+        subTotal: subtotal,
+        discountAmount: 0,
         totalAmount,
         status: "PENDING",
         shippingAddress: "",
