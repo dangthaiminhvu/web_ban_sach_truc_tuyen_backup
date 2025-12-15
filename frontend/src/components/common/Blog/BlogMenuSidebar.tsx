@@ -2,45 +2,47 @@
 import { Box, Paper, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
-const menuItems = ["Review sách", "Góc tác giả", "Góc bạn đọc"] as const;
-
-type MenuItem = typeof menuItems[number];
-
 type Props = {
-  activeItem?: MenuItem;
+  activeItem?: string;
+  items: string[];
+  title?: string; // thêm title động
+  onSelectItem?: (item: string) => void;
 };
 
-
-const menuRouteMap: Record<MenuItem, string> = {
+const defaultRouteMap: Record<string, string> = {
   "Review sách": "/book-reviews",
   "Góc tác giả": "/author-corner",
   "Góc bạn đọc": "/reader-corner",
+  "Hoạt động nội bộ": "/internal-activities",
+  "Hoạt động khác": "/other-activities",
+  "Sách mới": "/new-books",
+  "Khuyến mãi": "/promotions",
+  "Sự kiện & Cuộc thi": "/events-contests",
+  "Tuyển dụng": "/recruitment",
 };
 
-export default function BlogMenuSidebar({ activeItem }: Props = {}) {
+export default function BlogMenuSidebar({ activeItem, items, title, onSelectItem }: Props) {
   const navigate = useNavigate();
 
   return (
-    <Paper
-      elevation={4}
-      sx={{
-        p: 3,
-        borderRadius: 0,
-        boxShadow: "none",
-      }}
-    >
-      <Typography variant="h5" fontWeight="bold" gutterBottom color="#1b5e20">
-        ĐIỂM SÁCH
-      </Typography>
+    <Paper elevation={4} sx={{ p: 3, borderRadius: 0, boxShadow: "none" }}>
+      {/* Title động */}
+      {title && (
+        <Typography variant="h5" fontWeight="bold" gutterBottom color="#1b5e20">
+          {title}
+        </Typography>
+      )}
 
       <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
-        {menuItems.map((item) => {
+        {items.map((item) => {
           const isActive = activeItem === item;
-
           return (
             <Typography
               key={item}
-              onClick={() => navigate(menuRouteMap[item])}
+              onClick={() => {
+                if (onSelectItem) onSelectItem(item);
+                else navigate(defaultRouteMap[item] || "/");
+              }}
               sx={{
                 cursor: "pointer",
                 pl: 2,

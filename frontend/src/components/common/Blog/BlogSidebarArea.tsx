@@ -1,14 +1,23 @@
 // src/components/common/Blog/BlogSidebarArea.tsx
 import { Box, Paper, Typography } from "@mui/material";
-import BlogMenuSidebar from "./BlogMenuSidebar";
+import { useNavigate } from "react-router-dom";
+
+type Banner = {
+  src: string;
+  alt: string;
+};
+
+// Các nhóm menu hợp lệ
+export type MenuGroup = "bookGroup" | "activityGroup" | "newsGroup";
 
 type Props = {
-  activeItem?: "Review sách" | "Góc tác giả" | "Góc bạn đọc";
-  banners?: { src: string; alt: string }[];
+  activeItem?: string;
+  banners?: Banner[];
   logoSrc: string;
   brandName?: string;
   followers?: string;
   facebookUrl?: string;
+  menuType?: MenuGroup; // nhóm menu
 };
 
 export default function BlogSidebarArea({
@@ -18,22 +27,93 @@ export default function BlogSidebarArea({
   brandName = "Mùi Mực",
   followers = "5K người đang theo dõi",
   facebookUrl = "#",
+  menuType = "bookGroup",
 }: Props) {
+  const navigate = useNavigate();
+
+  // Định nghĩa menu theo nhóm
+  const MENU_MAP: Record<MenuGroup, { title: string; items: string[] }> = {
+    bookGroup: {
+      title: "Điểm sách",
+      items: ["Review sách", "Góc tác giả", "Góc bạn đọc"],
+    },
+    activityGroup: {
+      title: "Hoạt động",
+      items: ["Hoạt động nội bộ", "Hoạt động khác"],
+    },
+    newsGroup: {
+      title: "Tin tức",
+      items: ["Sách mới", "Khuyến mãi", "Sự kiện & Cuộc thi", "Tuyển dụng"],
+    },
+  };
+
+  // Map menu item sang route
+  const ROUTE_MAP: Record<string, string> = {
+    "Review sách": "/book-reviews",
+    "Góc tác giả": "/author-corner",
+    "Góc bạn đọc": "/reader-corner",
+    "Hoạt động nội bộ": "/activities/internal",
+    "Hoạt động khác": "/activities/other",
+    "Sách mới": "/new-books",
+    "Khuyến mãi": "/promotions",
+    "Sự kiện & Cuộc thi": "/events",
+    "Tuyển dụng": "/recruitment",
+  };
+
+  const { title: menuTitle, items: itemsToShow } = MENU_MAP[menuType];
+
+  // Lọc banner trùng
+  const uniqueBanners = banners.filter(
+    (banner, index, self) => index === self.findIndex((b) => b.src === banner.src)
+  );
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      {/* Menu Sidebar */}
-      <BlogMenuSidebar activeItem={activeItem} />
+      {/* Title + Menu Sidebar */}
+      <Box>
+        {/* Title nhóm menu */}
+        <Typography variant="h5" fontWeight="bold" gutterBottom color="#1b5e20">
+          {menuTitle}
+        </Typography>
 
-      {/* Render banners */}
-      {banners.map((banner, index) => (
+        {/* Menu items */}
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          {itemsToShow.map((item) => {
+            const isActive = activeItem === item;
+            return (
+              <Typography
+                key={item}
+                onClick={() => navigate(ROUTE_MAP[item] || "/")}
+                sx={{
+                  cursor: "pointer",
+                  pl: 2,
+                  py: 1,
+                  borderLeft: "4px solid transparent",
+                  fontWeight: isActive ? 700 : 500,
+                  color: isActive ? "#2e7d32" : "text.primary",
+                  bgcolor: isActive ? "#f1f8e9" : "transparent",
+                  borderLeftColor: isActive ? "#4caf50" : "transparent",
+                  transition: "all 0.2s",
+                  "&:hover": {
+                    color: "#2e7d32",
+                    bgcolor: "#f1f8e9",
+                    borderLeftColor: "#4caf50",
+                  },
+                }}
+              >
+                ▸ {item}
+              </Typography>
+            );
+          })}
+        </Box>
+      </Box>
+
+      {/* Render Banners */}
+      {uniqueBanners.map((banner, index) => (
         <Paper
           key={index}
           elevation={0}
-          sx={{
-            borderRadius: 0,
-            overflow: "hidden",
-            boxShadow: "none",
-          }}
+          sx={{ borderRadius: 0, overflow: "hidden", boxShadow: "none" }}
         >
           <img
             src={banner.src}
@@ -62,12 +142,7 @@ export default function BlogSidebarArea({
           />
         </Box>
 
-        <Typography
-          variant="h6"
-          fontWeight="bold"
-          gutterBottom
-          sx={{ borderRadius: 0 }}
-        >
+        <Typography variant="h6" fontWeight="bold" gutterBottom>
           {brandName}
         </Typography>
 
@@ -75,12 +150,7 @@ export default function BlogSidebarArea({
           {followers}
         </Typography>
 
-        <a
-          href={facebookUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ textDecoration: "none" }}
-        >
+        <a href={facebookUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
           <button
             style={{
               borderRadius: 0,

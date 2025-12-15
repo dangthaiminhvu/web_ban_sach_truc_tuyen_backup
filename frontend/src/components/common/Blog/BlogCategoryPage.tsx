@@ -6,10 +6,12 @@ import BlogCardGrid from "./BlogCardGrid";
 import Pagination from "../Pagination/Pagination";
 import type { Post } from "../../../types/Post";
 
+type MenuType = "bookGroup" | "activityGroup" | "newsGroup" ;
+
 type Props = {
   title: string;
   items: Post[];
-  activeMenu: "Review sách" | "Góc tác giả" | "Góc bạn đọc";
+  activeMenu: string;
 
   logoSrc: string;
   brandName?: string;
@@ -22,6 +24,8 @@ type Props = {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+
+  menuType?: MenuType;
 };
 
 export default function BlogCategoryPage({
@@ -37,6 +41,7 @@ export default function BlogCategoryPage({
   currentPage,
   totalPages,
   onPageChange,
+  menuType = "bookGroup",
 }: Props) {
   const navigate = useNavigate();
 
@@ -62,23 +67,19 @@ export default function BlogCategoryPage({
             followers={followers}
             facebookUrl={facebookUrl}
             banners={sidebarBanners}
+            menuType={menuType} 
           />
         </Grid>
 
         {/* ===== CONTENT ===== */}
         <Grid size={{ xs: 12, lg: 8.5 }}>
-          {/* 🔥 TOP BANNER */}
           {topBanner && (
             <Box mb={4}>
               <Box
                 component="img"
                 src={topBanner.src}
                 alt={topBanner.alt}
-                sx={{
-                  width: "100%",
-                  maxHeight: 280,
-                  objectFit: "cover",
-                }}
+                sx={{ width: "100%", maxHeight: 280, objectFit: "cover" }}
               />
             </Box>
           )}
