@@ -21,6 +21,7 @@ import type { OrderDetail } from "../../../../../types/OrderDetail";
 import { orderService } from "../../../../../services/orderService";
 import { bookService } from "../../../../../services/bookService";
 import type { Account } from "../../../../../types/Account";
+import type { AccountVoucher } from "../../../../../types/AccountVoucher";
 import { accountService } from "../../../../../services/accountService";
 import { useAuth } from "../../../../../hooks/useAuth";
 import { usePermissions } from "../../../../../hooks/usePermissions";
@@ -30,6 +31,7 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
 import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../../hooks/useDebounce";
+import { accountVoucherService } from "../../../../../services/accountVoucherService";
 
 interface OrderAddModalProps {
   open: boolean;
@@ -49,22 +51,23 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
   const [formData, setFormData] = useState<{
     accountId: string;
     orderDate: string;
-    totalAmount: number;
     status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELED";
     paymentMethod: "CASH" | "CREDIT_CARD" | "BANK_TRANSFER";
     shippingAddress: string;
     orderDetails: OrderDetail[];
+    accountVoucherId: string | null;
   }>({
     accountId: "",
     orderDate: new Date().toISOString(),
-    totalAmount: 0,
     status: "PENDING",
     paymentMethod: "CASH",
     shippingAddress: "",
     orderDetails: [],
+    accountVoucherId: null,
   });
 
   const [users, setUsers] = useState<Account[]>([]);
+  const [userVouchers, setUserVouchers] = useState<AccountVoucher[]>([]);
   const { user: currentUser } = useAuth(); // lấy user hiện tại
   const { can } = usePermissions(currentUser ?? undefined);
   const [removedDetailIds, setRemovedDetailIds] = useState<string[]>([]);
@@ -164,20 +167,48 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     fetchBooks();
   }, [open, debouncedBookSearch]);
 
+  // 3. Tải danh sách Voucher của Khách hàng
+  useEffect(() => {
+    if (!open || editData || !formData.accountId) {
+      setUserVouchers([]);
+      return;
+    }
+
+    const fetchVouchers = async () => {
+      try {
+        // Backend cần hỗ trợ filter theo accountId VÀ isUsedUp=false
+        const res = await accountVoucherService.get(0, 50, {
+          accountId: formData.accountId,
+          isUsedUp: false, // Chỉ lấy các voucher còn lượt dùng
+          // Có thể thêm filter status 'ACTIVE' cho voucher gốc
+        });
+        setUserVouchers(res?.data || []);
+      } catch (err) {
+        console.error("Lỗi tải voucher:", err);
+      }
+    };
+    fetchVouchers();
+  }, [open, editData, formData.accountId]);
+
   // Sau khi users đã load, mới nạp dữ liệu editData
   useEffect(() => {
     if (!editData) {
       setFormData({
         accountId: "",
         orderDate: new Date().toISOString(),
-        totalAmount: 0,
+        // Bỏ totalAmount
         status: "PENDING",
         paymentMethod: "CASH",
         shippingAddress: "",
         orderDetails: [],
+        accountVoucherId: null, // Khởi tạo
       });
       return;
     }
+
+    // Cần thêm điều kiện nếu editData.voucherId là object thì lấy _id,
+    // nhưng vì Admin không thể đổi voucher cho đơn hàng cũ nên ta không cần map accountVoucherId ở đây.
+    // Ta chỉ quan tâm đến các trường thông tin cơ bản
 
     if (users.length === 0) return; // Chờ users load xong
 
@@ -187,7 +218,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
           ? editData.accountId?._id || ""
           : editData.accountId || "",
       orderDate: editData.orderDate || new Date().toISOString(),
-      totalAmount: editData.totalAmount || 0,
+      // Bỏ totalAmount: editData.totalAmount || 0,
       status: editData.status || "PENDING",
       paymentMethod: editData.paymentMethod || "CASH",
       shippingAddress: editData.shippingAddress || "",
@@ -200,6 +231,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
           price: d.price,
           book: d.book, // backend trả object book nếu cần .-.)
         })) || [],
+      accountVoucherId: null, // Luôn reset khi edit (Admin không được sửa)
     });
   }, [editData, users]);
 
@@ -257,7 +289,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     }));
   };
 
-  const totalAmount =
+  const subTotalCalculated =
     formData.orderDetails?.reduce(
       (sum, d) => sum + (d.price || 0) * (d.quantity || 0),
       0
@@ -270,40 +302,35 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
 
     setLoading(true);
     try {
-      const orderId = editData?._id;
+      const orderId = editData?._id; // Chuẩn bị payload chung
 
-      // Chuẩn bị payload chung
-      // Lưu ý: Backend cần nhận orderDetails trong payload để xử lý tồn kho (Transaction)
       const payload: any = {
         accountId: formData.accountId,
-        orderDate: formData.orderDate,
-        totalAmount,
+        orderDate: formData.orderDate, // BỎ totalAmount: totalAmount,
         shippingAddress: formData.shippingAddress,
         paymentMethod: formData.paymentMethod,
         orderDetails: formData.orderDetails.map((d) => ({
-          // Nếu là item mới thêm (có id dạng new-...) thì gửi undefined để backend tự tạo ID
+          // Khi tạo mới/thêm item, ta gửi giá (price) lên, backend sẽ kiểm tra lại giá
           _id: d._id?.startsWith("new-") ? undefined : d._id,
           bookId: d.bookId,
           quantity: d.quantity,
           price: d.price,
-        })),
+        })), // THÊM flag này để Backend biết không xóa cart của User khi Admin tạo đơn hộ
+        fromCart: false,
       };
 
       if (orderId) {
         // --- CHẾ ĐỘ UPDATE ---
-        // 1. KHÔNG gửi 'status' lên (Backend API update thông tin chặn field này)
-        // 2. Gọi API update (Backend sẽ tự xử lý logic cộng trừ kho dựa trên orderDetails gửi lên)
-        await orderService.update(orderId, payload);
-
-        // 3. Xử lý xóa các item đã bị remove khỏi list
-        // (Lưu ý: Đảm bảo API delete của bạn có xử lý hoàn kho, nếu không sẽ bị lệch kho)
+        // 1. KHÔNG gửi 'status', 'accountVoucherId' lên
+        await orderService.update(orderId, payload); // 2. Xử lý xóa các item đã bị remove khỏi list
         for (const id of removedDetailIds) {
           await orderDetailService.delete(id);
         }
       } else {
         // --- CHẾ ĐỘ CREATE ---
-        // Gửi kèm status
+        // Gửi kèm status VÀ accountVoucherId
         payload.status = formData.status;
+        payload.accountVoucherId = formData.accountVoucherId;
         await orderService.create(payload);
       }
 
@@ -475,6 +502,48 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
             />
           </Grid>
 
+          {/* ---- TRƯỜNG CHỌN VOUCHER ---- */}
+          <Grid size={12}>
+            <Autocomplete
+              options={userVouchers}
+              disabled={!formData.accountId || !!editData}
+              getOptionLabel={(accountVoucher) =>
+                `${
+                  (accountVoucher.voucher as any)?.code || "Mã không tên"
+                } - Giảm ${(accountVoucher.voucher as any)?.discountValue} ${
+                  (accountVoucher.voucher as any)?.discountType === "PERCENTAGE"
+                    ? "%"
+                    : "VNĐ"
+                }`
+              }
+              value={
+                userVouchers.find((v) => v._id === formData.accountVoucherId) ||
+                null
+              }
+              onChange={(_, newValue) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  accountVoucherId: newValue?._id || null,
+                }));
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Mã giảm giá (Voucher)"
+                  fullWidth
+                  helperText={
+                    !formData.accountId
+                      ? "Vui lòng chọn khách hàng để xem Voucher"
+                      : !!editData
+                      ? "Không thể thay đổi voucher khi đang chỉnh sửa đơn hàng"
+                      : ""
+                  }
+                />
+              )}
+              isOptionEqualToValue={(option, value) => option._id === value._id}
+            />
+          </Grid>
+
           {/* ---- ORDER DETAILS ---- */}
           <Grid size={12}>
             <Box
@@ -598,8 +667,16 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
             ))}
 
             <Typography variant="subtitle2" sx={{ mt: 1 }}>
-              Tổng tiền: {totalAmount} VNĐ
+              Tổng tiền hàng (Chưa giảm giá):{" "}
+              {subTotalCalculated.toLocaleString()} VNĐ
             </Typography>
+
+            {editData?.totalAmount && (
+              <Typography variant="subtitle1" color="error" sx={{ mt: 1 }}>
+                Tổng thanh toán cuối cùng (Đã lưu):{" "}
+                {editData.totalAmount.toLocaleString()} VNĐ
+              </Typography>
+            )}
           </Grid>
         </Grid>
       </DialogContent>

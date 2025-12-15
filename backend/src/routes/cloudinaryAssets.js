@@ -75,7 +75,7 @@ router.post("/", verifyToken, uploadCloud.single("file"), async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} upload file`,
       req.user?._id,
-      { error: err.message }
+      { error: err.stack }
     );
     return res.status(500).json({ error: "Tải file lỗi", detail: err.message });
   }

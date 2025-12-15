@@ -760,6 +760,14 @@ export default function Header(): JSX.Element {
                       to="/promotions"
                       onClick={handleCloseMenu}
                     >
+                      Khuyến mãi
+                    </MenuItem>,
+                    <MenuItem
+                      key="new-books"
+                      component={Link}
+                      to="/new-books"
+                      onClick={handleCloseMenu}
+                    >
                       Sách mới
                     </MenuItem>,
                     <MenuItem
@@ -768,15 +776,7 @@ export default function Header(): JSX.Element {
                       to="/events"
                       onClick={handleCloseMenu}
                     >
-                      Sự kiện
-                    </MenuItem>,
-                    <MenuItem
-                      key="contests"
-                      component={Link}
-                      to="/contests"
-                      onClick={handleCloseMenu}
-                    >
-                      Cuộc thi
+                      Sự kiện, cuộc thi
                     </MenuItem>,
                     <MenuItem
                       key="recruitment"

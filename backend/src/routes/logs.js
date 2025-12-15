@@ -30,16 +30,6 @@ router.get(
         .limit(parseInt(limit))
         .populate("userId", "username email");
 
-      await logService.info(
-        `User ${req.user.username} xem logs`,
-        req.user._id,
-        {
-          page,
-          limit,
-          username: req.user.username,
-        }
-      );
-
       const total = await Log.countDocuments(query);
 
       return res.json({

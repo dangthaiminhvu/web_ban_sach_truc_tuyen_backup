@@ -38,7 +38,11 @@ export default function LogTable({ logs }: Props) {
             {log.level}
           </Typography>
 
-          <Typography>{log.message}</Typography>
+          <Typography>
+            {log.message}
+            <br></br>
+            {log.meta?.error}
+          </Typography>
         </Box>
       ))}
     </Box>

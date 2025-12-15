@@ -31,6 +31,8 @@ import { PublishedWithChanges } from "@mui/icons-material";
 import OrderStatusModal from "./components/OrderStatusModal/OrderStatusModal";
 import useDebounce from "../../../hooks/useDebounce";
 import { useNavigate } from "react-router-dom";
+import type { Voucher } from "../../../types/Voucher";
+import { voucherService } from "../../../services/voucherService";
 
 const AdminOrders: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -52,10 +54,15 @@ const AdminOrders: React.FC = () => {
   const [accountNameFilter, setAccountNameFilter] = useState<string>("");
   const [shippingAddressFilter, setShippingAddressFilter] =
     useState<string>("");
+  const [voucherOptions, setVoucherOptions] = useState<Voucher[]>([]);
+  const [loadingVouchers, setLoadingVouchers] = useState(false);
+
   const [minOrderDate, setMinOrderDate] = useState("");
   const [maxOrderDate, setMaxOrderDate] = useState("");
   const [minTotalAmount, setMinTotalAmount] = useState("");
   const [maxTotalAmount, setMaxTotalAmount] = useState("");
+  const [voucherCodeFilter, setVoucherCodeFilter] = useState("");
+  const debouncedVoucherCode = useDebounce(voucherCodeFilter, 400);
   const debouncedSearch = useDebounce(searchValue, 400);
   const debouncedAccountName = useDebounce(accountNameFilter, 400);
   const debouncedShippingAddress = useDebounce(shippingAddressFilter, 400);
@@ -90,8 +97,27 @@ const AdminOrders: React.FC = () => {
     maxOrderDate,
     debouncedMinTotal,
     debouncedMaxTotal,
+    debouncedVoucherCode,
     pageSize,
   ]);
+
+  useEffect(() => {
+    if (filterDrawerOpen && voucherOptions.length === 0) {
+      const fetchVouchers = async () => {
+        setLoadingVouchers(true);
+        try {
+          // Lấy 20 voucher mới nhất để gợi ý
+          const res = await voucherService.get(0, 20);
+          setVoucherOptions(res?.data || []);
+        } catch (err) {
+          console.error("Lỗi tải voucher:", err);
+        } finally {
+          setLoadingVouchers(false);
+        }
+      };
+      fetchVouchers();
+    }
+  }, [filterDrawerOpen]);
 
   // Fetch orders
   const fetchOrders = async () => {
@@ -111,6 +137,7 @@ const AdminOrders: React.FC = () => {
         maxTotalAmount: debouncedMaxTotal
           ? Number(debouncedMaxTotal)
           : undefined,
+        voucherCode: debouncedVoucherCode || undefined,
       });
 
       if (res.success) {
@@ -153,6 +180,7 @@ const AdminOrders: React.FC = () => {
     maxOrderDate,
     debouncedMinTotal,
     debouncedMaxTotal,
+    debouncedVoucherCode,
   ]);
 
   const handleAdd = () => {
@@ -238,6 +266,12 @@ const AdminOrders: React.FC = () => {
         key: "orderDate",
         label: `Ngày đặt: ${minOrderDate || "..."} → ${maxOrderDate || "..."}`,
       });
+    if (voucherCodeFilter) {
+      filters.push({
+        key: "voucherCode",
+        label: `Mã Voucher: ${voucherCodeFilter}`,
+      });
+    }
     if (minTotalAmount || maxTotalAmount)
       filters.push({
         key: "totalAmount",
@@ -256,6 +290,7 @@ const AdminOrders: React.FC = () => {
     maxOrderDate,
     minTotalAmount,
     maxTotalAmount,
+    voucherCodeFilter,
   ]);
 
   const handleRemoveFilter = (key: string) => {
@@ -283,6 +318,9 @@ const AdminOrders: React.FC = () => {
         setMinTotalAmount("");
         setMaxTotalAmount("");
         break;
+      case "voucherCode":
+        setVoucherCodeFilter("");
+        break;
     }
   };
 
@@ -296,6 +334,7 @@ const AdminOrders: React.FC = () => {
     setMaxOrderDate("");
     setMinTotalAmount("");
     setMaxTotalAmount("");
+    setVoucherCodeFilter("");
   };
 
   const columns: ColumnDef[] = useMemo(() => {
@@ -317,6 +356,62 @@ const AdminOrders: React.FC = () => {
         label: "Ngày đặt",
         flex: 1,
         renderCell: (p) => dayjs(p.row.orderDate).format("DD/MM/YYYY HH:mm"),
+      },
+      {
+        id: "voucher",
+        label: "Voucher",
+        flex: 1,
+        renderCell: (p) => {
+          const voucher = p.row.voucher;
+          const discount = p.row.discountAmount;
+
+          if (!voucher || !discount) {
+            return (
+              <Typography variant="caption" color="text.secondary">
+                -
+              </Typography>
+            );
+          }
+
+          // Lấy mã code an toàn
+          const code = voucher?.code ? voucher.code : String(voucher);
+
+          // Format số tiền
+          const formattedDiscount = `-${new Intl.NumberFormat("vi-VN").format(
+            discount
+          )}đ`;
+
+          return (
+            <Chip
+              label={
+                <Box display="flex" alignItems="center" gap={0.5}>
+                  {/* Phần Mã Voucher */}
+                  <span>{code}</span>
+                  <Typography
+                    component="span"
+                    variant="caption"
+                    sx={{
+                      color: "success.main",
+                      fontWeight: "bold",
+                      fontSize: "inherit",
+                    }}
+                  >
+                    {formattedDiscount}
+                  </Typography>
+                </Box>
+              }
+              size="small"
+              color="primary"
+              variant="outlined"
+              sx={{
+                height: 24,
+                fontSize: "11px",
+                minWidth: 140,
+                justifyContent: "center",
+              }}
+            />
+          );
+        },
       },
       {
         id: "totalAmount",
@@ -636,6 +731,49 @@ const AdminOrders: React.FC = () => {
               sx={{ flex: 1 }}
             />
           </Box>
+
+          <Autocomplete
+            size="small"
+            fullWidth
+            sx={{ mb: 2 }}
+            loading={loadingVouchers}
+            options={voucherOptions}
+            // Hiển thị: Mã code - Mô tả (hoặc giảm bao nhiêu %)
+            getOptionLabel={(option) =>
+              `${option.code} - ${
+                option.discountType === "PERCENTAGE"
+                  ? `Giảm ${option.discountValue}%`
+                  : `Giảm ${option.discountValue.toLocaleString()}đ`
+              }`
+            }
+            // So sánh giá trị để highlight đúng item
+            isOptionEqualToValue={(option, value) => option.code === value.code}
+            value={
+              voucherOptions.find((v) => v.code === voucherCodeFilter) || null
+            }
+            onChange={(_, newValue) => {
+              // Khi chọn, ta chỉ lấy cái .code để lưu vào state lọc
+              setVoucherCodeFilter(newValue ? newValue.code : "");
+            }}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Mã giảm giá (Voucher)"
+                placeholder="Chọn hoặc tìm mã..."
+                InputProps={{
+                  ...params.InputProps,
+                  endAdornment: (
+                    <>
+                      {loadingVouchers ? (
+                        <CircularProgress color="inherit" size={20} />
+                      ) : null}
+                      {params.InputProps.endAdornment}
+                    </>
+                  ),
+                }}
+              />
+            )}
+          />
 
           <Typography variant="subtitle2" fontWeight={600} mt={3} mb={1}>
             Tổng tiền (VNĐ)

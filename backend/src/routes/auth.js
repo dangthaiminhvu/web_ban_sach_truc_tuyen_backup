@@ -84,7 +84,7 @@ router.post("/register", async (req, res) => {
   } catch (err) {
     console.error("❌ Lỗi đăng ký:", err);
     res.status(500).json({ error: "Lỗi server khi đăng ký" });
-    await logService.error(`Lỗi đăng ký`, null, { error: err.message });
+    await logService.error(`Lỗi đăng ký`, null, { error: err.stack });
   }
 });
 

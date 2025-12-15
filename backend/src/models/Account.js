@@ -23,4 +23,13 @@ const AccountSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+AccountSchema.pre(/^find/, function (next) {
+  // Chỉ áp dụng khi người dùng không cố ý lọc theo status (để tránh xung đột với route /trash/deleted)
+  if (this.getFilter().status === undefined) {
+    // Loại trừ status DELETED
+    this.where({ status: { $ne: "DELETED" } });
+  }
+  next();
+});
+
 export default mongoose.model("Account", AccountSchema);

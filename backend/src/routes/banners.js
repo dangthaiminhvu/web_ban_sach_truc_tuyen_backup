@@ -193,7 +193,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem thùng rác banner`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -218,7 +218,7 @@ router.get("/:id", async (req, res) => {
         req.params.id
       }`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -366,7 +366,7 @@ router.delete(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa banner ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

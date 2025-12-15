@@ -57,7 +57,6 @@ import Distribution from "./pages/Distribution/Distribution.tsx"; // Hệ thốn
 import InternalActivities from "./pages/InternalActivities/InternalActivities.tsx"; // Hoạt động nội bộ
 import OtherActivities from "./pages/OtherActivities/OtherActivities.tsx"; // Hoạt động khác
 import NewBooks from "./pages/NewBooks/NewBooks.tsx"; // Sách mới phát hành
-import Contests from "./pages/Contests/Contests.tsx"; // Cuộc thi
 
 // Dashboard
 import AdminDashboard from "./pages/admin/Dashboard/Dashboard.tsx"; // Tổng quan
@@ -126,6 +125,7 @@ import OrderTrash from "./pages/admin/AdminOrders/components/OrderTrash/OrderTra
 import UserTrash from "./pages/admin/AdminUsers/components/UserTrash/UserTrash.tsx";
 import VoucherTrash from "./pages/admin/AdminVouchers/components/VoucherTrash/VoucherTrash.tsx";
 import RoleTrash from "./pages/admin/Settings/components/RoleTrash/RoleTrash.tsx";
+import UserEditor from "./pages/admin/AdminUsers/components/UserEditor/UserEditor.tsx";
 
 const App = () => {
   // Lấy user từ localStorage
@@ -261,7 +261,6 @@ const App = () => {
               />
               <Route path="/other-activities" element={<OtherActivities />} />
               <Route path="/new-books" element={<NewBooks />} />
-              <Route path="/contests" element={<Contests />} />
             </Route>
 
             {/* Admin */}
@@ -283,6 +282,7 @@ const App = () => {
               {/* Quản lý tài khoản */}
               <Route path="users" element={<AdminUsers />} />
               <Route path="users/trash" element={<UserTrash />} />
+              <Route path="users/:id" element={<UserEditor />} />
 
               {/* Quản lý sách */}
               <Route path="books" element={<AdminBooks />} />

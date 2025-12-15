@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import OrderDetail from "../models/OrderDetail.js";
+import AccountVoucher from "../models/AccountVoucher.js";
 import Book from "../models/Book.js";
 import CartItem from "../models/CartItem.js";
 import Cart from "../models/Cart.js";
@@ -28,6 +29,7 @@ router.get("/", verifyToken, async (req, res) => {
       maxOrderDate,
       minTotalAmount,
       maxTotalAmount,
+      voucherCode,
     } = req.query;
 
     const page = parseInt(req.query.page) || 0;
@@ -42,7 +44,7 @@ router.get("/", verifyToken, async (req, res) => {
     const preLookupFilters = [];
     preLookupFilters.push({ isDeleted: { $ne: true } });
 
-    // Nếu không phải admin → chỉ lấy đơn của chính mình
+    // Nếu không phải admin thì chỉ lấy đơn của chính mình
     if (!hasAdminAccess) {
       preLookupFilters.push({
         accountId: new mongoose.Types.ObjectId(req.user._id),
@@ -104,6 +106,12 @@ router.get("/", verifyToken, async (req, res) => {
       });
     }
 
+    if (voucherCode) {
+      postLookupFilters.push({
+        "voucher.code": { $regex: voucherCode, $options: "i" },
+      });
+    }
+
     const postMatch =
       postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
 
@@ -122,6 +130,17 @@ router.get("/", verifyToken, async (req, res) => {
         },
       },
       { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
+
+      // Lookup voucher
+      {
+        $lookup: {
+          from: "vouchers",
+          localField: "voucherId",
+          foreignField: "_id",
+          as: "voucher",
+        },
+      },
+      { $unwind: { path: "$voucher", preserveNullAndEmptyArrays: true } },
 
       // Lookup order details + book
       {
@@ -170,8 +189,7 @@ router.get("/", verifyToken, async (req, res) => {
   } catch (err) {
     console.error(err);
     await logService.error(`Lỗi khi xem danh sách đơn hàng`, null, {
-      error: err.message,
-      stack: err.stack,
+      error: err.stack,
     });
     res.status(500).json({ success: false, message: err.message });
   }
@@ -199,7 +217,7 @@ router.get(
         maxTotalAmount,
       } = req.query;
 
-      const page = parseInt(req.query.page) || 0;
+      // const page = parseInt(req.query.page) || 0;
       const pageSize = parseInt(req.query.pageSize) || 10;
 
       const hasAdminAccess = req.user.role.permissions.some(
@@ -304,7 +322,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem thùng rác đơn hàng`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -364,7 +382,7 @@ router.get(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xem chi tiết đơn hàng ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -372,165 +390,233 @@ router.get(
 
 /**
  * @route   POST /api/orders
- * @desc    Tạo đơn hàng
- * @access  Phụ thuộc permission "create" của resource "orders"
+ * @desc    Tạo đơn hàng (Có tính toán Voucher + Trừ kho + Cập nhật lượt dùng Voucher)
  */
 router.post(
   "/",
   verifyToken,
   checkPermission("orders", "create"),
   async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
     try {
       const {
         accountId,
-        totalAmount,
         status,
         paymentMethod,
         shippingAddress,
         orderDetails,
+        accountVoucherId, // <--- ID của bản ghi trong bảng AccountVoucher (Voucher người dùng đã lưu)
+        fromCart,
       } = req.body;
 
-      // Nếu có quyền admin_panel read, cho phép chỉ định accountId; ngược lại dùng _id của user
       const hasAdminAccess =
         req.user.role.permissions.find((p) => p.resource === "admin_panel")
           ?.read || false;
 
       const userId = hasAdminAccess ? accountId : req.user._id;
 
-      // Kiểm tra nếu userId được yêu cầu nhưng không có quyền admin
       if (
         !hasAdminAccess &&
         accountId &&
         accountId !== req.user._id.toString()
       ) {
-        return res.status(403).json({
-          success: false,
-          message: "Không đủ quyền tạo đơn hàng cho tài khoản khác",
+        throw new Error("Không đủ quyền tạo đơn hàng cho tài khoản khác");
+      }
+
+      // 1. TÍNH TOÁN SUBTOTAL (TỔNG TIỀN HÀNG) TỪ DB
+      let calculatedSubTotal = 0;
+      const bookUpdates = [];
+      const detailsToInsert = [];
+
+      for (const detail of orderDetails || []) {
+        const book = await Book.findById(detail.bookId).session(session);
+        if (!book)
+          throw new Error(`Không tìm thấy sách với ID: ${detail.bookId}`);
+
+        if (book.quantity < detail.quantity) {
+          throw new Error(
+            `Sách "${book.title}" không đủ hàng (Còn: ${book.quantity})`
+          );
+        }
+
+        const lineTotal = book.price * detail.quantity; // Lấy giá từ DB
+        calculatedSubTotal += lineTotal;
+
+        bookUpdates.push({ bookId: detail.bookId, quantity: detail.quantity });
+        detailsToInsert.push({
+          // orderId sẽ gán sau
+          bookId: detail.bookId,
+          quantity: detail.quantity,
+          price: book.price, // Lưu giá tại thời điểm mua
         });
       }
 
-      // Sử dụng transaction để đảm bảo tính nhất quán
-      const session = await mongoose.startSession();
-      session.startTransaction();
+      // 2. XỬ LÝ VOUCHER
+      let discountAmount = 0;
+      let finalTotalAmount = calculatedSubTotal;
+      let usedVoucherId = null;
 
-      try {
-        // 1. Kiểm tra số lượng tồn kho và chuẩn bị dữ liệu
-        const bookUpdates = [];
-
-        for (const detail of orderDetails || []) {
-          const book = await Book.findById(detail.bookId).session(session);
-
-          if (!book) {
-            throw new Error(`Không tìm thấy sách với ID: ${detail.bookId}`);
-          }
-
-          if (book.quantity < detail.quantity) {
-            throw new Error(
-              `Sách "${book.title}" chỉ còn ${book.quantity} cuốn, không đủ để đặt ${detail.quantity} cuốn`
-            );
-          }
-
-          bookUpdates.push({
-            bookId: detail.bookId,
-            quantity: detail.quantity,
-          });
-        }
-
-        // 2. Tạo order
-        const newOrder = new Order({
+      if (accountVoucherId) {
+        // Tìm voucher trong ví của user
+        const accountVoucher = await AccountVoucher.findOne({
+          _id: accountVoucherId,
           accountId: userId,
-          totalAmount,
-          status: status || "PENDING",
-          paymentMethod: paymentMethod || "CASH",
-          shippingAddress,
-        });
-        await newOrder.save({ session });
+        })
+          .populate("voucherId") // Populate để lấy thông tin rule giảm giá
+          .session(session);
 
-        // 3. Tạo order details và cập nhật số lượng tồn kho
-        if (orderDetails?.length > 0) {
-          const detailsToInsert = orderDetails.map((item) => ({
-            orderId: newOrder._id,
-            bookId: item.bookId,
-            quantity: item.quantity,
-            price: item.price,
-          }));
-          await OrderDetail.insertMany(detailsToInsert, { session });
-
-          // Giảm số lượng tồn kho và tăng số lượng đã bán
-          for (const update of bookUpdates) {
-            await Book.findByIdAndUpdate(
-              update.bookId,
-              {
-                $inc: {
-                  quantity: -update.quantity,
-                  soldCount: update.quantity,
-                },
-              },
-              { session }
-            );
-          }
+        if (!accountVoucher) {
+          throw new Error("Mã giảm giá không hợp lệ hoặc không thuộc về bạn");
         }
 
-        // 4. Xóa cart items của user
+        const voucherRule = accountVoucher.voucherId;
+
+        // --- Validate Voucher ---
+        if (accountVoucher.isUsedUp) {
+          throw new Error("Bạn đã dùng hết lượt mã giảm giá này");
+        }
+        if (voucherRule.status !== "ACTIVE" || !voucherRule.isActive) {
+          throw new Error("Chương trình khuyến mãi này đã dừng hoạt động");
+        }
+        if (voucherRule.endDate && new Date() > new Date(voucherRule.endDate)) {
+          throw new Error("Mã giảm giá đã hết hạn");
+        }
+        // Kiểm tra điều kiện đơn hàng tối thiểu
+        if (calculatedSubTotal < voucherRule.minOrderAmount) {
+          throw new Error(
+            `Đơn hàng phải từ ${voucherRule.minOrderAmount}đ để dùng mã này`
+          );
+        }
+
+        // --- Tính toán Discount ---
+        if (voucherRule.discountType === "PERCENTAGE") {
+          discountAmount =
+            (calculatedSubTotal * voucherRule.discountValue) / 100;
+          if (
+            voucherRule.maxDiscount &&
+            discountAmount > voucherRule.maxDiscount
+          ) {
+            discountAmount = voucherRule.maxDiscount;
+          }
+        } else if (voucherRule.discountType === "FIXED_AMOUNT") {
+          discountAmount = voucherRule.discountValue;
+        }
+
+        // Đảm bảo không giảm quá tiền hàng
+        if (discountAmount > calculatedSubTotal) {
+          discountAmount = calculatedSubTotal;
+        }
+
+        finalTotalAmount = calculatedSubTotal - discountAmount;
+        usedVoucherId = voucherRule._id;
+
+        // --- Cập nhật AccountVoucher (Tăng số lần dùng) ---
+        accountVoucher.usedCount += 1;
+
+        // Nếu đã dùng đủ số lần quy định của Voucher gốc -> Đánh dấu hết lượt
+        if (accountVoucher.usedCount >= voucherRule.usageLimit) {
+          accountVoucher.isUsedUp = true;
+        }
+        await accountVoucher.save({ session });
+      }
+
+      // 3. TẠO ORDER
+      const newOrder = new Order({
+        accountId: userId,
+        subTotal: calculatedSubTotal,
+        discountAmount: discountAmount,
+        totalAmount: finalTotalAmount, // Tổng cuối cùng
+        voucherId: usedVoucherId,
+        status: status || "PENDING",
+        paymentMethod: paymentMethod || "CASH",
+        shippingAddress,
+      });
+      await newOrder.save({ session });
+
+      // 4. LƯU ORDER DETAILS & TRỪ KHO
+      if (detailsToInsert.length > 0) {
+        detailsToInsert.forEach((d) => (d.orderId = newOrder._id));
+        await OrderDetail.insertMany(detailsToInsert, { session });
+
+        for (const update of bookUpdates) {
+          await Book.findByIdAndUpdate(
+            update.bookId,
+            {
+              $inc: { quantity: -update.quantity, soldCount: update.quantity },
+            },
+            { session }
+          );
+        }
+      }
+
+      // 5. XỬ LÝ CART
+      // Logic:
+      // - Nếu có tham số fromCart gửi lên: Tin tưởng tuyệt đối tham số đó.
+      // - Nếu không gửi fromCart:
+      //    + Nếu tự mua (User == AccountId) -> Mặc định là từ Cart -> Xóa.
+      //    + Nếu Admin mua hộ (User != AccountId) -> Mặc định là đơn ngoài -> KHÔNG xóa.
+
+      let shouldClearCart = false;
+
+      if (typeof fromCart === "boolean") {
+        shouldClearCart = fromCart;
+      } else {
+        // Fallback logic
+        shouldClearCart = req.user._id.toString() === userId.toString();
+      }
+
+      if (shouldClearCart) {
         const userCart = await Cart.findOne({ accountId: userId }).session(
           session
         );
         if (userCart) {
           await CartItem.deleteMany({ cartId: userCart._id }).session(session);
         }
-
-        // Commit transaction
-        await session.commitTransaction();
-        session.endSession();
-
-        if (global.io) {
-          // Danh sách các Role cần nhận thông báo đơn hàng mới
-          // Bạn có thể thêm bất kỳ role nào vào đây (ví dụ: 'SHIPPER', 'MANAGER')
-          const recipientRoles = ["ADMIN", "MANAGER", "SHIPPER"];
-
-          recipientRoles.forEach((roleName) => {
-            global.io.to(roleName).emit("notification", {
-              title: "Đơn hàng mới!",
-              message: `Đơn hàng mới #${newOrder._id
-                .toString()
-                .slice(-6)
-                .toUpperCase()} trị giá ${newOrder.totalAmount?.toLocaleString()}đ`,
-              type: "NEW_ORDER",
-              orderId: newOrder._id,
-              createdAt: new Date(),
-            });
-          });
-
-          console.log("Đã bắn thông báo socket tới các roles:", recipientRoles);
-        }
-
-        res.status(201).json({
-          success: true,
-          message: "Tạo đơn hàng thành công",
-          data: newOrder,
-        });
-        await logService.info(
-          `User ${req.user.username} tạo đơn hàng ${newOrder._id}`,
-          req.user._id,
-          { payload: req.body }
-        );
-      } catch (err) {
-        // Rollback transaction nếu có lỗi
-        await session.abortTransaction();
-        session.endSession();
-        throw err;
       }
+
+      await session.commitTransaction();
+      session.endSession();
+
+      // 6. SOCKET NOTIFICATION
+      if (global.io) {
+        const recipientRoles = ["ADMIN", "MANAGER", "SHIPPER"];
+        recipientRoles.forEach((roleName) => {
+          global.io.to(roleName).emit("notification", {
+            title: "Đơn hàng mới!",
+            message: `Đơn hàng #${newOrder._id
+              .toString()
+              .slice(-6)
+              .toUpperCase()} - Trị giá: ${finalTotalAmount.toLocaleString()}đ`,
+            type: "NEW_ORDER",
+            orderId: newOrder._id,
+            createdAt: new Date(),
+          });
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        message: "Tạo đơn hàng thành công",
+        data: newOrder,
+      });
+
+      await logService.info(
+        `User ${req.user.username} tạo đơn hàng ${newOrder._id}`,
+        req.user._id,
+        { total: finalTotalAmount, discount: discountAmount }
+      );
     } catch (err) {
+      await session.abortTransaction();
+      session.endSession();
       res.status(400).json({
         success: false,
         message: err.message || "Không thể tạo đơn hàng",
-        error: err.message,
       });
-      await logService.error(
-        `Lỗi khi User ${req.user?.username} tạo đơn hàng`,
-        req.user?._id,
-        { error: err.message, payload: req.body }
-      );
+      await logService.error(`Lỗi tạo đơn hàng`, req.user?._id, {
+        error: err.stack,
+      });
     }
   }
 );
@@ -689,7 +775,7 @@ router.put(
       await logService.error(
         `Lỗi update đơn hàng ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -729,7 +815,6 @@ router.put(
       const HOLDING_STOCK = ["PENDING", "PAID", "SHIPPED", "COMPLETED"];
       // Trạng thái trả hàng
       const RETURN_STOCK = ["CANCELED"];
-      // (Nếu bạn có status "RETURNED/REFUNDED" thì thêm vào mảng này)
 
       const isCanceling =
         HOLDING_STOCK.includes(oldStatus) && RETURN_STOCK.includes(newStatus);
@@ -842,7 +927,7 @@ router.patch("/restore/:id", verifyToken, async (req, res) => {
 
 /**
  * @route   DELETE /api/orders/:id
- * @desc    Xóa đơn hàng (Nếu chưa xóa -> vào thùng rác. Nếu đã trong thùng rác -> xóa vĩnh viễn)
+ * @desc    Xóa đơn hàng (CHỈ CÓ XÓA MỀM)
  * @access  Phụ thuộc permission "delete"
  */
 router.delete(
@@ -857,7 +942,7 @@ router.delete(
           .status(404)
           .json({ success: false, message: "Không tìm thấy đơn hàng" });
 
-      // --- Kiểm tra quyền sở hữu (Owner vs Admin) ---
+      // --- Kiểm tra quyền sở hữu ---
       const hasAdminAccess =
         req.user.role.permissions.find((p) => p.resource === "admin_panel")
           ?.read || false;
@@ -872,48 +957,38 @@ router.delete(
         });
       }
 
-      // --- LOGIC XÓA (2 NẤC) ---
-
-      // TRƯỜNG HỢP 1: ĐANG Ở TRẠNG THÁI BÌNH THƯỜNG -> SOFT DELETE (VÀO THÙNG RÁC)
-      if (!order.isDeleted) {
-        order.isDeleted = true;
-        order.deletedAt = new Date();
-        await order.save();
-
-        await logService.info(
-          `User ${req.user.username} chuyển đơn hàng ${req.params.id} vào thùng rác`,
-          req.user._id
-        );
-
-        return res.status(200).json({
-          success: true,
-          message: "Đã chuyển đơn hàng vào thùng rác",
-          data: { isDeleted: true, deletedAt: order.deletedAt },
+      // --- LOGIC XÓA (CHỈ CHO PHÉP XÓA MỀM) ---
+      if (order.isDeleted) {
+        // Nếu đã xóa mềm rồi thì báo lỗi hoặc thông báo
+        return res.status(400).json({
+          success: false,
+          message: "Đơn hàng này đã nằm trong thùng rác rồi.",
         });
       }
 
-      // TRƯỜNG HỢP 2: ĐANG Ở TRONG THÙNG RÁC -> HARD DELETE (XÓA VĨNH VIỄN)
-      // Chỉ Admin hoặc Manager mới được phép xóa vĩnh viễn (tùy logic của bạn, ở đây mình để logic cũ)
+      // Thực hiện Xóa Mềm
+      order.isDeleted = true;
+      order.deletedAt = new Date();
+      await order.save();
 
-      await Order.findByIdAndDelete(req.params.id);
-      await OrderDetail.deleteMany({ orderId: req.params.id });
-
-      await logService.warn(
-        `User ${req.user.username} xóa vĩnh viễn đơn hàng ${req.params.id}`,
+      await logService.info(
+        `User ${req.user.username} chuyển đơn hàng ${req.params.id} vào thùng rác`,
         req.user._id
       );
 
-      return res
-        .status(200)
-        .json({ success: true, message: "Đã xóa vĩnh viễn đơn hàng" });
+      return res.status(200).json({
+        success: true,
+        message: "Đã chuyển đơn hàng vào thùng rác",
+        data: { isDeleted: true, deletedAt: order.deletedAt },
+      });
     } catch (err) {
       res
         .status(500)
         .json({ success: false, message: "Lỗi server", error: err.message });
       await logService.error(
-        `Lỗi khi User ${req.user?.username} xóa đơn hàng ${req.params.id}`,
+        `Lỗi khi xóa đơn hàng ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

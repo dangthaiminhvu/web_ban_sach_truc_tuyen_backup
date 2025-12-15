@@ -446,7 +446,7 @@ router.get(
     } catch (err) {
       console.error(err);
       await logService.error(`Lỗi khi xem thùng rác`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
       res.status(500).json({ success: false, message: err.message });
     }
@@ -467,13 +467,13 @@ router.get("/:id", async (req, res) => {
     if (!book) return res.status(404).json({ message: "Không tìm thấy sách" });
     res.json(book);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: err.stack });
     await logService.error(
       `Lỗi khi User ${req.user?.username ?? "Guest"} xem chi tiết sách ${
         req.params.id
       }`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -508,7 +508,7 @@ router.get("/by-type/:slug", async (req, res) => {
         req.params.typeId ?? null
       }`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -558,7 +558,7 @@ router.get("/by-parent-type/:parentSlug", async (req, res) => {
         req.params.parentTypeId
       }`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -583,7 +583,7 @@ router.post(
         { title: newBook.title }
       );
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      res.status(400).json({ error: err.stack });
       await logService.error(
         `Lỗi khi User ${req.user?.username} tạo sách`,
         req.user?._id,
@@ -618,7 +618,7 @@ router.put(
         { changes: req.body }
       );
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      res.status(400).json({ error: err.stack });
       await logService.error(
         `Lỗi khi User ${req.user?.username} cập nhật sách ${req.params.id}`,
         req.user?._id,
@@ -701,11 +701,11 @@ router.delete(
         req.user._id
       );
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ error: err.stack });
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa sách ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

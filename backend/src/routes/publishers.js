@@ -168,7 +168,7 @@ router.get(
       await logService.error(
         `Lỗi khi xem thùng rác nhà xuất bản`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -194,7 +194,7 @@ router.get("/:id", async (req, res) => {
         req.user?.username || "Guest"
       } xem chi tiết nhà xuất bản ${req.params.id}`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -373,7 +373,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} xóa nhà xuất bản ${req.params.id}`,
       req.user?._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });

@@ -8,7 +8,17 @@ const OrderSchema = new mongoose.Schema(
       required: true,
     },
     orderDate: { type: Date, default: Date.now },
-    totalAmount: { type: Number, required: true },
+
+    subTotal: { type: Number, required: true }, // Tổng tiền hàng (chưa trừ voucher)
+    discountAmount: { type: Number, default: 0 }, // Số tiền được giảm
+    voucherId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Voucher",
+      default: null,
+    }, // Voucher đã dùng
+
+    totalAmount: { type: Number, required: true }, // Tổng tiền THANH TOÁN (sau khi trừ voucher)
+
     status: {
       type: String,
       enum: ["PENDING", "PAID", "SHIPPED", "COMPLETED", "CANCELED"],

@@ -54,6 +54,7 @@ const TopProducts: React.FC<TopProductsProps> = ({ products }) => {
                 />
               </ListItemAvatar>
               <ListItemText
+                secondaryTypographyProps={{ component: "div" }}
                 primary={
                   <Typography
                     variant="subtitle2"

@@ -10,7 +10,6 @@ const router = express.Router();
 /**
  * @route   GET /api/accounts
  * @desc    Lấy danh sách tất cả tài khoản
- * @access  Người dùng có quyền read accounts
  */
 router.get(
   "/",
@@ -36,7 +35,6 @@ router.get(
       const page = parseInt(req.query.page) || 0;
       const pageSize = parseInt(req.query.pageSize) || 10;
 
-      // --- Lookup stage cho role ---
       const lookupStages = [
         {
           $lookup: {
@@ -49,10 +47,8 @@ router.get(
         { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
       ];
 
-      // --- Build matchStage ---
       const matchStage = {};
 
-      // Text search chung
       if (search) {
         matchStage.$or = [
           { username: { $regex: search, $options: "i" } },
@@ -60,13 +56,11 @@ router.get(
           { firstName: { $regex: search, $options: "i" } },
           { lastName: { $regex: search, $options: "i" } },
           { phone: { $regex: search, $options: "i" } },
-          { address: { $regex: search, $options: "i" } },
+          { address: { $regex: search, $options: "i" } }, // Note: Address thường không regex search tốt nếu data lớn, nhưng tạm ok
         ];
       }
 
-      // Column filters
       const filters = [];
-
       if (username)
         filters.push({ username: { $regex: username, $options: "i" } });
       if (email) filters.push({ email: { $regex: email, $options: "i" } });
@@ -88,6 +82,8 @@ router.get(
       }
       if (roleName)
         filters.push({ "role.name": { $regex: roleName, $options: "i" } });
+
+      // Logic status mặc định
       if (req.query.status) {
         filters.push({ status: req.query.status });
       } else {
@@ -103,7 +99,7 @@ router.get(
         }
       }
 
-      // --- Aggregate query ---
+      // --- Aggregate query  ---
       const result = await Account.aggregate([
         ...lookupStages,
         { $match: matchStage },
@@ -111,7 +107,33 @@ router.get(
         {
           $facet: {
             metadata: [{ $count: "total" }],
-            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+            data: [
+              { $skip: page * pageSize },
+              { $limit: pageSize },
+
+              {
+                $lookup: {
+                  from: "accountvouchers",
+                  localField: "_id",
+                  foreignField: "accountId",
+                  as: "vouchers_temp", // Lưu tạm vào field này
+                },
+              },
+              {
+                $addFields: {
+                  // Đếm số phần tử trong mảng vouchers_temp
+                  voucherCount: { $size: "$vouchers_temp" },
+                },
+              },
+
+              {
+                $project: {
+                  password: 0, // Ẩn mật khẩu
+                  vouchers_temp: 0, // Xóa mảng voucher tạm đi cho nhẹ response
+                  "role.permissions": 0, // ẩn permission cho gọn
+                },
+              },
+            ],
           },
         },
       ]);
@@ -124,15 +146,14 @@ router.get(
         pageSize,
         total,
         totalPages: Math.ceil(total / pageSize),
-        data: result[0].data.map((a) => {
-          const { password, ...rest } = a;
-          return rest;
-        }),
+        // Vì ta đã project password: 0 ở trong pipeline rồi,
+        // nên result trả về đã sạch, không cần map xóa tay nữa
+        data: result[0].data,
       });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem danh sách account`, null, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -277,14 +298,6 @@ router.get("/:id", verifyToken, async (req, res) => {
       }
     }
 
-    await logService.info(
-      `User ${req.user.username} xem account ${account.username}`,
-      req.user._id,
-      {
-        accountId: account._id,
-      }
-    );
-
     res.status(200).json({ success: true, data: account });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -292,7 +305,7 @@ router.get("/:id", verifyToken, async (req, res) => {
       `Lỗi khi User ${req.user.username} xem account`,
       req.user?._id,
       {
-        error: err.message,
+        error: err.stack,
       }
     );
   }
@@ -349,7 +362,7 @@ router.post(
         `Lỗi khi User ${req.user.username} tạo account`,
         req.user?._id,
         {
-          error: err.message,
+          error: err.stack,
         }
       );
     }
@@ -411,7 +424,7 @@ router.put("/:id", verifyToken, async (req, res) => {
       `Lỗi khi User ${req.user?.username} cập nhật account ${req.params.id}`,
       req.user?._id,
       {
-        error: err.message,
+        error: err.stack,
       }
     );
   }
@@ -535,7 +548,7 @@ router.delete(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa account ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

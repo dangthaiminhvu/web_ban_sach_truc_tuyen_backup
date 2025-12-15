@@ -95,7 +95,7 @@ router.get(
     } catch (err) {
       console.error(err);
       await logService.error(`Lỗi Dashboard Stats`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
       res
         .status(500)

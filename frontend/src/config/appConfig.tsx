@@ -28,6 +28,7 @@ export const AppConfig = {
     banner: "/banners",
     bookCovers: "/book-covers",
     dashboards: "/dashboards",
+    accountVouchers: "account-vouchers",
     logs: "/logs",
     addresses: "/addresses",
   },

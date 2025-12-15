@@ -191,7 +191,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem thùng rác công ty`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -219,7 +219,7 @@ router.get(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xem chi tiết công ty ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -390,7 +390,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} xóa công ty ${req.params.id}`,
       req.user?._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });

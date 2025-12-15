@@ -211,7 +211,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem thùng rác tác giả`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -240,7 +240,7 @@ router.get(
           req.params.id
         }`,
         req.user?._id ?? null,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -395,7 +395,7 @@ router.delete(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa tác giả ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

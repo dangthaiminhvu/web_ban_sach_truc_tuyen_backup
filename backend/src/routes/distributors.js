@@ -274,7 +274,7 @@ router.get(
       await logService.error(
         `Lỗi khi xem thùng rác nhà phân phối`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -305,7 +305,7 @@ router.get(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xem chi tiết distributor ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -482,7 +482,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} xóa distributor ${req.params.id}`,
       req.user?._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });

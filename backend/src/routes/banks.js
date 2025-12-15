@@ -120,7 +120,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem danh sách ngân hàng`, null, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -246,7 +246,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem thùng rác ngân hàng`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -276,7 +276,7 @@ router.get(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xem chi tiết ngân hàng ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -434,7 +434,7 @@ router.delete(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa ngân hàng ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

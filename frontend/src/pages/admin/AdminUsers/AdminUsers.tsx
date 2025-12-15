@@ -4,7 +4,6 @@ import {
   Button,
   CircularProgress,
   Typography,
-  Dialog,
   Chip,
   Avatar,
   Autocomplete,
@@ -13,7 +12,6 @@ import {
 } from "@mui/material";
 import type { Account } from "../../../types/Account";
 import { accountService } from "../../../services/accountService";
-import AddUserModal from "./components/AddUserModal/AddUserModal.tsx";
 import CustomDataGrid, {
   type ColumnDef,
 } from "../../../components/common/CustomDataGrid/CustomDataGrid";
@@ -23,6 +21,7 @@ import {
   Filter,
   Pencil,
   Plus,
+  Ticket,
   Trash2,
   X,
 } from "lucide-react";
@@ -70,8 +69,6 @@ const AdminUsers: React.FC = () => {
   const [dateOfBirthFrom, setDateOfBirthFrom] = useState("");
   const [dateOfBirthTo, setDateOfBirthTo] = useState("");
 
-  const [openModal, setOpenModal] = useState(false);
-  const [editData, setEditData] = useState<Account | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
@@ -370,6 +367,24 @@ const AdminUsers: React.FC = () => {
         renderCell: (params: any) => params.row.role?.name || "",
       },
       {
+        id: "voucherCount",
+        label: "Voucher",
+        renderCell: (params: any) => {
+          const count = params.row.voucherCount ?? 0;
+
+          return (
+            <Chip
+              icon={<Ticket size={14} />}
+              label={`${count}`}
+              size="small"
+              variant="outlined"
+              color={count > 0 ? "primary" : "default"}
+              sx={{ minWidth: 70 }}
+            />
+          );
+        },
+      },
+      {
         id: "status",
         label: "Trạng thái",
         renderCell: (params: any) => {
@@ -449,8 +464,7 @@ const AdminUsers: React.FC = () => {
         renderCell: (params: any) => (
           <Pencil
             onClick={() => {
-              setEditData(params.row);
-              setOpenModal(true);
+              navigate(`${params.row._id}`);
             }}
             style={{
               cursor: "pointer",
@@ -466,8 +480,8 @@ const AdminUsers: React.FC = () => {
   }, [can]);
 
   const handleAdd = () => {
-    setEditData(null);
-    setOpenModal(true);
+    // Điều hướng đến /admin/users/new
+    navigate("new");
   };
 
   return (
@@ -784,31 +798,6 @@ const AdminUsers: React.FC = () => {
           </Box>
         </Box>
       </Drawer>
-
-      {/* Modal */}
-      <Dialog
-        open={openModal}
-        onClose={() => {
-          setOpenModal(false);
-          setEditData(null);
-        }}
-        maxWidth="md"
-        fullWidth
-      >
-        <AddUserModal
-          open={openModal}
-          onClose={() => {
-            setOpenModal(false);
-            setEditData(null);
-          }}
-          editData={editData}
-          onSuccess={() => {
-            fetchUsers();
-            setOpenModal(false);
-            setEditData(null);
-          }}
-        />
-      </Dialog>
     </Box>
   );
 };

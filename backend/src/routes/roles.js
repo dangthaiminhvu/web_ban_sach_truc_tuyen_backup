@@ -177,7 +177,7 @@ router.get("/:id", ...adminOnly, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user.username} xem chi tiết role ${req.params.id}`,
       req.user._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -326,7 +326,7 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user.username} xóa role ${req.params.id}`,
       req.user._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });

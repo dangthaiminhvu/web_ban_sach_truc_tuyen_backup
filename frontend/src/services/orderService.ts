@@ -1,13 +1,15 @@
 import { AppConfig } from "../config/appConfig";
-import type { Order } from "../types/Order";
+import type { Order, CreateOrderPayload } from "../types/Order";
 
 export const orderService = {
+  // Lấy danh sách đơn hàng
   get: async (
     page = 0,
     pageSize = 10,
     filters?: {
       search?: string;
       status?: string;
+      voucherCode?: string;
       paymentMethod?: string;
       shippingAddress?: string;
       accountName?: string;
@@ -54,10 +56,9 @@ export const orderService = {
   ): Promise<{
     success: boolean;
     data: Order[];
-    totalCount: number; // Đổi tên thành totalCount cho đồng bộ với UI
+    totalCount: number;
     message?: string;
   }> => {
-    // 1. Build Query String (Giống hệt hàm get)
     let query = `?page=${page}&pageSize=${pageSize}`;
     if (filters) {
       for (const key in filters) {
@@ -68,7 +69,6 @@ export const orderService = {
       }
     }
 
-    // 2. Gọi API
     const res = await AppConfig.api.get(
       `${AppConfig.routes.orders}/trash/deleted${query}`
     );
@@ -76,7 +76,6 @@ export const orderService = {
     return {
       success: true,
       data: Array.isArray(res.data?.data) ? res.data.data : [],
-      // Map cả totalCount hoặc count tùy backend trả về để UI không bị lỗi
       totalCount: res.data?.totalCount ?? res.data?.count ?? 0,
       message: res.data?.message,
     };
@@ -103,14 +102,15 @@ export const orderService = {
     return { success: true, data: res.data.data || res.data };
   },
 
+  // Cập nhật hàm CREATE để nhận payload có accountVoucherId
   create: async (
-    data: Partial<Order>
+    data: CreateOrderPayload
   ): Promise<{ success: boolean; data: Order; message?: string }> => {
     const res = await AppConfig.api.post(AppConfig.routes.orders, data);
     return { success: true, data: res.data.data || res.data };
   },
 
-  // Hàm chuyên biệt để cập nhật trạng thái (Duyệt đơn, Giao hàng, Hủy...)
+  // Cập nhật trạng thái
   updateStatus: async (
     id: string,
     status: string
@@ -122,6 +122,7 @@ export const orderService = {
     return { success: true, data: res.data.order || res.data.data };
   },
 
+  // Cập nhật thông tin đơn hàng
   update: async (
     id: string,
     data: Partial<Order>
@@ -133,6 +134,7 @@ export const orderService = {
     return { success: true, data: res.data.data || res.data };
   },
 
+  // Xóa đơn hàng (Soft delete theo backend mới)
   delete: async (
     id: string
   ): Promise<{ success: boolean; message?: string }> => {

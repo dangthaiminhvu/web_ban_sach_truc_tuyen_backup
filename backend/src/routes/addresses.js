@@ -27,7 +27,7 @@ router.get("/", verifyToken, async (req, res) => {
       `Lỗi khi User ${req.user.username} lấy danh sách địa chỉ`,
       req.user?._id,
       {
-        error: err.message,
+        error: err.stack,
       }
     );
   }
@@ -65,7 +65,7 @@ router.get("/:id", verifyToken, async (req, res) => {
       `Lỗi khi User ${req.user.username} xem địa chỉ ${req.params.id}`,
       req.user?._id,
       {
-        error: err.message,
+        error: err.stack,
       }
     );
   }
@@ -84,7 +84,8 @@ router.post("/", verifyToken, async (req, res) => {
     if (!recipientName || !address || !phone) {
       return res.status(400).json({
         success: false,
-        message: "Vui lòng điền đầy đủ thông tin (Tên người nhận, Địa chỉ, Số điện thoại)",
+        message:
+          "Vui lòng điền đầy đủ thông tin (Tên người nhận, Địa chỉ, Số điện thoại)",
       });
     }
 
@@ -129,7 +130,7 @@ router.post("/", verifyToken, async (req, res) => {
       `Lỗi khi User ${req.user.username} thêm địa chỉ`,
       req.user?._id,
       {
-        error: err.message,
+        error: err.stack,
       }
     );
   }
@@ -195,7 +196,7 @@ router.put("/:id", verifyToken, async (req, res) => {
       `Lỗi khi User ${req.user.username} cập nhật địa chỉ ${req.params.id}`,
       req.user?._id,
       {
-        error: err.message,
+        error: err.stack,
       }
     );
   }
@@ -248,11 +249,10 @@ router.delete("/:id", verifyToken, async (req, res) => {
       `Lỗi khi User ${req.user.username} xóa địa chỉ ${req.params.id}`,
       req.user?._id,
       {
-        error: err.message,
+        error: err.stack,
       }
     );
   }
 });
 
 export default router;
-

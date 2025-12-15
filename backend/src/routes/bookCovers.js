@@ -107,13 +107,13 @@ router.get("/:id", async (req, res) => {
 
     res.json({ success: true, data: cover });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: err.stack });
     await logService.error(
       `Lỗi khi User ${req.user?.username ?? "Guest"} xem chi tiết loại bìa ${
         req.params.id
       }`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -142,7 +142,7 @@ router.post(
         { title: newCover.title }
       );
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      res.status(400).json({ error: err.stack });
       await logService.error(
         `Lỗi khi User ${req.user?.username} tạo loại bìa`,
         req.user?._id,
@@ -182,7 +182,7 @@ router.put(
         { changes: req.body }
       );
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      res.status(400).json({ error: err.stack });
       await logService.error(
         `Lỗi khi User ${req.user?.username} cập nhật loại bìa ${req.params.id}`,
         req.user?._id,
@@ -252,11 +252,11 @@ router.delete(
         req.user._id
       );
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ error: err.stack });
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa loại bìa ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

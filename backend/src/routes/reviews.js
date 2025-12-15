@@ -282,7 +282,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem thùng rác đánh giá`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -310,7 +310,7 @@ router.get("/:id", async (req, res) => {
         req.params.id
       }`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -499,7 +499,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} xóa đánh giá ${req.params.id}`,
       req.user?._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });

@@ -245,7 +245,7 @@ router.get("/:id", verifyToken, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} xem chi tiết giỏ ${req.params.id}`,
       req.user?._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });

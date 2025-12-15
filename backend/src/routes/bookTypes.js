@@ -124,7 +124,7 @@ router.get("/parents", async (req, res) => {
         req.user?.username ?? "Guest"
       } xem danh sách loại sách cha`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -238,7 +238,7 @@ router.get(
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
       await logService.error(`Lỗi khi xem thùng rác loại sách`, req.user?._id, {
-        error: err.message,
+        error: err.stack,
       });
     }
   }
@@ -263,7 +263,7 @@ router.get("/by-slug/:slug", async (req, res) => {
         req.user?.username ?? "Guest"
       } xem chi tiết loại sách theo slug ${req.params.slug}`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -293,7 +293,7 @@ router.get("/:id", async (req, res) => {
         req.params.id
       }`,
       req.user?._id ?? null,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
@@ -461,7 +461,7 @@ router.delete(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xóa loại sách ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }

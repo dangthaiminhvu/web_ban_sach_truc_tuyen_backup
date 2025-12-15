@@ -28,7 +28,7 @@ router.get(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xem danh sách chi tiết đơn hàng`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -59,7 +59,7 @@ router.get(
       await logService.error(
         `Lỗi khi User ${req.user?.username} xem chi tiết OrderDetail ${req.params.id}`,
         req.user?._id,
-        { error: err.message }
+        { error: err.stack }
       );
     }
   }
@@ -198,7 +198,7 @@ router.delete("/:id", verifyToken, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} xóa OrderDetail ${req.params.id}`,
       req.user?._id,
-      { error: err.message }
+      { error: err.stack }
     );
   }
 });
