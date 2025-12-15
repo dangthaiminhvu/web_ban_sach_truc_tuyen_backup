@@ -256,10 +256,10 @@ const App = () => {
               <Route path="/goals" element={<Goals />} />
               <Route path="/distribution" element={<Distribution />} />
               <Route
-                path="/internal-activities"
+                path="/activities/internal"
                 element={<InternalActivities />}
               />
-              <Route path="/other-activities" element={<OtherActivities />} />
+              <Route path="/activities/other" element={<OtherActivities />} />
               <Route path="/new-books" element={<NewBooks />} />
             </Route>
 
