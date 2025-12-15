@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import AccountSidebar from "./components/AccountSidebar";
@@ -12,72 +12,163 @@ import {
   Grid,
   Button,
   Divider,
+  Alert,
 } from "@mui/material";
+import { orderService } from "../../services/orderService";
+import { cartService } from "../../services/cartService";
+import { useNotification } from "../../components/common/NotificationModal/NotificationProvider";
+import type { Order } from "../../types/Order";
 
-// Mock data - sẽ thay bằng API call sau
-const mockOrders = [
-  {
-    id: "1",
-    orderNumber: "ĐƠN HÀNG #1",
-    items: [
-      {
-        id: "1",
-        title: "Sách: Vượt qua âu lo khi làm cha mẹ",
-        image: "./src/assets/test_product.png",
-        oldPrice: 100000,
-        price: 80000,
-      },
-      {
-        id: "2",
-        title: "Sách: Cùng con chống nạn bắt nạt",
-        image: "../../assets/test_product.png",
-        oldPrice: 100000,
-        price: 80000,
-      },
-      {
-        id: "3",
-        title: "Sách: Không gia đình nào hoàn hảo",
-        image: "../../assets/test_product.png",
-        oldPrice: 100000,
-        price: 80000,
-      },
-    ],
-    total: 240000,
-    status: "completed",
-  },
-  {
-    id: "2",
-    orderNumber: "ĐƠN HÀNG #2",
-    items: [
-      {
-        id: "4",
-        title: "Sách: Giáo dục giới tính cho con gái",
-        image: "/test_product.png",
-        oldPrice: 100000,
-        price: 80000,
-      },
-      {
-        id: "5",
-        title: "Sách: Giáo dục giới tính cho con trai",
-        image: "/test_product.png",
-        oldPrice: 100000,
-        price: 80000,
-      },
-    ],
-    total: 160000,
-    status: "completed",
-  },
-];
+// Map status từ API sang tiếng Việt
+const getStatusText = (status: string): string => {
+  const statusMap: Record<string, string> = {
+    PENDING: "Đang chờ",
+    PAID: "Đã thanh toán",
+    SHIPPED: "Đã giao hàng",
+    COMPLETED: "Hoàn thành",
+    CANCELED: "Đã hủy",
+  };
+  return statusMap[status] || status;
+};
 
 export default function AccountOrders() {
-  const { isLoggedIn, loading } = useAuth();
+  const { isLoggedIn, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const notification = useNotification();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reorderingOrderId, setReorderingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && !isLoggedIn) navigate("/login");
-  }, [loading, isLoggedIn, navigate]);
+    if (!authLoading && !isLoggedIn) navigate("/login");
+  }, [authLoading, isLoggedIn, navigate]);
 
-  if (loading)
+  // Lấy danh sách đơn hàng
+  useEffect(() => {
+    const fetchOrders = async () => {
+      if (!isLoggedIn) return;
+      
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await orderService.get(0, 100); // Lấy tối đa 100 đơn hàng
+        if (response.success) {
+          setOrders(response.data);
+        } else {
+          setError("Không thể tải danh sách đơn hàng");
+        }
+      } catch (err: any) {
+        console.error("Lỗi khi lấy danh sách đơn hàng:", err);
+        setError(err.message || "Không thể tải danh sách đơn hàng");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrders();
+  }, [isLoggedIn]);
+
+  // Hàm xử lý mua lại
+  const handleReorder = async (order: Order) => {
+    if (!order.orderDetails || order.orderDetails.length === 0) {
+      notification.showModal("warning", "Cảnh báo", "Đơn hàng này không có sản phẩm nào");
+      return;
+    }
+
+    try {
+      setReorderingOrderId(order._id);
+
+      // 1. Lấy hoặc tạo giỏ hàng của user
+      let cartResponse = await cartService.getMe();
+      let cartId: string;
+
+      if (!cartResponse.success || !cartResponse.data || !cartResponse.data._id) {
+        // Tạo giỏ hàng mới nếu chưa có
+        const createCartResponse = await cartService.create({});
+        if (!createCartResponse.success || !createCartResponse.data || !createCartResponse.data._id) {
+          throw new Error("Không thể tạo giỏ hàng");
+        }
+        cartId = createCartResponse.data._id;
+      } else {
+        cartId = cartResponse.data._id;
+      }
+
+      // 2. Thêm từng sản phẩm vào giỏ hàng
+      let successCount = 0;
+      let failCount = 0;
+
+      for (const detail of order.orderDetails) {
+        // Xử lý bookId - có thể là string hoặc object
+        let bookId: string;
+        if (typeof detail.bookId === "string") {
+          bookId = detail.bookId;
+        } else if (detail.bookId && typeof detail.bookId === "object" && "_id" in detail.bookId) {
+          bookId = (detail.bookId as any)._id;
+        } else {
+          failCount++;
+          continue;
+        }
+
+        // Xử lý price
+        const price = detail.price || (typeof detail.book === "object" && detail.book ? detail.book.price : 0);
+
+        if (!bookId || !price) {
+          failCount++;
+          continue;
+        }
+
+        const addItemResponse = await cartService.addItem({
+          cartId,
+          bookId: bookId.toString(),
+          quantity: detail.quantity,
+          price: price,
+        });
+
+        if (addItemResponse.success) {
+          successCount++;
+        } else {
+          failCount++;
+        }
+      }
+
+      // 3. Hiển thị thông báo kết quả
+      if (successCount > 0 && failCount === 0) {
+        notification.showModal(
+          "success",
+          "Thành công!",
+          `Đã thêm ${successCount} sản phẩm vào giỏ hàng`
+        );
+        // Có thể điều hướng đến trang giỏ hàng
+        setTimeout(() => {
+          navigate("/cart");
+        }, 1500);
+      } else if (successCount > 0 && failCount > 0) {
+        notification.showModal(
+          "warning",
+          "Một phần thành công",
+          `Đã thêm ${successCount} sản phẩm, ${failCount} sản phẩm thất bại`
+        );
+      } else {
+        notification.showModal(
+          "error",
+          "Lỗi!",
+          "Không thể thêm sản phẩm vào giỏ hàng"
+        );
+      }
+    } catch (err: any) {
+      console.error("Lỗi khi mua lại:", err);
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        err.message || "Không thể thêm sản phẩm vào giỏ hàng"
+      );
+    } finally {
+      setReorderingOrderId(null);
+    }
+  };
+
+  if (authLoading || loading)
     return (
       <Box sx={{ textAlign: "center", mt: 10 }}>
         <CircularProgress />
@@ -103,20 +194,38 @@ export default function AccountOrders() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                mb: 2,
+                mb: 1,
               }}
             >
               <Typography variant="h5" sx={{ fontWeight: 600 }}>
                 DANH SÁCH ĐƠN HÀNG CỦA TÔI
               </Typography>
               <LogoutButton variant="text" />
-              
+            </Box>
+
+            {/* Nút tra cứu đơn hàng */}
+            <Box sx={{ mb: 2 }}>
+              <Button
+                variant="outlined"
+                color="primary"
+                onClick={() => navigate("/orders")}
+                sx={{ textTransform: "none", borderRadius: "6px" }}
+              >
+                Tra cứu/Xem chi tiết đơn hàng
+              </Button>
             </Box>
 
             <Divider sx={{ mb: 2 }} />
 
-            {/* Danh sách đơn hàng, sẽ thay bằng API call sau */}
-            {mockOrders.length === 0 ? (
+            {/* Hiển thị lỗi nếu có */}
+            {error && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {error}
+              </Alert>
+            )}
+
+            {/* Danh sách đơn hàng */}
+            {orders.length === 0 ? (
               <Box>
                 <Typography variant="h6" color="text.secondary" gutterBottom>
                   Bạn chưa đặt mua sản phẩm nào!
@@ -127,9 +236,9 @@ export default function AccountOrders() {
               </Box>
             ) : (
               <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                {mockOrders.map((order) => (
+                {orders.map((order) => (
                   <Box
-                    key={order.id}
+                    key={order._id}
                     sx={{
                       border: "1px solid",
                       borderColor: "divider",
@@ -139,82 +248,84 @@ export default function AccountOrders() {
                   >
                     {/* Order header */}
                     <Box sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}>
-                      <Typography
-                        variant="h6"
-                        sx={{ fontWeight: 600 }}
-                      >
-                        {order.orderNumber}
+                      <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                        ĐƠN HÀNG #{order._id.slice(-8).toUpperCase()}
                       </Typography>
-                      <Typography variant="body1" color="text.secondary" gutterBottom>
-                        <Button variant="text" size="small" disabled>{order.status === "completed" ? "Hoàn thành" : order.status}
-                        </Button>
-                      </Typography>
+                      <Button variant="text" size="small" disabled>
+                        {getStatusText(order.status)}
+                      </Button>
                     </Box>
 
                     {/* Order items */}
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 3, px: 3 }}>
-                      {order.items.map((item) => (
-                        <Box
-                          key={item.id}
-                          sx={{
-                            display: "flex",
-                            gap: 4,
-                            alignItems: "center",
-                          }}
-                        >
-                          <Box
-                            component="img"
-                            src={item.image}
-                            alt={item.title}
-                            sx={{
-                              width: 60,
-                              height: 80,
-                              objectFit: "cover",
-                              borderRadius: "4px",
-                            }}
-                          />
-                          <Box sx={{ flex: 1 }}>
-                            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-around"}}>
-                              <Box sx={{ flex: 1, maxWidth: "35vh" }}>
-                                <Typography 
-                                  variant="body2" 
-                                  sx={{ 
-                                    fontWeight: 500, 
-                                    fontSize: "1.1rem",
-                                    display: "-webkit-box",
-                                    WebkitLineClamp: 2,
-                                    WebkitBoxOrient: "vertical",
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    lineHeight: 1.5,
-                                  }}
-                                >
-                                  {item.title} 
-                                </Typography>
+                    {order.orderDetails && order.orderDetails.length > 0 && (
+                      <Box sx={{ display: "flex", flexDirection: "column", gap: 3, pl: 3 }}>
+                        {order.orderDetails.map((detail) => {
+                          const book = detail.book || (detail as any).bookId;
+                          const bookTitle = typeof book === "object" ? book?.title : "Sách không xác định";
+                          const bookImage = typeof book === "object" ? book?.coverImageUrl : "";
+                          const bookPrice = detail.price || (typeof book === "object" ? book?.price : 0);
+
+                          return (
+                            <Box
+                              key={detail._id || detail.bookId}
+                              sx={{
+                                display: "flex",
+                                gap: 8,
+                                alignItems: "center",
+                              }}
+                            >
+                              <Box
+                                component="img"
+                                src={bookImage || "/src/assets/test_product.png"}
+                                alt={bookTitle}
+                                onError={(e) => {
+                                  (e.target as HTMLImageElement).src = "/src/assets/test_product.png";
+                                }}
+                                sx={{
+                                  width: 60,
+                                  height: 80,
+                                  objectFit: "cover",
+                                  borderRadius: "4px",
+                                }}
+                              />
+                              <Box sx={{ flex: 1 }}>
+                                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                                  <Box sx={{ flex: 1, maxWidth: "45vh" }}>
+                                    <Typography
+                                      variant="body2"
+                                      sx={{
+                                        fontWeight: 500,
+                                        fontSize: "1.1rem",
+                                        display: "-webkit-box",
+                                        WebkitLineClamp: 2,
+                                        WebkitBoxOrient: "vertical",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        lineHeight: 1.5,
+                                      }}
+                                    >
+                                      {bookTitle} 
+                                    </Typography>
+                                  </Box>
+                                  <Typography
+                                    sx={{
+                                      color: "error.main",
+                                      fontWeight: 600,
+                                      fontSize: "0.875rem",
+                                    }}
+                                  >
+                                    {bookPrice.toLocaleString("vi-VN")} VNĐ
+                                  </Typography>
+                                </Box>
+                                    <Typography variant="caption" color="text.secondary">
+                                      Số lượng: {detail.quantity}
+                                    </Typography>
                               </Box>
-                              <Typography
-                                sx={{
-                                  textDecoration: "line-through",
-                                  color: "text.secondary",
-                                  fontSize: "1rem",
-                                }}
-                              >
-                                {item.oldPrice.toLocaleString("vi-VN")} VNĐ
-                              </Typography>
-                              <Typography
-                                sx={{
-                                  color: "error.main",
-                                  fontWeight: 600,
-                                  fontSize: "0.875rem",
-                                }}
-                              >
-                                {item.price.toLocaleString("vi-VN")} VNĐ 
-                              </Typography>
                             </Box>
-                          </Box>
-                        </Box>
-                      ))}
-                    </Box>
+                          );
+                        })}
+                      </Box>
+                    )}
 
                     <Divider sx={{ my: 3 }} />
 
@@ -232,16 +343,29 @@ export default function AccountOrders() {
                           component="span"
                           sx={{ color: "error.main", fontWeight: 600 }}
                         >
-                          {order.total.toLocaleString("vi-VN")} VNĐ
+                          {order.totalAmount.toLocaleString("vi-VN")} VNĐ
                         </Typography>
                       </Typography>
-                      {/* TODO: button mua lại và liên hệ người bán sẽ được thay thế bằng API call sau và sửa lại hình dạng để phù hợp với theme của project */}
                       <Box sx={{ display: "flex", gap: 1 }}>
-                        <Button variant="contained" color="primary" size="small">
-                          Mua lại
+                        <Button
+                          variant="contained"
+                          color="primary"
+                          size="small"
+                          onClick={() => handleReorder(order)}
+                          disabled={reorderingOrderId === order._id}
+                          sx={{ textTransform: "none", borderRadius: "6px" }}
+                        >
+                          {reorderingOrderId === order._id ? (
+                            <>
+                              <CircularProgress size={16} sx={{ mr: 1 }} />
+                              Đang thêm...
+                            </>
+                          ) : (
+                            "Mua lại"
+                          )}
                         </Button>
-                        <Button variant="outlined" size="small">
-                          Liên hệ người bán
+                        <Button variant="outlined" size="small" sx={{ textTransform: "none", borderRadius: "6px" }}>
+                          Liên hệ hỗ trợ
                         </Button>
                       </Box>
                     </Box>

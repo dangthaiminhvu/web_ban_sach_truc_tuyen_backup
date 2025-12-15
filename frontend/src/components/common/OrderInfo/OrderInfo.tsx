@@ -239,9 +239,22 @@ export default function OrderInfo({
           }}
         >
           <MapPin size={18} color="#757575" />
-          <Typography variant="body2" color="text.secondary">
-            {order.shippingAddress}
-          </Typography>
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              {(() => {
+                // Lấy tên người nhận từ order.accountId hoặc order.customer
+                let recipientName = "";
+                if (order.customer?.name) {
+                  recipientName = order.customer.name;
+                } else if (typeof order.accountId === "object" && order.accountId) {
+                  const account = order.accountId as any;
+                  recipientName = `${account.firstName || ""} ${account.lastName || ""}`.trim() || account.username || "";
+                }
+                
+                return recipientName ? `${recipientName} - ${order.shippingAddress}` : order.shippingAddress;
+              })()}
+            </Typography>
+          </Box>
         </Box>
       </Box>
 

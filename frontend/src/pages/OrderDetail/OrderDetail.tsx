@@ -57,7 +57,7 @@ export default function OrderDetail() {
       <Box sx={{ mb: 3, display: "flex", alignItems: "center", gap: 2 }}>
         <Button
           startIcon={<ArrowLeft />}
-          onClick={() => navigate("/orders")}
+          onClick={() => navigate("/")}
           sx={{
             textTransform: "none",
             color: "text.secondary",

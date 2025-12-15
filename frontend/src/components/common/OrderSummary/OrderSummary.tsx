@@ -8,9 +8,9 @@ import {
   Button,
   InputAdornment,
 } from "@mui/material";
-import { Tag } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, Tag } from "lucide-react";
 import type { Order } from "../../../types/Order";
- 
+
 interface OrderSummaryProps {
   order: Order;
   deliveryMethod?: string; // Phương thức giao hàng để tính phí vận chuyển
@@ -31,6 +31,7 @@ export default function OrderSummary({
   isSubmitting = false,
 }: OrderSummaryProps) {
   const [voucherCode, setVoucherCode] = useState("");
+  const [showAllItems, setShowAllItems] = useState(false);
 
   // Tính tổng tiền hàng
   const calculateSubtotal = (order: Order) => {
@@ -48,7 +49,7 @@ export default function OrderSummary({
       case "express":
         return 30000;
       case "store":
-        return 0; 
+        return 0;
       default:
         return 0;
     }
@@ -68,8 +69,8 @@ export default function OrderSummary({
           Giỏ hàng
         </Typography>
         <Divider sx={{ mb: 2 }} />
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          {order.orderDetails.map((detail, index) => (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          {(showAllItems ? order.orderDetails : order.orderDetails.slice(0, 3)).map((detail, index) => (
             <Box
               key={detail._id || index}
               sx={{
@@ -94,23 +95,57 @@ export default function OrderSummary({
               <Box sx={{ flex: 1 }}>
                 <Typography
                   variant="body2"
-                  sx={{ fontWeight: 500, mb: 0.5 }}
+                  sx={{ fontWeight: 500, mb: 0.4 }}
                 >
                   Sách: {detail.book?.title || "Sản phẩm"}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   Số lượng: x{detail.quantity}
                 </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: 600, color: "primary.main", mt: 0.5 }}
-                >
-                  {detail.price.toLocaleString("vi-VN")}₫
-                </Typography>
+                <Box sx={{ display: "flex", gap: 1, alignItems: "center", mt: 0.4 }}>
+                  {typeof detail.book?.oldPrice === "number" && detail.book.oldPrice > 0 && (
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      minWidth="6vh"
+                      sx={{ textDecoration: "line-through" }}
+                    >
+                      {detail.book.oldPrice.toLocaleString("vi-VN")}₫
+                    </Typography>
+                  )}
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 600, color: "primary.main" }}
+                  >
+                    {detail.price.toLocaleString("vi-VN")}₫
+                  </Typography>
+                </Box>
               </Box>
             </Box>
           ))}
         </Box>
+        {order.orderDetails.length > 3 && (
+          <Box sx={{ mt: 1.5, textAlign: "center" }}>
+            <Button
+              variant="text"
+              size="small"
+              disableRipple // tắt hiệu ứng ripple khi click
+              onClick={() => setShowAllItems((prev) => !prev)}
+              sx={{
+                textTransform: "none",
+                p: 0,
+                minWidth: "auto",
+                "&:hover": {
+                  backgroundColor: "transparent",
+                  textDecoration: "underline",
+                }
+              }}
+            >
+              {showAllItems ? "Thu gọn" : "Xem thêm"} 
+              {showAllItems ? (<ArrowUpIcon size={12} style={{ marginLeft: 4 }} />) : (<ArrowDownIcon size={12} style={{ marginLeft: 4 }} />)}
+            </Button>
+          </Box>
+        )}
       </Paper>
 
       {/* Mã khuyến mãi */}

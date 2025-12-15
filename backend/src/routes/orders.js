@@ -406,6 +406,7 @@ router.post(
         status,
         paymentMethod,
         shippingAddress,
+        customer,
         orderDetails,
         accountVoucherId, // <--- ID của bản ghi trong bảng AccountVoucher (Voucher người dùng đã lưu)
         fromCart,
@@ -463,6 +464,18 @@ router.post(
         const accountVoucher = await AccountVoucher.findOne({
           _id: accountVoucherId,
           accountId: userId,
+          totalAmount,
+          status: status || "PENDING",
+          paymentMethod: paymentMethod || "CASH",
+          shippingAddress,
+          customer: customer || {
+            id: userId.toString(),
+            name: req.user.firstName && req.user.lastName
+              ? `${req.user.firstName} ${req.user.lastName}`
+              : req.user.username || "",
+          },
+        });
+        await newOrder.save({ session });
         })
           .populate("voucherId") // Populate để lấy thông tin rule giảm giá
           .session(session);
@@ -663,6 +676,12 @@ router.put(
       order.totalAmount = req.body.totalAmount ?? order.totalAmount;
       order.paymentMethod = req.body.paymentMethod ?? order.paymentMethod;
       order.shippingAddress = req.body.shippingAddress ?? order.shippingAddress;
+      if (req.body.customer) {
+        order.customer = {
+          id: req.body.customer.id ?? order.customer?.id ?? order.accountId.toString(),
+          name: req.body.customer.name ?? order.customer?.name ?? "",
+        };
+      }
 
       // 5. XỬ LÝ ORDER DETAILS & ĐỒNG BỘ KHO (Phần quan trọng nhất)
       if (req.body.orderDetails && Array.isArray(req.body.orderDetails)) {

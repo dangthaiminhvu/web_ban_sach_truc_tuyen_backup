@@ -7,6 +7,16 @@ const OrderSchema = new mongoose.Schema(
       ref: "Account",
       required: true,
     },
+    customer: {
+      id: {
+        type: String,
+        required: false,
+      },
+      name: {
+        type: String,
+        required: false,
+      },
+    },
     orderDate: { type: Date, default: Date.now },
 
     subTotal: { type: Number, required: true }, // Tổng tiền hàng (chưa trừ voucher)

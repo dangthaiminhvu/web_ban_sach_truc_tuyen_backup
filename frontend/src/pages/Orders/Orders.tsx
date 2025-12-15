@@ -10,14 +10,16 @@ import {
   CircularProgress,
   Alert,
 } from "@mui/material";
-import { Search } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
 import { orderService } from "../../services/orderService";
 import type { Order } from "../../types/Order";
 import OrderInfo from "../../components/common/OrderInfo/OrderInfo";
 import OrderSummary from "../../components/common/OrderSummary/OrderSummary";
+import { useNavigate } from "react-router-dom";
 
 
 export default function Orders() {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
@@ -73,16 +75,31 @@ export default function Orders() {
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Box sx={{ mb: 3, display: "flex", alignItems: "center", gap: 2 }}>
+
+      <Button
+        startIcon={<ArrowLeft />}
+        onClick={() => navigate("/account/orders")}
+        sx={{
+          textTransform: "none",
+          color: "text.secondary",
+          "&:hover": {
+            backgroundColor: "action.hover",
+          },
+        }}
+      >
+        Quay lại
+      </Button>
       <Typography
         variant="h5"
-        sx={{ fontWeight: 600, mb: 3, color: "text.primary" }}
+        sx={{ fontWeight: 600, color: "text.primary" }}
       >
         Tra cứu đơn hàng
       </Typography>
-
+      </Box>
       {/* Thanh tìm kiếm */}
       <Box sx={{ mb: 3 }}>
-        <Box sx={{ display: "flex", gap: 2}}>
+        <Box sx={{ display: "flex", gap: 2 }}>
           <TextField
             placeholder="Nhập số đơn hàng muốn tìm..."
             value={searchTerm}
@@ -101,7 +118,7 @@ export default function Orders() {
                 handleSearch();
               }
             }}
-            sx={{  
+            sx={{
               flex: 1, // cho phép input chiếm toàn bộ không gian còn lại
               "& .MuiOutlinedInput-root": {
                 borderRadius: "8px",
@@ -116,9 +133,9 @@ export default function Orders() {
               borderRadius: "8px",
               textTransform: "none",
               minWidth: { xs: "auto", sm: "120px" },
-              px: { xs: 1.5, sm: 3 }, 
-              "& .MuiButton-startIcon": { 
-                margin: { xs: 0, sm: "0 8px 0 -10px" }, 
+              px: { xs: 1.5, sm: 3 },
+              "& .MuiButton-startIcon": {
+                margin: { xs: 0, sm: "0 8px 0 -10px" },
               },
             }}
           >
@@ -175,7 +192,17 @@ export default function Orders() {
           </Grid>
 
           {/* Cột phải - Giỏ hàng và Tóm tắt đơn hàng */}
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid
+            size={{ xs: 12, md: 4 }}
+            sx={{
+              position: { md: "sticky" },
+              top: { md: "20px" },
+              alignSelf: { md: "flex-start" },
+              maxHeight: { md: "100vh" },
+              height: { md: "fit-content" },
+              zIndex: { md: 1 },
+            }}
+          >
             {selectedOrder ? (
               <OrderSummary order={selectedOrder} />
             ) : (
