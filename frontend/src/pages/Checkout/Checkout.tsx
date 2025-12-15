@@ -22,6 +22,7 @@ import OrderSummary from "../../components/common/OrderSummary/OrderSummary";
 import LogoutButton from "../../components/common/LogoutButton/LogoutButton";
 import { orderService } from "../../services/orderService";
 import { cartItemService } from "../../services/cartItemService";
+import { addressService } from "../../services/addressService";
 import type { Order } from "../../types/Order";
 import type { OrderDetail } from "../../types/OrderDetail";
 import type { CartItem } from "../../types/CartItem";
@@ -157,13 +158,51 @@ export default function Checkout() {
       .filter((item) => !!item.bookId); // Loại bỏ các item không có bookId hợp lệ
   };
 
-  // Điền thông tin từ user
+  // Lấy và điền địa chỉ mặc định
   useEffect(() => {
-    if (user) {
-      setFullName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || "");
-      setPhone(user.phone || "");
-      setStreetAddress(user.address || "");
-    }
+    const fetchDefaultAddress = async () => {
+      if (!user) return;
+
+      try {
+        // Lấy danh sách địa chỉ 
+        const response = await addressService.getAll();
+        
+        if (response.success && response.data.length > 0) {
+          // Tìm địa chỉ mặc định hoặc lấy địa chỉ đầu tiên
+          const defaultAddress = response.data.find(addr => addr.isDefault) || response.data[0];
+          
+          if (defaultAddress) {
+            setFullName(defaultAddress.recipientName);
+            setPhone(defaultAddress.phone);
+            
+            // Parse địa chỉ: địa chỉ trước dấu phẩy vào streetAddress, phần sau dấu phẩy vào province
+            const firstCommaIndex = defaultAddress.address.indexOf(',');
+            if (firstCommaIndex !== -1) { 
+              // Có dấu phẩy: chia thành hai phần 
+              setStreetAddress(defaultAddress.address.substring(0, firstCommaIndex).trim()); 
+              setProvince(defaultAddress.address.substring(firstCommaIndex + 1).trim());
+            } else {
+              // Không có dấu phẩy chỉ set địa chỉ
+              setStreetAddress(defaultAddress.address);
+              setProvince("");
+            }
+          } 
+        } else {
+          // Không có địa chỉ nào, user tự điền
+          setFullName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || "");
+          setPhone(user.phone || "");
+          setStreetAddress(user.address || "");
+        }
+      } catch (err) {
+        console.error("Lỗi khi lấy địa chỉ mặc định:", err);
+        // Fallback: user tự điền nếu có lỗi
+        setFullName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || "");
+        setPhone(user.phone || "");
+        setStreetAddress(user.address || "");
+      }
+    };
+
+    fetchDefaultAddress();
   }, [user]);
 
   // Tính toán order tạm từ cart items để hiển thị, sẽ thay bằng backend tính toán sau
@@ -226,6 +265,10 @@ export default function Checkout() {
         status: "PENDING" as const,
         paymentMethod,
         shippingAddress,
+        customer: {
+          id: user._id,
+          name: fullName.trim(),
+        },
         orderDetails: convertCartItemsToOrderDetails(),
       };
 

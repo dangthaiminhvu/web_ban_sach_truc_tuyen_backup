@@ -253,6 +253,7 @@ router.post(
         status,
         paymentMethod,
         shippingAddress,
+        customer,
         orderDetails,
       } = req.body;
 
@@ -309,6 +310,12 @@ router.post(
           status: status || "PENDING",
           paymentMethod: paymentMethod || "CASH",
           shippingAddress,
+          customer: customer || {
+            id: userId.toString(),
+            name: req.user.firstName && req.user.lastName
+              ? `${req.user.firstName} ${req.user.lastName}`
+              : req.user.username || "",
+          },
         });
         await newOrder.save({ session });
 
@@ -415,6 +422,12 @@ router.put(
       order.status = req.body.status ?? order.status;
       order.paymentMethod = req.body.paymentMethod ?? order.paymentMethod;
       order.shippingAddress = req.body.shippingAddress ?? order.shippingAddress;
+      if (req.body.customer) {
+        order.customer = {
+          id: req.body.customer.id ?? order.customer?.id ?? order.accountId.toString(),
+          name: req.body.customer.name ?? order.customer?.name ?? "",
+        };
+      }
 
       // ---- Xử lý orderDetails ----
       if (req.body.orderDetails && Array.isArray(req.body.orderDetails)) {

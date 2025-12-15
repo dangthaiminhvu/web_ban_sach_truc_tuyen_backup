@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import { Tag } from "lucide-react";
 import type { Order } from "../../../types/Order";
- 
+
 interface OrderSummaryProps {
   order: Order;
   deliveryMethod?: string; // Phương thức giao hàng để tính phí vận chuyển
@@ -48,7 +48,7 @@ export default function OrderSummary({
       case "express":
         return 30000;
       case "store":
-        return 0; 
+        return 0;
       default:
         return 0;
     }
@@ -94,19 +94,31 @@ export default function OrderSummary({
               <Box sx={{ flex: 1 }}>
                 <Typography
                   variant="body2"
-                  sx={{ fontWeight: 500, mb: 0.5 }}
+                  sx={{ fontWeight: 500, mb: 0.4 }}
                 >
                   Sách: {detail.book?.title || "Sản phẩm"}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   Số lượng: x{detail.quantity}
                 </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: 600, color: "primary.main", mt: 0.5 }}
-                >
-                  {detail.price.toLocaleString("vi-VN")}₫
-                </Typography>
+                <Box sx={{ display: "flex", gap: 1, alignItems: "center", mt: 0.4 }}>
+                  {typeof detail.book?.oldPrice === "number" && detail.book.oldPrice > 0 && (
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      minWidth="6vh"
+                      sx={{ textDecoration: "line-through" }}
+                    >
+                      {detail.book.oldPrice.toLocaleString("vi-VN")}₫
+                    </Typography>
+                  )}
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 600, color: "primary.main" }}
+                  >
+                    {detail.price.toLocaleString("vi-VN")}₫
+                  </Typography>
+                </Box>
               </Box>
             </Box>
           ))}
