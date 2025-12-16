@@ -5,24 +5,23 @@ import type { Voucher } from "./Voucher";
 export interface Order {
   _id: string;
   accountId: string | Account;
-  customer: {
-    id: string;
-    name: string;
-  };
+
+  receiverName: string;
+  receiverPhone: string;
+  shippingAddress: string;
+
   orderDate: string;
 
-  subTotal: number; // Tổng tiền hàng (trước khi giảm)
-  discountAmount: number; // Số tiền được giảm
-  totalAmount: number; // Tổng tiền thanh toán (subTotal - discountAmount)
+  subTotal: number;
+  discountAmount: number;
+  totalAmount: number;
 
-  // Backend lưu voucherId (ref tới bảng Voucher gốc)
   voucherId?: string | Voucher;
 
   status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELED";
-  shippingAddress: string;
   paymentMethod: "CASH" | "CREDIT_CARD" | "BANK_TRANSFER";
 
-  isDeleted?: boolean; // Trạng thái xóa mềm
+  isDeleted?: boolean;
   deletedAt?: string;
 
   createdAt?: string;
@@ -31,23 +30,25 @@ export interface Order {
   orderDetails: OrderDetail[];
 }
 
-// Interface riêng cho dữ liệu gửi lên khi tạo đơn (Payload)
-// Vì khi tạo đơn ta gửi accountVoucherId (id trong ví) chứ không phải voucherId (id gốc)
+// Interface Payload gửi lên khi tạo đơn
 export interface CreateOrderPayload {
   accountId?: string;
-  customer: {
-    id: string;
-    name: string;
-  };
+
+  receiverName: string;
+  receiverPhone: string;
   shippingAddress: string;
+  // -------------------------------------------
+
   paymentMethod: string;
+
+  // OrderDetail gửi lên khi tạo chỉ cần bookId, qty, price (title/img backend tự lấy)
   orderDetails: {
     bookId: string;
     quantity: number;
-    price?: number;
+    price?: number; // Có thể optional vì backend sẽ lấy giá bìa nếu không truyền
   }[];
+
   status?: string;
-  fromCart?: boolean; // cái này là để biết admin hay là user đang tạo
-  // Quan trọng: ID của voucher trong ví người dùng (AccountVoucher)
+  fromCart?: boolean;
   accountVoucherId?: string | null;
 }

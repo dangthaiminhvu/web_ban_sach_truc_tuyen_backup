@@ -7,16 +7,7 @@ const OrderSchema = new mongoose.Schema(
       ref: "Account",
       required: true,
     },
-    customer: {
-      id: {
-        type: String,
-        required: false,
-      },
-      name: {
-        type: String,
-        required: false,
-      },
-    },
+
     orderDate: { type: Date, default: Date.now },
 
     subTotal: { type: Number, required: true }, // Tổng tiền hàng (chưa trừ voucher)
@@ -26,6 +17,9 @@ const OrderSchema = new mongoose.Schema(
       ref: "Voucher",
       default: null,
     }, // Voucher đã dùng
+
+    receiverName: { type: String }, // Tên người nhận hàng
+    receiverPhone: { type: String }, // SĐT người nhận hàng
 
     totalAmount: { type: Number, required: true }, // Tổng tiền THANH TOÁN (sau khi trừ voucher)
 

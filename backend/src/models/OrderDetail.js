@@ -12,6 +12,8 @@ const OrderDetailSchema = new mongoose.Schema(
       ref: "Book",
       required: true,
     },
+    productTitle: { type: String, required: true }, // Lưu tên sách lúc mua
+    productImage: { type: String }, // Lưu ảnh bìa lúc mua
     quantity: { type: Number, required: true, default: 1 },
     price: { type: Number, required: true },
   },

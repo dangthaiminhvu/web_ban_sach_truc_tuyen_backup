@@ -312,9 +312,8 @@ router.post(
 );
 
 /**
- * @route PUT /api/vouchers/:id
- * @desc Cập nhật voucher
- * @access Owner hoặc dựa trên permission "update"
+ * @route   PUT /api/vouchers/:id
+ * @desc    Cập nhật voucher
  */
 router.put("/:id", verifyToken, async (req, res) => {
   try {
@@ -324,7 +323,7 @@ router.put("/:id", verifyToken, async (req, res) => {
         .status(404)
         .json({ success: false, message: "Không tìm thấy voucher" });
 
-    // Nếu không phải ADMIN, kiểm tra permission update
+    // Check quyền
     if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "vouchers"
@@ -332,7 +331,29 @@ router.put("/:id", verifyToken, async (req, res) => {
       if (!canUpdate)
         return res
           .status(403)
-          .json({ success: false, message: "Không đủ quyền cập nhật voucher" });
+          .json({ success: false, message: "Không đủ quyền cập nhật" });
+    }
+
+    // Nếu voucher đã có người dùng (usedCount > 0), cấm sửa các trường nhạy cảm
+    if (voucher.usedCount > 0) {
+      const forbiddenFields = [
+        "discountType",
+        "discountValue",
+        "minOrderAmount",
+        "maxDiscount",
+      ];
+      const hasForbiddenChange = forbiddenFields.some(
+        (field) =>
+          req.body[field] !== undefined && req.body[field] !== voucher[field]
+      );
+
+      if (hasForbiddenChange) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Không thể thay đổi giá trị giảm giá/điều kiện khi voucher đã có người sử dụng. Hãy tạo voucher mới.",
+        });
+      }
     }
 
     const updatedVoucher = await Voucher.findByIdAndUpdate(
@@ -346,6 +367,7 @@ router.put("/:id", verifyToken, async (req, res) => {
       message: "Cập nhật voucher thành công",
       data: updatedVoucher,
     });
+
     await logService.info(
       `User ${req.user.username} cập nhật voucher ${req.params.id}`,
       req.user._id,
@@ -353,54 +375,49 @@ router.put("/:id", verifyToken, async (req, res) => {
     );
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user.username} cập nhật voucher ${req.params.id}`,
-      req.user._id,
-      { error: err.message, payload: req.body }
-    );
+    await logService.error(`Lỗi cập nhật voucher`, req.user._id, {
+      error: err.message,
+    });
   }
 });
 
 /**
- * @route   PATCH /api/reviews/restore/:id
- * @desc    Khôi phục đánh giá từ thùng rác
+ * @route   PATCH /api/vouchers/restore/:id
+ * @desc    Khôi phục voucher (Fix lỗi copy paste Review)
  */
 router.patch("/restore/:id", verifyToken, async (req, res) => {
   try {
     // Tìm trong thùng rác
-    const review = await Review.findOne({
+    const voucher = await Voucher.findOne({
       _id: req.params.id,
       isDeleted: true,
     });
 
-    if (!review)
+    if (!voucher)
       return res.status(404).json({
         success: false,
-        message: "Không tìm thấy đánh giá trong thùng rác",
+        message: "Không tìm thấy voucher trong thùng rác",
       });
 
-    // === CHECK QUYỀN ===
-    // Admin hoặc Chủ sở hữu hoặc Người có quyền Update được phép khôi phục
-    const isOwner = review.accountId.toString() === req.user._id.toString();
+    // Check quyền
     const isAdmin = req.user.role.name === "ADMIN";
     const canUpdate = req.user.role.permissions.find(
-      (p) => p.resource === "reviews"
+      (p) => p.resource === "vouchers"
     )?.update;
 
-    if (!isOwner && !isAdmin && !canUpdate) {
+    if (!isAdmin && !canUpdate) {
       return res
         .status(403)
         .json({ success: false, message: "Không đủ quyền khôi phục" });
     }
 
-    // Thực hiện khôi phục
-    review.isDeleted = false;
-    review.deletedAt = null;
-    await review.save();
+    voucher.isDeleted = false;
+    voucher.deletedAt = null;
+    await voucher.save();
 
-    res.json({ success: true, message: "Đã khôi phục đánh giá", data: review });
+    res.json({ success: true, message: "Đã khôi phục voucher", data: voucher });
     await logService.info(
-      `User ${req.user.username} khôi phục đánh giá ${review._id}`,
+      `User ${req.user.username} khôi phục voucher ${voucher._id}`,
       req.user._id
     );
   } catch (err) {
@@ -409,68 +426,60 @@ router.patch("/restore/:id", verifyToken, async (req, res) => {
 });
 
 /**
- * @route   DELETE /api/reviews/:id
- * @desc    Xóa đánh giá (Nấc 1: Vào thùng rác, Nấc 2: Xóa vĩnh viễn)
+ * @route   DELETE /api/vouchers/:id
+ * @desc    Xóa voucher (CHỈ XÓA MỀM - Soft Delete)
  */
 router.delete("/:id", verifyToken, async (req, res) => {
   try {
-    const review = await Review.findById(req.params.id);
-    if (!review)
+    const voucher = await Voucher.findById(req.params.id);
+    if (!voucher)
       return res
         .status(404)
-        .json({ success: false, message: "Không tìm thấy đánh giá" });
+        .json({ success: false, message: "Không tìm thấy voucher" });
 
-    // === CHECK QUYỀN ===
-    // Admin hoặc Chủ sở hữu hoặc Người có quyền Delete được phép xóa
-    const isOwner = review.accountId.toString() === req.user._id.toString();
+    // Check quyền
     const isAdmin = req.user.role.name === "ADMIN";
     const canDelete = req.user.role.permissions.find(
-      (p) => p.resource === "reviews"
+      (p) => p.resource === "vouchers"
     )?.delete;
 
-    if (!isOwner && !isAdmin && !canDelete) {
+    if (!isAdmin && !canDelete) {
       return res
         .status(403)
-        .json({ success: false, message: "Không có quyền xóa đánh giá này" });
+        .json({ success: false, message: "Không có quyền xóa voucher này" });
     }
 
-    // === LOGIC XÓA 2 NẤC ===
-    if (!review.isDeleted) {
-      // 1. Nếu chưa xóa -> Chuyển vào thùng rác (Soft Delete)
-      review.isDeleted = true;
-      review.deletedAt = new Date();
-      await review.save();
-
-      await logService.info(
-        `User ${req.user.username} chuyển đánh giá ${req.params.id} vào thùng rác`,
-        req.user._id
-      );
-
-      return res.status(200).json({
-        success: true,
-        message: "Đã chuyển đánh giá vào thùng rác",
-      });
-    } else {
-      // 2. Nếu đã ở trong thùng rác -> Xóa vĩnh viễn (Hard Delete)
-      await Review.findByIdAndDelete(req.params.id);
-
-      await logService.warn(
-        `User ${req.user.username} xóa vĩnh viễn đánh giá ${req.params.id}`,
-        req.user._id
-      );
-
-      return res.status(200).json({
-        success: true,
-        message: "Đã xóa vĩnh viễn đánh giá",
+    // Nếu đã xóa mềm rồi thì chặn lại
+    if (voucher.isDeleted) {
+      return res.status(400).json({
+        success: false,
+        message: "Voucher này đã nằm trong thùng rác rồi.",
       });
     }
+
+    // THỰC HIỆN XÓA MỀM (Soft Delete)
+    voucher.isDeleted = true;
+    voucher.deletedAt = new Date();
+
+    // Tắt luôn isActive để đảm bảo không ai dùng được nữa (dù có lôi API ra gọi)
+    voucher.isActive = false;
+
+    await voucher.save();
+
+    await logService.info(
+      `User ${req.user.username} xóa mềm voucher ${req.params.id}`,
+      req.user._id
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Đã chuyển voucher vào thùng rác (Ngưng hoạt động)",
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
-    await logService.error(
-      `Lỗi khi User ${req.user?.username} xóa đánh giá ${req.params.id}`,
-      req.user?._id,
-      { error: err.stack }
-    );
+    await logService.error(`Lỗi xóa voucher`, req.user._id, {
+      error: err.stack,
+    });
   }
 });
 export default router;

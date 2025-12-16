@@ -11,6 +11,7 @@ import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
 
 const router = express.Router();
+
 /**
  * @route   GET /api/orders
  * @desc    Lấy danh sách đơn hàng (admin thấy hết, user chỉ thấy của mình)
@@ -24,7 +25,6 @@ router.get("/", verifyToken, async (req, res) => {
       paymentMethod,
       shippingAddress,
       accountName,
-
       minOrderDate,
       maxOrderDate,
       minTotalAmount,
@@ -35,34 +35,31 @@ router.get("/", verifyToken, async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    // Kiểm tra quyền admin_panel để xem tất cả đơn
     const hasAdminAccess = req.user.role.permissions.some(
       (p) => p.resource === "admin_panel" && p.read
     );
 
-    // === 1. Các filter TRƯỚC lookup (chỉ dùng field gốc của Order) ===
     const preLookupFilters = [];
     preLookupFilters.push({ isDeleted: { $ne: true } });
 
-    // Nếu không phải admin thì chỉ lấy đơn của chính mình
     if (!hasAdminAccess) {
       preLookupFilters.push({
         accountId: new mongoose.Types.ObjectId(req.user._id),
       });
     }
 
-    // Global search trên các field gốc
     if (search) {
       preLookupFilters.push({
         $or: [
           { shippingAddress: { $regex: search, $options: "i" } },
           { status: { $regex: search, $options: "i" } },
           { paymentMethod: { $regex: search, $options: "i" } },
+          { receiverName: { $regex: search, $options: "i" } },
+          { receiverPhone: { $regex: search, $options: "i" } },
         ],
       });
     }
 
-    // Filter cụ thể trên field gốc
     if (shippingAddress) {
       preLookupFilters.push({
         shippingAddress: { $regex: shippingAddress, $options: "i" },
@@ -75,7 +72,6 @@ router.get("/", verifyToken, async (req, res) => {
       preLookupFilters.push({ paymentMethod: paymentMethod.toUpperCase() });
     }
 
-    // Range filters (numeric + date)
     const addRange = (field, min, max, isDate = false) => {
       if (min !== undefined || max !== undefined) {
         const range = {};
@@ -93,7 +89,6 @@ router.get("/", verifyToken, async (req, res) => {
     const preMatch =
       preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
 
-    // === 2. Các filter SAU lookup (dùng field từ account) ===
     const postLookupFilters = [];
 
     if (accountName) {
@@ -115,12 +110,8 @@ router.get("/", verifyToken, async (req, res) => {
     const postMatch =
       postLookupFilters.length > 0 ? { $and: postLookupFilters } : {};
 
-    // === 3. Pipeline chính ===
     const pipeline = [
-      // Lọc trước (luôn có, kể cả rỗng)
       { $match: preMatch },
-
-      // Lookup account
       {
         $lookup: {
           from: "accounts",
@@ -130,8 +121,6 @@ router.get("/", verifyToken, async (req, res) => {
         },
       },
       { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
-
-      // Lookup voucher
       {
         $lookup: {
           from: "vouchers",
@@ -141,14 +130,13 @@ router.get("/", verifyToken, async (req, res) => {
         },
       },
       { $unwind: { path: "$voucher", preserveNullAndEmptyArrays: true } },
-
-      // Lookup order details + book
       {
         $lookup: {
           from: "orderdetails",
           localField: "_id",
           foreignField: "orderId",
           as: "orderDetails",
+          // Không cần populate book nữa nếu đã có snapshot, nhưng giữ lại để lấy thông tin phụ
           pipeline: [
             {
               $lookup: {
@@ -159,15 +147,10 @@ router.get("/", verifyToken, async (req, res) => {
               },
             },
             { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
-            // Có thể thêm $project để chọn field nếu cần
           ],
         },
       },
-
-      // Lọc sau lookup (accountName)
       ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
-
-      // Sắp xếp + phân trang
       { $sort: { orderDate: -1 } },
       {
         $facet: {
@@ -178,7 +161,6 @@ router.get("/", verifyToken, async (req, res) => {
     ];
 
     const result = await Order.aggregate(pipeline);
-
     const total = result[0]?.metadata[0]?.total || 0;
 
     res.status(200).json({
@@ -331,7 +313,6 @@ router.get(
 /**
  * @route   GET /api/orders/:id
  * @desc    Xem chi tiết đơn hàng
- * @access  Phụ thuộc permission "read" của resource "orders"
  */
 router.get(
   "/:id",
@@ -349,19 +330,20 @@ router.get(
           .json({ success: false, message: "Không tìm thấy đơn hàng" });
 
       const details = await OrderDetail.find({ orderId: order._id })
-        .populate("bookId", "title price coverImageUrl")
+        .populate("bookId", "title price coverImageUrl") // Vẫn populate để xem link động
         .lean();
 
       order.orderDetails = details.map((d) => ({
         _id: d._id,
         orderId: d.orderId.toString(),
-        bookId: d.bookId._id.toString(),
+        bookId: d.bookId ? d.bookId._id.toString() : null,
         quantity: d.quantity,
         price: d.price,
-        book: d.bookId,
+        productTitle: d.productTitle || d.bookId?.title,
+        productImage: d.productImage || d.bookId?.coverImageUrl,
+        book: d.bookId, // Giữ lại object book cho frontend nếu cần
       }));
 
-      // Nếu không có quyền admin_panel read, chỉ xem đơn của họ
       const hasAdminAccess =
         req.user.role.permissions.find((p) => p.resource === "admin_panel")
           ?.read || false;
@@ -409,6 +391,8 @@ router.post(
         customer,
         orderDetails,
         accountVoucherId, // <--- ID của bản ghi trong bảng AccountVoucher (Voucher người dùng đã lưu)
+        receiverName,
+        receiverPhone,
         fromCart,
       } = req.body;
 
@@ -447,10 +431,11 @@ router.post(
 
         bookUpdates.push({ bookId: detail.bookId, quantity: detail.quantity });
         detailsToInsert.push({
-          // orderId sẽ gán sau
           bookId: detail.bookId,
           quantity: detail.quantity,
-          price: book.price, // Lưu giá tại thời điểm mua
+          price: book.price,
+          productTitle: book.title,
+          productImage: book.coverImageUrl,
         });
       }
 
@@ -528,17 +513,17 @@ router.post(
         accountId: userId,
         subTotal: calculatedSubTotal,
         discountAmount: discountAmount,
-        totalAmount: finalTotalAmount, // Tổng cuối cùng
+        totalAmount: finalTotalAmount,
         voucherId: usedVoucherId,
         status: status || "PENDING",
         paymentMethod: paymentMethod || "CASH",
         shippingAddress,
-        customer: customer || {
-            id: userId.toString(),
-            name: req.user.firstName && req.user.lastName
-              ? `${req.user.firstName} ${req.user.lastName}`
-              : req.user.username || "",
-          },
+        receiverName:
+          receiverName ||
+          (req.user.firstName
+            ? `${req.user.firstName} ${req.user.lastName}`
+            : req.user.username),
+        receiverPhone: receiverPhone || req.user.phone,
       });
       await newOrder.save({ session });
 
@@ -670,22 +655,47 @@ router.put(
       order.totalAmount = req.body.totalAmount ?? order.totalAmount;
       order.paymentMethod = req.body.paymentMethod ?? order.paymentMethod;
       order.shippingAddress = req.body.shippingAddress ?? order.shippingAddress;
-      if (req.body.customer) {
-        order.customer = {
-          id: req.body.customer.id ?? order.customer?.id ?? order.accountId.toString(),
-          name: req.body.customer.name ?? order.customer?.name ?? "",
-        };
-      }
+      order.receiverName = req.body.receiverName ?? order.receiverName;
+      order.receiverPhone = req.body.receiverPhone ?? order.receiverPhone;
 
       // 5. XỬ LÝ ORDER DETAILS & ĐỒNG BỘ KHO (Phần quan trọng nhất)
       if (req.body.orderDetails && Array.isArray(req.body.orderDetails)) {
-        // Chỉ cho phép sửa kho khi đơn hàng chưa Hoàn thành hoặc chưa Hủy
         const CAN_EDIT_STOCK = ["PENDING", "PAID", "SHIPPED"].includes(
           order.status
         );
 
+        // Lấy danh sách item hiện tại trong DB
+        const currentDetails = await OrderDetail.find({
+          orderId: order._id,
+        }).session(session);
+
+        // Tạo Set các ID gửi lên để tra cứu cho nhanh
+        const incomingIds = new Set(
+          req.body.orderDetails.map((i) => i._id).filter((id) => id)
+        );
+
+        // === A. XỬ LÝ XÓA (Delete Missing Items) ===
+        // Item nào có trong DB mà không có trong danh sách gửi lên -> XÓA
+        const itemsToDelete = currentDetails.filter(
+          (item) => !incomingIds.has(item._id.toString())
+        );
+
+        for (const item of itemsToDelete) {
+          // Hoàn lại kho nếu đơn hàng đang giữ kho
+          if (CAN_EDIT_STOCK) {
+            await Book.findByIdAndUpdate(
+              item.bookId,
+              { $inc: { quantity: item.quantity, soldCount: -item.quantity } },
+              { session }
+            );
+          }
+          // Xóa bản ghi OrderDetail
+          await OrderDetail.findByIdAndDelete(item._id).session(session);
+        }
+
+        // === B. XỬ LÝ THÊM MỚI & CẬP NHẬT ===
         for (const inputItem of req.body.orderDetails) {
-          // --- TRƯỜNG HỢP A: THÊM SẢN PHẨM MỚI VÀO ĐƠN ---
+          // B1. THÊM MỚI (Không có _id)
           if (!inputItem._id) {
             const book = await Book.findById(inputItem.bookId).session(session);
             if (!book)
@@ -694,7 +704,7 @@ router.put(
             if (CAN_EDIT_STOCK) {
               if (book.quantity < inputItem.quantity) {
                 throw new Error(
-                  `Sách "${book.title}" không đủ hàng (Còn: ${book.quantity}, Muốn thêm: ${inputItem.quantity})`
+                  `Sách "${book.title}" không đủ hàng (Còn: ${book.quantity})`
                 );
               }
               // Trừ kho
@@ -703,18 +713,23 @@ router.put(
               await book.save({ session });
             }
 
-            // Push vào order
-            order.orderDetails.push({
+            // Tạo OrderDetail mới với đầy đủ snapshot
+            const newDetail = new OrderDetail({
               orderId: order._id,
               bookId: inputItem.bookId,
               quantity: inputItem.quantity,
               price: inputItem.price,
+              productTitle: book.title,
+              productImage: book.coverImageUrl,
             });
+            await newDetail.save({ session });
           }
-          // --- TRƯỜNG HỢP B: SỬA SẢN PHẨM ĐÃ CÓ ---
+          // B2. CẬP NHẬT (Có _id)
           else {
-            const existingItem = order.orderDetails.id(inputItem._id);
-            if (!existingItem) continue; // Hoặc báo lỗi tùy bạn
+            const existingItem = currentDetails.find(
+              (d) => d._id.toString() === inputItem._id
+            );
+            if (!existingItem) continue;
 
             // Nếu thay đổi số lượng
             if (
@@ -722,37 +737,29 @@ router.put(
               inputItem.quantity !== existingItem.quantity
             ) {
               const diff = inputItem.quantity - existingItem.quantity;
-              // diff > 0: Tăng số lượng mua (cần trừ thêm kho)
-              // diff < 0: Giảm số lượng mua (cần trả lại kho)
 
               if (CAN_EDIT_STOCK && diff !== 0) {
                 const book = await Book.findById(existingItem.bookId).session(
                   session
                 );
 
-                // Nếu tăng số lượng mua, phải check xem kho còn đủ cái phần chênh lệch không
                 if (diff > 0 && book.quantity < diff) {
                   throw new Error(
                     `Sách "${book.title}" không đủ hàng để thêm ${diff} cuốn`
                   );
                 }
 
-                // Cập nhật kho (Trừ đi diff)
-                // Nếu diff dương -> quantity giảm. Nếu diff âm -> quantity tăng.
                 book.quantity -= diff;
                 book.soldCount += diff;
                 await book.save({ session });
               }
-
-              // Update số lượng trong đơn
               existingItem.quantity = inputItem.quantity;
             }
 
-            // Update giá nếu có
             if (inputItem.price !== undefined)
               existingItem.price = inputItem.price;
 
-            // Nếu muốn đổi sách, khuyên user nên xóa item cũ và thêm item mới.
+            await existingItem.save({ session });
           }
         }
       }
@@ -849,6 +856,23 @@ router.put(
             },
             { session }
           );
+        }
+      }
+
+      // --- LOGIC HOÀN VOUCHER CHUNG ---
+      // Bất kể từ trạng thái nào, miễn là chuyển sang CANCELED thì phải hoàn voucher
+      if (newStatus === "CANCELED" && order.status !== "CANCELED") {
+        if (order.voucherId) {
+          const accountVoucher = await AccountVoucher.findOne({
+            accountId: order.accountId,
+            voucherId: order.voucherId,
+          }).session(session);
+
+          if (accountVoucher && accountVoucher.usedCount > 0) {
+            accountVoucher.usedCount -= 1;
+            accountVoucher.isUsedUp = false;
+            await accountVoucher.save({ session });
+          }
         }
       }
 

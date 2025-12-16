@@ -52,6 +52,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
   });
   const [errors, setErrors] = useState<any>({});
   const notification = useNotification();
+  const isLocked = !!editData && (editData.usedCount || 0) > 0;
 
   const validate = () => {
     const newErrors: any = {};
@@ -211,6 +212,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   onChange={handleChange}
                   error={!!errors.discountType}
                   helperText={errors.discountType}
+                  disabled={isLocked}
                 >
                   <MenuItem value="">== Chọn loại giảm ==</MenuItem>
                   <MenuItem value="PERCENTAGE">PHẦN TRĂM (%)</MenuItem>
@@ -228,6 +230,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   onChange={handleChange}
                   error={!!errors.discountValue}
                   helperText={errors.discountValue}
+                  disabled={isLocked}
                 />
               </Grid>
               <Grid size={6}>
@@ -238,6 +241,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   fullWidth
                   value={formData.maxDiscount}
                   onChange={handleChange}
+                  disabled={isLocked}
                 />
               </Grid>
               <Grid size={6}>
@@ -248,6 +252,7 @@ const VoucherAddModal: React.FC<VoucherAddModalProps> = ({
                   fullWidth
                   value={formData.minOrderAmount}
                   onChange={handleChange}
+                  disabled={isLocked}
                 />
               </Grid>
               <Grid size={6}>

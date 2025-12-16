@@ -347,9 +347,34 @@ const AdminOrders: React.FC = () => {
       },
       {
         id: "customer",
-        label: "Khách hàng",
+        label: "Người đặt",
         flex: 1,
         renderCell: (p) => <span>{p.row.customer?.name || "Khách lẻ"}</span>,
+      },
+      {
+        id: "receiverInfo", // Đặt ID chung là thông tin người nhận
+        label: "Người nhận",
+        flex: 1,
+        renderCell: (params: any) => {
+          // Logic: Ưu tiên lấy Snapshot (receiverName/Phone), nếu đơn cũ không có thì lấy từ Account
+          const name =
+            params.row.receiverName || params.row.account?.username || "";
+          const phone =
+            params.row.receiverPhone || params.row.account?.phone || "";
+
+          return (
+            <Box display="flex" flexDirection="column" justifyContent="center">
+              <Typography variant="body2" fontWeight={500}>
+                {name}
+              </Typography>
+              {phone && (
+                <Typography variant="caption" color="text.secondary">
+                  {phone}
+                </Typography>
+              )}
+            </Box>
+          );
+        },
       },
       {
         id: "orderDate",
@@ -360,7 +385,7 @@ const AdminOrders: React.FC = () => {
       {
         id: "voucher",
         label: "Voucher",
-        flex: 1,
+        flex: 2,
         renderCell: (p) => {
           const voucher = p.row.voucher;
           const discount = p.row.discountAmount;

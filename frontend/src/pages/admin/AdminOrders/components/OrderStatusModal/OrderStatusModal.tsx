@@ -79,6 +79,59 @@ const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
     return { type: "NONE", text: "Chỉ đổi trạng thái, không đổi kho" };
   }, [order, status]);
 
+  // --- LOGIC TÍNH TOÁN TÁC ĐỘNG (KHO & VOUCHER) ---
+  const impacts = useMemo(() => {
+    if (!order) return { inventory: null, voucher: null };
+
+    const oldS = order.status;
+    const newS = status;
+    const hasVoucher = !!order.voucherId; // Kiểm tra đơn có voucher không
+
+    // Nhóm trạng thái
+    const DEDUCT_GROUP = ["PAID", "SHIPPED", "COMPLETED"];
+    const NEUTRAL_GROUP = ["PENDING"];
+
+    let inventory = { type: "NONE", text: "Không thay đổi kho" };
+    let voucher = { type: "NONE", text: "" };
+
+    // --- LOGIC KHO ---
+    // Case 1: Xuất kho (PENDING -> SHIPPED...)
+    if (NEUTRAL_GROUP.includes(oldS) && DEDUCT_GROUP.includes(newS)) {
+      inventory = { type: "DEDUCT", text: "Xuất kho (Trừ số lượng)" };
+    }
+    // Case 2: Hoàn kho (SHIPPED... -> CANCELED)
+    else if (DEDUCT_GROUP.includes(oldS) && newS === "CANCELED") {
+      inventory = { type: "RESTOCK", text: "Hoàn kho (Cộng lại số lượng)" };
+
+      // Nếu có voucher -> Hoàn voucher
+      if (hasVoucher) {
+        voucher = {
+          type: "REFUND",
+          text: "Voucher sẽ được hoàn lại cho khách",
+        };
+      }
+    }
+    // Case 3: Mở lại đơn hủy (CANCELED -> SHIPPED...)
+    else if (oldS === "CANCELED" && DEDUCT_GROUP.includes(newS)) {
+      inventory = { type: "DEDUCT", text: "Xuất kho lại (Trừ số lượng)" };
+
+      // Nếu có voucher -> Trừ lại voucher (Backend chưa xử lý logic trừ lại khi khôi phục, nên cẩn thận)
+      // *Lưu ý: Code backend hiện tại chưa có logic trừ lại voucher khi khôi phục đơn hủy.
+      // Nếu bạn muốn chặt chẽ thì nên thêm vào backend hoặc chỉ cảnh báo là voucher không được tính lại.
+    }
+    // Case 4: Hủy đơn chưa xử lý (PENDING -> CANCELED)
+    else if (NEUTRAL_GROUP.includes(oldS) && newS === "CANCELED") {
+      if (hasVoucher) {
+        voucher = {
+          type: "REFUND",
+          text: "Voucher sẽ được hoàn lại cho khách",
+        };
+      }
+    }
+
+    return { inventory, voucher };
+  }, [order, status]);
+
   // Bước 1: Bấm nút Cập nhật -> Mở modal xác nhận
   const handlePreSubmit = () => {
     if (!order) return;
@@ -263,6 +316,16 @@ const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
                 })}
               </List>
             </Box>
+          )}
+
+          {/* 3. Show tác động Voucher (Nếu có) */}
+          {impacts.voucher?.type === "REFUND" && (
+            <Alert severity="info" sx={{ mt: 2 }}>
+              <Typography variant="body2" fontWeight="bold">
+                Thông tin Voucher:
+              </Typography>
+              {impacts.voucher.text}
+            </Alert>
           )}
 
           <Typography

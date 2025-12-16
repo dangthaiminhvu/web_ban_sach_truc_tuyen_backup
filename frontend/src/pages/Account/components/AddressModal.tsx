@@ -19,9 +19,16 @@ interface Props {
   onClose: () => void;
   editData: Address | null;
   onSuccess: () => void;
+  targetAccountId?: string; // [MỚI] Để Admin tạo hộ user khác
 }
 
-const AddressModal: React.FC<Props> = ({ open, onClose, editData, onSuccess }) => {
+const AddressModal: React.FC<Props> = ({
+  open,
+  onClose,
+  editData,
+  onSuccess,
+  targetAccountId, // [MỚI] Nhận prop này
+}) => {
   const notification = useNotification();
   const [formData, setFormData] = useState({
     recipientName: "",
@@ -79,10 +86,16 @@ const AddressModal: React.FC<Props> = ({ open, onClose, editData, onSuccess }) =
     }
 
     setLoading(true);
-    
+
+    // Chuẩn bị payload: Nếu có targetAccountId thì thêm vào
+    const payload = {
+      ...formData,
+      accountId: targetAccountId, // Backend sẽ dùng cái này để gán chủ sở hữu
+    };
+
     const result = editData
-      ? await addressService.update(editData._id, formData)
-      : await addressService.create(formData);
+      ? await addressService.update(editData._id, formData) // Update không cần gửi accountId
+      : await addressService.create(payload); // Create cần accountId (nếu tạo hộ)
 
     if (result.success) {
       notification.showModal(
@@ -99,7 +112,7 @@ const AddressModal: React.FC<Props> = ({ open, onClose, editData, onSuccess }) =
         result.message || "Có lỗi xảy ra"
       );
     }
-    
+
     setLoading(false);
   };
 
@@ -176,4 +189,3 @@ const AddressModal: React.FC<Props> = ({ open, onClose, editData, onSuccess }) =
 };
 
 export default AddressModal;
-

@@ -27,7 +27,6 @@ import type { Order } from "../../types/Order";
 import type { OrderDetail } from "../../types/OrderDetail";
 import type { CartItem } from "../../types/CartItem";
 
-
 export default function Checkout() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -38,7 +37,9 @@ export default function Checkout() {
   const [streetAddress, setStreetAddress] = useState("");
   const [province, setProvince] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState("home");
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CREDIT_CARD" | "BANK_TRANSFER">("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "CASH" | "CREDIT_CARD" | "BANK_TRANSFER"
+  >("CASH");
   const [orderNotes, setOrderNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -62,10 +63,10 @@ export default function Checkout() {
       try {
         setLoading(true);
         setError(null);
-        
+
         // Lấy cart items của user hiện tại
         const response = await cartItemService.getByAccount(user._id);
-        
+
         if (response.success) {
           setCartItems(response.data);
         } else {
@@ -73,7 +74,10 @@ export default function Checkout() {
         }
       } catch (err: any) {
         console.error("Lỗi khi tải giỏ hàng:", err);
-        setError("Không thể tải giỏ hàng: " + (err.response?.data?.message || err.message));
+        setError(
+          "Không thể tải giỏ hàng: " +
+            (err.response?.data?.message || err.message)
+        );
       } finally {
         setLoading(false);
         setHasFetched(true);
@@ -94,9 +98,9 @@ export default function Checkout() {
   const calculateShippingFee = (method: string): number => {
     switch (method) {
       case "home":
-        return 15000; 
+        return 15000;
       case "express":
-        return 30000; 
+        return 30000;
       case "store":
         return 0;
       default:
@@ -114,7 +118,7 @@ export default function Checkout() {
       .filter((item) => {
         // Lọc các item hợp lệ có bookId
         if (!item || !item.bookId) return false;
-        
+
         // Kiểm tra bookId có hợp lệ không
         if (typeof item.bookId === "string") return true;
         if (typeof item.bookId === "object" && item.bookId !== null) {
@@ -143,6 +147,8 @@ export default function Checkout() {
           bookId,
           quantity: item.quantity,
           price: item.price,
+          productTitle: book?.title || "Sản phẩm",
+          productImage: book?.coverImageUrl || "",
         };
 
         // Chỉ thêm _id và book nếu có
@@ -164,39 +170,48 @@ export default function Checkout() {
       if (!user) return;
 
       try {
-        // Lấy danh sách địa chỉ 
+        // Lấy danh sách địa chỉ
         const response = await addressService.getAll();
-        
+
         if (response.success && response.data.length > 0) {
           // Tìm địa chỉ mặc định hoặc lấy địa chỉ đầu tiên
-          const defaultAddress = response.data.find(addr => addr.isDefault) || response.data[0];
-          
+          const defaultAddress =
+            response.data.find((addr) => addr.isDefault) || response.data[0];
+
           if (defaultAddress) {
             setFullName(defaultAddress.recipientName);
             setPhone(defaultAddress.phone);
-            
+
             // Parse địa chỉ: địa chỉ trước dấu phẩy vào streetAddress, phần sau dấu phẩy vào province
-            const firstCommaIndex = defaultAddress.address.indexOf(',');
-            if (firstCommaIndex !== -1) { 
-              // Có dấu phẩy: chia thành hai phần 
-              setStreetAddress(defaultAddress.address.substring(0, firstCommaIndex).trim()); 
-              setProvince(defaultAddress.address.substring(firstCommaIndex + 1).trim());
+            const firstCommaIndex = defaultAddress.address.indexOf(",");
+            if (firstCommaIndex !== -1) {
+              // Có dấu phẩy: chia thành hai phần
+              setStreetAddress(
+                defaultAddress.address.substring(0, firstCommaIndex).trim()
+              );
+              setProvince(
+                defaultAddress.address.substring(firstCommaIndex + 1).trim()
+              );
             } else {
               // Không có dấu phẩy chỉ set địa chỉ
               setStreetAddress(defaultAddress.address);
               setProvince("");
             }
-          } 
+          }
         } else {
           // Không có địa chỉ nào, user tự điền
-          setFullName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || "");
+          setFullName(
+            `${user.firstName || ""} ${user.lastName || ""}`.trim() || ""
+          );
           setPhone(user.phone || "");
           setStreetAddress(user.address || "");
         }
       } catch (err) {
         console.error("Lỗi khi lấy địa chỉ mặc định:", err);
         // Fallback: user tự điền nếu có lỗi
-        setFullName(`${user.firstName || ""} ${user.lastName || ""}`.trim() || "");
+        setFullName(
+          `${user.firstName || ""} ${user.lastName || ""}`.trim() || ""
+        );
         setPhone(user.phone || "");
         setStreetAddress(user.address || "");
       }
@@ -215,7 +230,8 @@ export default function Checkout() {
       setTempOrder({
         _id: "temp",
         accountId: user._id,
-        customer: { id: user._id, name: fullName || user.username || "" },
+        receiverName: fullName || user.username || "",
+        receiverPhone: phone || "",
         orderDate: new Date().toISOString(),
         subTotal: subtotal,
         discountAmount: 0,
@@ -229,7 +245,6 @@ export default function Checkout() {
       setTempOrder(null);
     }
   }, [user, fullName, cartItems, loading, deliveryMethod]);
-
 
   const handlePlaceOrder = async () => {
     // Validation
@@ -263,15 +278,20 @@ export default function Checkout() {
     try {
       const orderData = {
         accountId: user._id,
-        totalAmount,
+        totalAmount, // <-- Cẩn thận: Backend sẽ tính lại, nhưng gửi lên cũng được (để tham khảo)
         status: "PENDING" as const,
         paymentMethod,
-        shippingAddress,
-        customer: {
-          id: user._id,
-          name: fullName.trim(),
-        },
-        orderDetails: convertCartItemsToOrderDetails(),
+        shippingAddress, // Đã gộp street + province
+
+        receiverName: fullName.trim(),
+        receiverPhone: phone.trim(),
+
+        orderDetails: convertCartItemsToOrderDetails().map((d) => ({
+          bookId: typeof d.bookId === "object" ? d.bookId._id : d.bookId,
+          quantity: d.quantity,
+          // price: d.price // Backend sẽ tự lấy giá bìa,
+        })),
+        fromCart: true, // Đánh dấu là đặt từ giỏ hàng để backend xóa giỏ
       };
 
       const response = await orderService.create(orderData);
@@ -281,11 +301,15 @@ export default function Checkout() {
         alert("Đặt hàng thành công!");
         navigate(`/order/${response.data._id}`);
       } else {
-        alert("Đặt hàng thất bại: " + (response.message || "Lỗi không xác định"));
+        alert(
+          "Đặt hàng thất bại: " + (response.message || "Lỗi không xác định")
+        );
       }
     } catch (error: any) {
       console.error("Lỗi khi đặt hàng:", error);
-      alert("Đặt hàng thất bại: " + (error.response?.data?.message || error.message));
+      alert(
+        "Đặt hàng thất bại: " + (error.response?.data?.message || error.message)
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -443,9 +467,9 @@ export default function Checkout() {
                         <Typography variant="body1" sx={{ fontWeight: 600 }}>
                           Giao hàng tận nơi
                         </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {calculateShippingFee("home").toLocaleString()}₫
-                      </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {calculateShippingFee("home").toLocaleString()}₫
+                        </Typography>
                       </Box>
                     }
                   />
@@ -458,7 +482,7 @@ export default function Checkout() {
                           Giao hỏa tốc
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                        {calculateShippingFee("express").toLocaleString()}₫
+                          {calculateShippingFee("express").toLocaleString()}₫
                         </Typography>
                       </Box>
                     }
@@ -479,7 +503,7 @@ export default function Checkout() {
                   />
                 </RadioGroup>
               </FormControl>
-              
+
               <Divider sx={{ mt: 2, mb: 3.5 }} />
 
               <TextField
@@ -543,7 +567,15 @@ export default function Checkout() {
             </Paper>
 
             {/* Hóa đơn điện tử */}
-            <Paper sx={{ p: 3, borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Paper
+              sx={{
+                p: 3,
+                borderRadius: "8px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
               <Typography variant="h6" sx={{ fontWeight: 600 }}>
                 Hóa đơn điện tử
               </Typography>
@@ -567,7 +599,7 @@ export default function Checkout() {
           {tempOrder && (
             <OrderSummary
               order={tempOrder}
-              deliveryMethod={deliveryMethod} 
+              deliveryMethod={deliveryMethod}
               showVoucher={true}
               showPlaceOrderButton={true}
               onPlaceOrder={handlePlaceOrder}
