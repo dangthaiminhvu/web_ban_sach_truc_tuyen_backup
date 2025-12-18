@@ -9,6 +9,7 @@ import {
   Autocomplete,
   TextField,
   Drawer,
+  Divider,
 } from "@mui/material";
 import type { Account } from "../../../types/Account";
 import { accountService } from "../../../services/accountService";
@@ -661,6 +662,8 @@ const AdminUsers: React.FC = () => {
             fullWidth
             sx={{ mb: 2 }}
           />
+
+          <Divider sx={{ mb: 2 }}>Chi tiết</Divider>
 
           <TextField
             label="Username"

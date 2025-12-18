@@ -19,6 +19,7 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Divider,
   Drawer,
   IconButton,
   TextField,
@@ -283,6 +284,9 @@ const RoleTrash: React.FC = () => {
             fullWidth
             sx={{ mb: 2 }}
           />
+
+          <Divider sx={{ mb: 2 }}>Chi tiết</Divider>
+
           <TextField
             label="Tên Role"
             value={nameFilter}

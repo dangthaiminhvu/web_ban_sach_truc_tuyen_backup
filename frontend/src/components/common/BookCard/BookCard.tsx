@@ -3,7 +3,6 @@ import { Box, Card, CardMedia, Chip, Typography } from "@mui/material";
 import BookActionButtons from "../BookActionButtons/BookActionButtons.tsx";
 import type { Book } from "../../../types/Book.ts";
 import baseImage from "../../../assets/test_product.png";
-// Import Service
 import { cartService } from "../../../services/cartService";
 import { useNavigate } from "react-router-dom";
 import { useCart } from "../../../contexts/CartContext.tsx";
@@ -54,9 +53,9 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
       alert("Có lỗi xảy ra.");
     }
   };
- const handleViewDetail = () => {
-          navigate(`/books/${book._id}`);
-       };
+  const handleViewDetail = () => {
+    navigate(`/books/${book._id}`);
+  };
 
   return (
     <Card

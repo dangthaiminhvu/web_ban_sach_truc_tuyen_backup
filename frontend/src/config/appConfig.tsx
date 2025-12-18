@@ -31,6 +31,8 @@ export const AppConfig = {
     accountVouchers: "account-vouchers",
     logs: "/logs",
     addresses: "/addresses",
+    payment: "/payments",
+    shippingMethods: "/shipping-methods",
   },
 
   // Tạo instance axios dùng chung

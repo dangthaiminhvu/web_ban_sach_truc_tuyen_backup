@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import OrderDetail from "../models/OrderDetail.js";
 import AccountVoucher from "../models/AccountVoucher.js";
+import ShippingMethod from "../models/ShippingMethod.js";
 import Book from "../models/Book.js";
 import CartItem from "../models/CartItem.js";
 import Cart from "../models/Cart.js";
@@ -130,6 +131,17 @@ router.get("/", verifyToken, async (req, res) => {
         },
       },
       { $unwind: { path: "$voucher", preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: "shippingmethods", // Tên collection trong DB (thường là số nhiều, viết thường)
+          localField: "shippingMethodId",
+          foreignField: "_id",
+          as: "shippingMethod",
+        },
+      },
+      {
+        $unwind: { path: "$shippingMethod", preserveNullAndEmptyArrays: true },
+      },
       {
         $lookup: {
           from: "orderdetails",
@@ -322,6 +334,7 @@ router.get(
     try {
       const order = await Order.findById(req.params.id)
         .populate("accountId", "username email firstName lastName")
+        .populate("shippingMethodId", "name price estimatedDeliveryTime")
         .lean();
 
       if (!order)
@@ -388,12 +401,13 @@ router.post(
         status,
         paymentMethod,
         shippingAddress,
-        customer,
         orderDetails,
         accountVoucherId, // <--- ID của bản ghi trong bảng AccountVoucher (Voucher người dùng đã lưu)
         receiverName,
         receiverPhone,
         fromCart,
+        shippingMethodId,
+        note,
       } = req.body;
 
       const hasAdminAccess =
@@ -437,6 +451,16 @@ router.post(
           productTitle: book.title,
           productImage: book.coverImageUrl,
         });
+      }
+
+      // --- 1.2. TÍNH PHÍ VẬN CHUYỂN ---
+      let shippingFee = 0;
+      if (shippingMethodId) {
+        const method = await ShippingMethod.findById(shippingMethodId).session(
+          session
+        );
+        if (!method) throw new Error("Phương thức vận chuyển không hợp lệ");
+        shippingFee = method.price;
       }
 
       // 2. XỬ LÝ VOUCHER
@@ -495,7 +519,10 @@ router.post(
           discountAmount = calculatedSubTotal;
         }
 
-        finalTotalAmount = calculatedSubTotal - discountAmount;
+        finalTotalAmount = Math.max(
+          0,
+          calculatedSubTotal - discountAmount + shippingFee
+        );
         usedVoucherId = voucherRule._id;
 
         // --- Cập nhật AccountVoucher (Tăng số lần dùng) ---
@@ -518,12 +545,15 @@ router.post(
         status: status || "PENDING",
         paymentMethod: paymentMethod || "CASH",
         shippingAddress,
+        shippingFee: shippingFee,
+        shippingMethodId: shippingMethodId,
         receiverName:
           receiverName ||
           (req.user.firstName
             ? `${req.user.firstName} ${req.user.lastName}`
             : req.user.username),
         receiverPhone: receiverPhone || req.user.phone,
+        note: note,
       });
       await newOrder.save({ session });
 
@@ -657,6 +687,12 @@ router.put(
       order.shippingAddress = req.body.shippingAddress ?? order.shippingAddress;
       order.receiverName = req.body.receiverName ?? order.receiverName;
       order.receiverPhone = req.body.receiverPhone ?? order.receiverPhone;
+      if (req.body.shippingMethodId) {
+        order.shippingMethodId = req.body.shippingMethodId;
+      }
+      if (req.body.shippingFee !== undefined) {
+        order.shippingFee = req.body.shippingFee;
+      }
 
       // 5. XỬ LÝ ORDER DETAILS & ĐỒNG BỘ KHO (Phần quan trọng nhất)
       if (req.body.orderDetails && Array.isArray(req.body.orderDetails)) {

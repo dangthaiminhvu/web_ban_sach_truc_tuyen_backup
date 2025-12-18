@@ -279,7 +279,7 @@ const UserEditor: React.FC = () => {
     setError(null);
 
     try {
-      // 1. Chuẩn bị payload User
+      // 1. Chuẩn bị payload User (Giữ nguyên logic cũ của bạn)
       const payload: any = {
         username: form.username,
         firstName: form.firstName || undefined,
@@ -297,9 +297,9 @@ const UserEditor: React.FC = () => {
       };
 
       if (!isEditMode && form.password) payload.password = form.password;
-      if (isEditMode && form.password) payload.password = form.password; // Nếu nhập pass mới khi edit
+      if (isEditMode && form.password) payload.password = form.password;
 
-      // Upload avatar nếu có
+      // Upload avatar nếu có (Giữ nguyên)
       if (avatarFile) {
         const up = await uploadFile(avatarFile);
         if (up?.file) payload.avatarUrl = up.file;
@@ -317,48 +317,72 @@ const UserEditor: React.FC = () => {
       } else {
         userRes = await accountService.create(payload);
         if (userRes?.success || userRes?.data?._id) {
-          // Lấy ID user mới tạo
           userId = userRes.data?._id || userRes.data?.id;
         }
       }
 
-      // Check kết quả User
       if (!userRes?.success && !userRes?.data) {
         throw new Error(userRes?.message || "Thao tác thất bại");
       }
 
-      // 3. Xử lý cấp Voucher (nếu có chọn)
+      // --- 3. XỬ LÝ CẤP VOUCHER (ĐÃ SỬA ĐỔI) ---
+      let voucherSuccessCount = 0;
       if (selectedVouchers.length > 0 && userId) {
-        const voucherPromises = selectedVouchers.map((voucher) =>
-          accountVoucherService.giveToUser(userId, voucher._id)
+        // Dùng Promise.all để đảm bảo tất cả request chạy xong
+        const results = await Promise.all(
+          selectedVouchers.map((voucher) =>
+            accountVoucherService.giveToUser(userId!, voucher._id)
+          )
         );
-        await Promise.allSettled(voucherPromises);
+
+        // Đếm số lượng thành công (nếu service trả về success: true)
+        voucherSuccessCount = results.filter((r: any) => r.success).length;
       }
 
       notification.showModal(
         "success",
         "Thành công!",
         isEditMode
-          ? "Cập nhật tài khoản và voucher thành công."
+          ? `Cập nhật tài khoản thành công. Đã thêm ${voucherSuccessCount} voucher.`
           : "Tạo tài khoản và cấp voucher thành công."
       );
 
+      // --- 4. CẬP NHẬT LẠI GIAO DIỆN (QUAN TRỌNG) ---
+
+      // Reset ô nhập voucher về rỗng
+      setSelectedVouchers([]);
+
+      // Tải lại danh sách voucher trong ví để hiển thị ngay lập tức
+      if (userId) {
+        try {
+          const accountVoucherRes = await accountVoucherService.get(0, 100, {
+            accountId: userId,
+          });
+          if (accountVoucherRes.success) {
+            setExistingVouchers(accountVoucherRes.data || []);
+          }
+        } catch (refreshErr) {
+          console.error("Không thể tải lại danh sách voucher", refreshErr);
+        }
+      }
+
+      // Reload địa chỉ nếu cần
       try {
         setAddressLoading(true);
-        const addrRes = await addressService.getAll({ accountId: id });
+        const addrRes = await addressService.getAll({ accountId: userId });
         if (addrRes.success) {
           setAddresses(addrRes.data);
         }
-      } catch (err: any) {
-        const errorMessage =
-          err.response?.data?.message || err.message || "Lỗi server";
-        setError(errorMessage);
-        notification.showModal("error", "Lỗi!", errorMessage);
+      } catch (err) {
+        console.error(err);
       } finally {
         setAddressLoading(false);
       }
 
-      navigate("/admin/users"); // Quay về danh sách user
+      // --- 5. ĐIỀU HƯỚNG ---
+      // Nếu bạn muốn ở lại trang để check voucher thì comment dòng này lại.
+      // Nếu vẫn muốn về trang danh sách thì giữ nguyên.
+      // navigate("/admin/users");
     } catch (err: any) {
       const errorMessage =
         err.response?.data?.message || err.message || "Lỗi server";

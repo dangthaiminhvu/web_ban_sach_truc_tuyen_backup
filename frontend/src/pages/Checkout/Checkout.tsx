@@ -5,7 +5,6 @@ import {
   Container,
   Typography,
   TextField,
-  Button,
   Paper,
   Grid,
   Divider,
@@ -15,6 +14,7 @@ import {
   FormControl,
   CircularProgress,
   Alert,
+  MenuItem,
 } from "@mui/material";
 import { User } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
@@ -26,6 +26,10 @@ import { addressService } from "../../services/addressService";
 import type { Order } from "../../types/Order";
 import type { OrderDetail } from "../../types/OrderDetail";
 import type { CartItem } from "../../types/CartItem";
+import type { ShippingMethod } from "../../types/ShippingMethod";
+import type { AccountVoucher } from "../../types/AccountVoucher";
+import { shippingMethodService } from "../../services/shippingMethodService";
+import { accountVoucherService } from "../../services/accountVoucherService";
 
 export default function Checkout() {
   const navigate = useNavigate();
@@ -36,12 +40,25 @@ export default function Checkout() {
   const [phone, setPhone] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [province, setProvince] = useState("");
-  const [deliveryMethod, setDeliveryMethod] = useState("home");
-  const [paymentMethod, setPaymentMethod] = useState<
-    "CASH" | "CREDIT_CARD" | "BANK_TRANSFER"
-  >("CASH");
+
+  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+  const [selectedShippingId, setSelectedShippingId] = useState("");
+  const [shippingFee, setShippingFee] = useState(0);
+
+  // Sửa: Chỉ dùng CASH hoặc BANK_TRANSFER để khớp với Backend
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER">(
+    "CASH"
+  );
+
   const [orderNotes, setOrderNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Voucher state
+  const [userVouchers, setUserVouchers] = useState<AccountVoucher[]>([]);
+  const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(
+    null
+  );
+  const [discountAmount, setDiscountAmount] = useState(0);
 
   // Cart items state
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -49,24 +66,33 @@ export default function Checkout() {
   const [error, setError] = useState<string | null>(null);
   const [hasFetched, setHasFetched] = useState(false);
 
-  // Tạo order tạm từ cart items để hiển thị
   const [tempOrder, setTempOrder] = useState<Order | null>(null);
 
-  // Lấy cart items từ API
+  // 1. Lấy giỏ hàng
   useEffect(() => {
     const fetchCartItems = async () => {
       if (!user) {
         setLoading(false);
         return;
       }
-
       try {
         setLoading(true);
         setError(null);
-
-        // Lấy cart items của user hiện tại
         const response = await cartItemService.getByAccount(user._id);
+        // 1. Lấy danh sách Shipping Methods Active
+        const shipRes = await shippingMethodService.getAll(0, 100, true);
+        setShippingMethods(shipRes.data);
+        if (shipRes.data.length > 0) {
+          setSelectedShippingId(shipRes.data[0]._id);
+          setShippingFee(shipRes.data[0].price);
+        }
 
+        // 2. Lấy danh sách Voucher khả dụng của User
+        const voucherRes = await accountVoucherService.get(0, 100, {
+          accountId: user._id,
+          isUsedUp: false,
+        });
+        setUserVouchers(voucherRes.data || []);
         if (response.success) {
           setCartItems(response.data);
         } else {
@@ -74,52 +100,151 @@ export default function Checkout() {
         }
       } catch (err: any) {
         console.error("Lỗi khi tải giỏ hàng:", err);
-        setError(
-          "Không thể tải giỏ hàng: " +
-            (err.response?.data?.message || err.message)
-        );
+        setError("Không thể tải giỏ hàng");
       } finally {
         setLoading(false);
         setHasFetched(true);
       }
     };
-
     fetchCartItems();
   }, [user]);
 
-  // Tự động chuyển về trang /cart nếu không có sản phẩm (chỉ sau khi đã fetch xong)
+  // 2. Redirect nếu giỏ hàng rỗng
   useEffect(() => {
     if (hasFetched && !loading && cartItems.length === 0 && user) {
       navigate("/cart");
     }
   }, [hasFetched, loading, cartItems.length, user, navigate]);
 
-  // Tính phí vận chuyển (dùng chung với OrderSummary)
-  const calculateShippingFee = (method: string): number => {
-    switch (method) {
-      case "home":
-        return 15000;
-      case "express":
-        return 30000;
-      case "store":
-        return 0;
-      default:
-        return 0;
-    }
-  };
+  // 3. Lấy địa chỉ mặc định
+  useEffect(() => {
+    const fetchDefaultAddress = async () => {
+      if (!user) return;
+      try {
+        const response = await addressService.getAll();
+        if (response.success && response.data.length > 0) {
+          const defaultAddress =
+            response.data.find((addr) => addr.isDefault) || response.data[0];
+          if (defaultAddress) {
+            setFullName(defaultAddress.recipientName);
+            setPhone(defaultAddress.phone);
+            const firstCommaIndex = defaultAddress.address.indexOf(",");
+            if (firstCommaIndex !== -1) {
+              setStreetAddress(
+                defaultAddress.address.substring(0, firstCommaIndex).trim()
+              );
+              setProvince(
+                defaultAddress.address.substring(firstCommaIndex + 1).trim()
+              );
+            } else {
+              setStreetAddress(defaultAddress.address);
+              setProvince("");
+            }
+          }
+        } else {
+          // Fallback user info
+          setFullName(
+            `${user.firstName || ""} ${user.lastName || ""}`.trim() ||
+              user.username ||
+              ""
+          );
+          setPhone(user.phone || "");
+          setStreetAddress(user.address || "");
+        }
+      } catch (err) {
+        // Fallback user info nếu lỗi API
+        setFullName(
+          `${user.firstName || ""} ${user.lastName || ""}`.trim() || ""
+        );
+        setPhone(user.phone || "");
+      }
+    };
+    fetchDefaultAddress();
+  }, [user]);
 
-  // Tính tổng tiền hàng
+  // Helper tính tổng tiền hàng (Subtotal)
   const calculateSubtotal = () => {
     return cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   };
 
+  // 4. Tính toán Discount và TempOrder
+  useEffect(() => {
+    if (cartItems.length > 0 && user) {
+      const subtotal = calculateSubtotal();
+
+      // --- Logic Tính Voucher Mới ---
+      let discount = 0;
+      // Tìm voucher trong danh sách userVouchers dựa trên ID đã chọn từ Dropdown
+      const selectedAccountVoucher = userVouchers.find(
+        (v) => v._id === selectedVoucherId
+      );
+
+      if (selectedAccountVoucher) {
+        // Lấy rule từ populate
+        const voucherRule =
+          (selectedAccountVoucher as any).voucher ||
+          (selectedAccountVoucher as any).voucherId;
+
+        if (voucherRule && subtotal >= (voucherRule.minOrderAmount || 0)) {
+          if (voucherRule.discountType === "PERCENTAGE") {
+            discount = (subtotal * voucherRule.discountValue) / 100;
+            if (voucherRule.maxDiscount && discount > voucherRule.maxDiscount) {
+              discount = voucherRule.maxDiscount;
+            }
+          } else {
+            discount = voucherRule.discountValue;
+          }
+        }
+        if (discount > subtotal) discount = subtotal;
+      }
+      setDiscountAmount(discount);
+
+      // Tính tổng: Subtotal - Discount + Ship (Ship lấy từ State đã set khi chọn radio)
+      const totalAmount = Math.max(0, subtotal - discount + shippingFee);
+
+      setTempOrder({
+        _id: "temp",
+        accountId: user._id,
+        receiverName: fullName,
+        receiverPhone: phone,
+        orderDate: new Date().toISOString(),
+        subTotal: subtotal,
+        discountAmount: discount,
+        shippingFee: shippingFee, // <--- Quan trọng
+        shippingMethodId: selectedShippingId, // <--- Quan trọng
+        totalAmount: totalAmount,
+        status: "PENDING",
+        shippingAddress: `${streetAddress}, ${province}`,
+        paymentMethod: paymentMethod,
+        orderDetails: convertCartItemsToOrderDetails(),
+        // Chỉ để hiển thị mã
+        voucherId: selectedAccountVoucher
+          ? (selectedAccountVoucher as any).voucher?.code ||
+            (selectedAccountVoucher as any).voucherId?.code
+          : undefined,
+      });
+    } else if (!loading) {
+      setTempOrder(null);
+    }
+  }, [
+    cartItems,
+    shippingFee,
+    selectedVoucherId,
+    user,
+    fullName,
+    phone,
+    streetAddress,
+    province,
+    paymentMethod,
+    userVouchers,
+    selectedShippingId,
+  ]);
+
+  // Helper chuyển đổi CartItem -> OrderDetail
   const convertCartItemsToOrderDetails = (): OrderDetail[] => {
     return cartItems
       .filter((item) => {
-        // Lọc các item hợp lệ có bookId
         if (!item || !item.bookId) return false;
-
-        // Kiểm tra bookId có hợp lệ không
         if (typeof item.bookId === "string") return true;
         if (typeof item.bookId === "object" && item.bookId !== null) {
           return !!(item.bookId as any)._id || !!(item.bookId as any).id;
@@ -127,18 +252,15 @@ export default function Checkout() {
         return false;
       })
       .map((item) => {
-        // Xử lý bookId an toàn
         let bookId: string;
         let book: any = undefined;
 
         if (typeof item.bookId === "string") {
           bookId = item.bookId;
         } else if (item.bookId && typeof item.bookId === "object") {
-          // Nếu bookId là object (đã populate)
           bookId = (item.bookId as any)._id || (item.bookId as any).id || "";
           book = item.bookId;
         } else {
-          // Fallback: thử lấy từ item.book nếu có
           bookId = (item.book as any)?._id || "";
           book = item.book;
         }
@@ -150,156 +272,58 @@ export default function Checkout() {
           productTitle: book?.title || "Sản phẩm",
           productImage: book?.coverImageUrl || "",
         };
-
-        // Chỉ thêm _id và book nếu có
-        if (item._id) {
-          orderDetail._id = item._id;
-        }
-        if (book) {
-          orderDetail.book = book;
-        }
-
+        if (item._id) orderDetail._id = item._id;
+        if (book) orderDetail.book = book;
         return orderDetail;
       })
-      .filter((item) => !!item.bookId); // Loại bỏ các item không có bookId hợp lệ
+      .filter((item) => !!item.bookId);
   };
 
-  // Lấy và điền địa chỉ mặc định
-  useEffect(() => {
-    const fetchDefaultAddress = async () => {
-      if (!user) return;
-
-      try {
-        // Lấy danh sách địa chỉ
-        const response = await addressService.getAll();
-
-        if (response.success && response.data.length > 0) {
-          // Tìm địa chỉ mặc định hoặc lấy địa chỉ đầu tiên
-          const defaultAddress =
-            response.data.find((addr) => addr.isDefault) || response.data[0];
-
-          if (defaultAddress) {
-            setFullName(defaultAddress.recipientName);
-            setPhone(defaultAddress.phone);
-
-            // Parse địa chỉ: địa chỉ trước dấu phẩy vào streetAddress, phần sau dấu phẩy vào province
-            const firstCommaIndex = defaultAddress.address.indexOf(",");
-            if (firstCommaIndex !== -1) {
-              // Có dấu phẩy: chia thành hai phần
-              setStreetAddress(
-                defaultAddress.address.substring(0, firstCommaIndex).trim()
-              );
-              setProvince(
-                defaultAddress.address.substring(firstCommaIndex + 1).trim()
-              );
-            } else {
-              // Không có dấu phẩy chỉ set địa chỉ
-              setStreetAddress(defaultAddress.address);
-              setProvince("");
-            }
-          }
-        } else {
-          // Không có địa chỉ nào, user tự điền
-          setFullName(
-            `${user.firstName || ""} ${user.lastName || ""}`.trim() || ""
-          );
-          setPhone(user.phone || "");
-          setStreetAddress(user.address || "");
-        }
-      } catch (err) {
-        console.error("Lỗi khi lấy địa chỉ mặc định:", err);
-        // Fallback: user tự điền nếu có lỗi
-        setFullName(
-          `${user.firstName || ""} ${user.lastName || ""}`.trim() || ""
-        );
-        setPhone(user.phone || "");
-        setStreetAddress(user.address || "");
-      }
-    };
-
-    fetchDefaultAddress();
-  }, [user]);
-
-  // Tính toán order tạm từ cart items để hiển thị, sẽ thay bằng backend tính toán sau
-  useEffect(() => {
-    if (cartItems.length > 0 && user) {
-      const subtotal = calculateSubtotal();
-      const shippingFee = calculateShippingFee(deliveryMethod);
-      const totalAmount = subtotal + shippingFee;
-
-      setTempOrder({
-        _id: "temp",
-        accountId: user._id,
-        receiverName: fullName || user.username || "",
-        receiverPhone: phone || "",
-        orderDate: new Date().toISOString(),
-        subTotal: subtotal,
-        discountAmount: 0,
-        totalAmount,
-        status: "PENDING",
-        shippingAddress: "",
-        paymentMethod: "CASH",
-        orderDetails: convertCartItemsToOrderDetails(),
-      });
-    } else if (!loading) {
-      setTempOrder(null);
-    }
-  }, [user, fullName, cartItems, loading, deliveryMethod]);
-
+  // Xử lý ĐẶT HÀNG
   const handlePlaceOrder = async () => {
-    // Validation
-    if (!fullName.trim()) {
-      alert("Vui lòng nhập họ và tên");
-      return;
-    }
-    if (!phone.trim()) {
-      alert("Vui lòng nhập số điện thoại");
-      return;
-    }
-    if (!streetAddress.trim()) {
-      alert("Vui lòng nhập địa chỉ");
-      return;
-    }
-    if (!province.trim()) {
-      alert("Vui lòng nhập tỉnh/thành phố");
-      return;
-    }
-    if (!user) return;
-    if (!tempOrder) {
-      alert("Vui lòng đợi giỏ hàng tải xong");
-      return;
-    }
-
-    const shippingAddress = `${streetAddress}, ${province}, Vietnam`;
-    // Sử dụng totalAmount từ tempOrder thay vì tính lại
-    const totalAmount = tempOrder.totalAmount;
+    if (!fullName.trim()) return alert("Vui lòng nhập họ và tên");
+    if (!phone.trim()) return alert("Vui lòng nhập số điện thoại");
+    if (!streetAddress.trim()) return alert("Vui lòng nhập địa chỉ");
+    if (!province.trim()) return alert("Vui lòng nhập tỉnh/thành phố");
+    if (!user || !tempOrder) return alert("Vui lòng đợi giỏ hàng tải xong");
 
     setIsSubmitting(true);
     try {
       const orderData = {
         accountId: user._id,
-        totalAmount, // <-- Cẩn thận: Backend sẽ tính lại, nhưng gửi lên cũng được (để tham khảo)
-        status: "PENDING" as const,
+        status: "PENDING", // Lưu ý: Backend TS có thể yêu cầu status khớp chính xác type union
         paymentMethod,
-        shippingAddress, // Đã gộp street + province
-
+        shippingAddress: `${streetAddress}, ${province}, Vietnam`,
         receiverName: fullName.trim(),
         receiverPhone: phone.trim(),
+
+        subTotal: tempOrder.subTotal,
+        discountAmount: discountAmount, // hoặc tempOrder.discountAmount
+        totalAmount: tempOrder.totalAmount,
+
+        note: orderNotes,
+        accountVoucherId: selectedVoucherId,
+        shippingMethodId: selectedShippingId,
+
+        fromCart: true,
 
         orderDetails: convertCartItemsToOrderDetails().map((d) => ({
           bookId: typeof d.bookId === "object" ? d.bookId._id : d.bookId,
           quantity: d.quantity,
-          // price: d.price // Backend sẽ tự lấy giá bìa,
+          price: d.price,
         })),
-        fromCart: true, // Đánh dấu là đặt từ giỏ hàng để backend xóa giỏ
       };
 
       const response = await orderService.create(orderData);
+
       if (response.success) {
-        // Xóa cart items khỏi state (backend đã xóa trong database)
-        setCartItems([]);
+        setCartItems([]); // Xóa giỏ hàng local
         alert("Đặt hàng thành công!");
-        navigate(`/order/${response.data._id}`);
+
+        // Điều hướng đến trang danh sách đơn hàng (Orders.tsx)
+        // Mình sẽ dùng query params để báo cho trang Orders biết vừa có đơn mới
+        navigate("/orders");
+        // Hoặc nếu backend trả về ID: navigate(`/orders?newOrderId=${response.data._id}`);
       } else {
         alert(
           "Đặt hàng thất bại: " + (response.message || "Lỗi không xác định")
@@ -315,50 +339,26 @@ export default function Checkout() {
     }
   };
 
-  const handleVoucherApply = (voucherCode: string) => {
-    // TODO: Xử lý áp dụng mã giảm giá
-    console.log("Áp dụng mã giảm giá:", voucherCode);
-    alert(`Tính năng đang được phát triển`);
-  };
-
-  if (!user) {
+  if (!user)
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Paper sx={{ p: 4, textAlign: "center" }}>
-          <Typography variant="h6" gutterBottom>
-            Vui lòng đăng nhập để thanh toán
-          </Typography>
-          <Button
-            variant="contained"
-            onClick={() => navigate("/login")}
-            sx={{ mt: 2 }}
-          >
-            Đăng nhập
-          </Button>
-        </Paper>
+      <Container>
+        <Paper sx={{ p: 4, textAlign: "center" }}>Vui lòng đăng nhập</Paper>
       </Container>
     );
-  }
-
-  if (loading) {
+  if (loading)
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Container>
         <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
           <CircularProgress />
         </Box>
       </Container>
     );
-  }
-
-  if (error) {
+  if (error)
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
+      <Container>
+        <Alert severity="error">{error}</Alert>
       </Container>
     );
-  }
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -366,7 +366,7 @@ export default function Checkout() {
         {/* Cột trái - Form thông tin */}
         <Grid size={{ xs: 12, md: 8 }}>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            {/* Tài khoản */}
+            {/* 1. Tài khoản */}
             <Paper sx={{ p: 3, borderRadius: "8px" }}>
               <Box
                 sx={{
@@ -386,18 +386,18 @@ export default function Checkout() {
                 <User size={20} color="#757575" />
                 <Box>
                   <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                    {user.firstName && user.lastName
+                    {user.firstName
                       ? `${user.firstName} ${user.lastName}`
                       : user.username}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {user.email || "Chưa có email"}
+                    {user.email}
                   </Typography>
                 </Box>
               </Box>
             </Paper>
 
-            {/* Thông tin giao hàng */}
+            {/* 2. Thông tin giao hàng */}
             <Paper sx={{ p: 3, borderRadius: "8px" }}>
               <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
                 Thông tin giao hàng
@@ -413,19 +413,12 @@ export default function Checkout() {
                   required
                 />
                 <TextField
-                  label="Nhập số điện thoại"
+                  label="Số điện thoại"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   fullWidth
                   size="small"
                   required
-                />
-                <TextField
-                  label="Quốc gia"
-                  value="Vietnam"
-                  fullWidth
-                  size="small"
-                  disabled
                 />
                 <TextField
                   label="Địa chỉ, tên đường"
@@ -436,174 +429,148 @@ export default function Checkout() {
                   required
                 />
                 <TextField
-                  label="Tỉnh/TP, Quận/Huyện, Phường/Xã"
+                  label="Tỉnh/TP, Quận/Huyện"
                   value={province}
                   onChange={(e) => setProvince(e.target.value)}
                   fullWidth
                   size="small"
                   required
-                  placeholder="Ví dụ: Thị trấn Xuân Mai, Huyện Chương Mỹ, Hà Nội"
+                  placeholder="Ví dụ: Hà Nội"
                 />
               </Box>
             </Paper>
 
-            {/* Phương thức giao hàng */}
+            {/* 3. Phương thức vận chuyển (Lấy từ API) */}
             <Paper sx={{ p: 3, borderRadius: "8px" }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
-                Phương thức giao hàng
+              <Typography variant="h6" fontWeight={600} mb={2}>
+                Phương thức vận chuyển
               </Typography>
               <Divider sx={{ mb: 2 }} />
-              <FormControl>
+
+              {/* Xử lý khi chọn shipping method */}
+              <FormControl component="fieldset">
                 <RadioGroup
-                  value={deliveryMethod}
-                  onChange={(e) => setDeliveryMethod(e.target.value)}
-                  sx={{ gap: 1 }}
+                  value={selectedShippingId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedShippingId(id);
+                    const method = shippingMethods.find((s) => s._id === id);
+                    if (method) setShippingFee(method.price); // Cập nhật phí ship ngay khi chọn
+                  }}
                 >
-                  <FormControlLabel
-                    value="home"
-                    control={<Radio />}
-                    label={
-                      <Box>
-                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                          Giao hàng tận nơi
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {calculateShippingFee("home").toLocaleString()}₫
-                        </Typography>
-                      </Box>
-                    }
-                  />
-                  <FormControlLabel
-                    value="express"
-                    control={<Radio />}
-                    label={
-                      <Box>
-                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                          Giao hỏa tốc
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {calculateShippingFee("express").toLocaleString()}₫
-                        </Typography>
-                      </Box>
-                    }
-                  />
-                  <FormControlLabel
-                    value="store"
-                    control={<Radio />}
-                    label={
-                      <Box>
-                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                          Nhận tại cửa hàng
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          Miễn phí
-                        </Typography>
-                      </Box>
-                    }
-                  />
+                  {shippingMethods.map((method) => (
+                    <FormControlLabel
+                      key={method._id}
+                      value={method._id}
+                      control={<Radio />}
+                      label={
+                        <Box>
+                          <Typography fontWeight={500}>
+                            {method.name} - {method.price.toLocaleString()}đ
+                          </Typography>
+                          {method.estimatedDeliveryTime && (
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              ({method.estimatedDeliveryTime})
+                            </Typography>
+                          )}
+                        </Box>
+                      }
+                      sx={{ mb: 1 }}
+                    />
+                  ))}
                 </RadioGroup>
               </FormControl>
-
-              <Divider sx={{ mt: 2, mb: 3.5 }} />
 
               <TextField
                 label="Ghi chú đơn hàng"
-                value={orderNotes}
-                onChange={(e) => setOrderNotes(e.target.value)}
                 fullWidth
                 multiline
-                rows={3}
+                rows={2}
                 size="small"
-                placeholder="Ghi chú cho đơn hàng (tùy chọn)"
+                value={orderNotes}
+                onChange={(e) => setOrderNotes(e.target.value)}
+                sx={{ mt: 2 }}
               />
             </Paper>
 
-            {/* Phương thức thanh toán */}
+            {/* 4. Thanh toán & Voucher */}
             <Paper sx={{ p: 3, borderRadius: "8px" }}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
-                Phương thức thanh toán
+              <Typography variant="h6" fontWeight={600} mb={2}>
+                Thanh toán & Khuyến mãi
               </Typography>
               <Divider sx={{ mb: 2 }} />
-              <FormControl>
-                <RadioGroup
-                  value={paymentMethod}
-                  onChange={(e) =>
-                    setPaymentMethod(
-                      e.target.value as "CASH" | "CREDIT_CARD" | "BANK_TRANSFER"
-                    )
-                  }
-                >
-                  <FormControlLabel
-                    value="CASH"
-                    control={<Radio />}
-                    label={
-                      <Box>
-                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                          Thanh toán khi giao hàng (COD)
-                        </Typography>
-                      </Box>
-                    }
-                  />
-                  <FormControlLabel
-                    value="BANK_TRANSFER"
-                    control={<Radio />}
-                    label={
-                      <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                        Chuyển khoản qua ngân hàng
-                      </Typography>
-                    }
-                  />
-                  <FormControlLabel
-                    value="CREDIT_CARD"
-                    control={<Radio />}
-                    label={
-                      <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                        Chuyển khoản qua QR
-                      </Typography>
-                    }
-                  />
-                </RadioGroup>
-              </FormControl>
-            </Paper>
 
-            {/* Hóa đơn điện tử */}
-            <Paper
-              sx={{
-                p: 3,
-                borderRadius: "8px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                Hóa đơn điện tử
+              {/* THÊM DROPDOWN CHỌN VOUCHER */}
+              <Typography variant="subtitle2" gutterBottom>
+                Chọn Voucher của bạn:
+              </Typography>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                value={selectedVoucherId || ""}
+                onChange={(e) => setSelectedVoucherId(e.target.value || null)}
+                SelectProps={{
+                  displayEmpty: true,
+                }}
+                sx={{ mb: 3 }}
+              >
+                <MenuItem value="">
+                  <Typography color="text.secondary" fontStyle="italic">
+                    -- Không sử dụng voucher --
+                  </Typography>
+                </MenuItem>
+                {userVouchers.map((uv) => {
+                  const v: any = uv.voucher || uv.voucherId;
+                  if (!v) return null;
+                  const isDisabled =
+                    calculateSubtotal() < (v.minOrderAmount || 0);
+                  return (
+                    <MenuItem key={uv._id} value={uv._id} disabled={isDisabled}>
+                      {v.code} - Giảm {v.discountValue}
+                      {v.discountType === "PERCENTAGE" ? "%" : "đ"}
+                      {isDisabled &&
+                        ` (Đơn tối thiểu ${v.minOrderAmount?.toLocaleString()}đ)`}
+                    </MenuItem>
+                  );
+                })}
+              </TextField>
+
+              <Typography variant="subtitle2" gutterBottom>
+                Hình thức thanh toán:
               </Typography>
 
-              <Button
-                variant="text"
-                size="small"
-                sx={{ textTransform: "none" }}
-                onClick={() => {
-                  alert("Chức năng xuất hóa đơn đang được phát triển");
-                }}
+              <RadioGroup
+                row
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value as any)}
               >
-                Yêu cầu xuất &gt;
-              </Button>
+                <FormControlLabel
+                  value="CASH"
+                  control={<Radio />}
+                  label="Tiền mặt (COD)"
+                />
+                <FormControlLabel
+                  value="BANK_TRANSFER"
+                  control={<Radio />}
+                  label="Chuyển khoản (SePay)"
+                />
+              </RadioGroup>
             </Paper>
           </Box>
         </Grid>
 
-        {/* Cột phải - Giỏ hàng và Tóm tắt */}
+        {/* Cột phải - Summary */}
         <Grid size={{ xs: 12, md: 4 }}>
           {tempOrder && (
             <OrderSummary
               order={tempOrder}
-              deliveryMethod={deliveryMethod}
-              showVoucher={true}
+              showVoucher={false}
               showPlaceOrderButton={true}
               onPlaceOrder={handlePlaceOrder}
-              onVoucherApply={handleVoucherApply}
               isSubmitting={isSubmitting}
             />
           )}

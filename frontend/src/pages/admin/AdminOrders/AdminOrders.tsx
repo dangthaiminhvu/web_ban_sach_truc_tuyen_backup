@@ -240,17 +240,7 @@ const AdminOrders: React.FC = () => {
           }[statusFilter] || statusFilter
         }`,
       });
-    if (paymentMethodFilter)
-      filters.push({
-        key: "paymentMethod",
-        label: `PTTT: ${
-          {
-            CASH: "Tiền mặt",
-            CREDIT_CARD: "Thẻ tín dụng",
-            BANK_TRANSFER: "Chuyển khoản",
-          }[paymentMethodFilter] || paymentMethodFilter
-        }`,
-      });
+
     if (accountNameFilter)
       filters.push({
         key: "accountName",
@@ -492,8 +482,6 @@ const AdminOrders: React.FC = () => {
           switch (p.row.paymentMethod) {
             case "CASH":
               return "Tiền mặt";
-            case "CREDIT_CARD":
-              return "Thẻ tín dụng";
             case "BANK_TRANSFER":
               return "Chuyển khoản";
             default:
@@ -698,11 +686,11 @@ const AdminOrders: React.FC = () => {
 
           <Autocomplete
             size="small"
-            options={["CASH", "CREDIT_CARD", "BANK_TRANSFER"] as const}
+            options={["CASH", "BANK_TRANSFER"] as const}
             getOptionLabel={(option) => {
               const labels: Record<string, string> = {
                 CASH: "Tiền mặt",
-                CREDIT_CARD: "Thẻ tín dụng",
+
                 BANK_TRANSFER: "Chuyển khoản ngân hàng",
               };
               return labels[option] || option;

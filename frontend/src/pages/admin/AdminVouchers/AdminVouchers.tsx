@@ -5,6 +5,7 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Divider,
   Drawer,
   TextField,
   Typography,
@@ -718,13 +719,16 @@ const AdminVouchers: React.FC = () => {
           </Box>
 
           <TextField
-            label="Tìm kiếm"
+            label="Tìm kiếm chung"
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
             size="small"
             fullWidth
             sx={{ mb: 2 }}
           />
+
+          <Divider sx={{ mb: 2 }}>Chi tiết</Divider>
+
           <TextField
             label="Mã voucher"
             value={codeFilter}

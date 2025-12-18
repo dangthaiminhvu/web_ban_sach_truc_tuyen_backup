@@ -31,9 +31,16 @@ const OrderSchema = new mongoose.Schema(
     shippingAddress: String,
     paymentMethod: {
       type: String,
-      enum: ["CASH", "CREDIT_CARD", "BANK_TRANSFER"],
+      enum: ["CASH", "BANK_TRANSFER"],
       default: "CASH",
     },
+    shippingMethodId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ShippingMethod",
+    },
+
+    note: { type: String },
+    shippingFee: { type: Number, default: 0 },
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
   },

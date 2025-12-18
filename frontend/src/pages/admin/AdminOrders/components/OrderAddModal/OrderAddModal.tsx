@@ -34,6 +34,8 @@ import { useNotification } from "../../../../../components/common/NotificationMo
 import useDebounce from "../../../../../hooks/useDebounce";
 import { accountVoucherService } from "../../../../../services/accountVoucherService";
 import { addressService } from "../../../../../services/addressService";
+import type { ShippingMethod } from "../../../../../types/ShippingMethod";
+import { shippingMethodService } from "../../../../../services/shippingMethodService";
 
 interface OrderAddModalProps {
   open: boolean;
@@ -54,12 +56,14 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     accountId: string;
     orderDate: string;
     status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELED";
-    paymentMethod: "CASH" | "CREDIT_CARD" | "BANK_TRANSFER";
+    paymentMethod: "CASH" | "BANK_TRANSFER";
     shippingAddress: string;
     orderDetails: OrderDetail[];
     accountVoucherId: string | null;
     receiverName: string;
     receiverPhone: string;
+    shippingMethodId: string;
+    note: string;
   }>({
     accountId: "",
     orderDate: new Date().toISOString(),
@@ -70,11 +74,16 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     accountVoucherId: null,
     receiverName: "",
     receiverPhone: "",
+    shippingMethodId: "",
+    note: "",
   });
 
   const [users, setUsers] = useState<Account[]>([]);
   const [shippingAddresses, setShippingAddresses] = useState<any[]>([]);
   const [userVouchers, setUserVouchers] = useState<AccountVoucher[]>([]);
+  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+
+  const [shippingFee, setShippingFee] = useState(0);
   const { user: currentUser } = useAuth(); // lấy user hiện tại
   const { can } = usePermissions(currentUser ?? undefined);
   const [errors, setErrors] = useState<any>({});
@@ -116,6 +125,8 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     // ----- Giới hạn ký tự -----
     if (formData.shippingAddress?.length > 400)
       errs.shippingAddress = "Không được vượt quá 400 ký tự";
+    if (formData.note?.length > 400)
+      errs.note = "Không được vượt quá 400 ký tự";
 
     // ----- ORDER DETAILS -----
     formData.orderDetails?.forEach((d, index) => {
@@ -159,6 +170,20 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     };
     fetchUsers();
   }, [open, debouncedUserSearch]);
+
+  useEffect(() => {
+    if (!open) return;
+    const fetchShipping = async () => {
+      try {
+        // Lấy danh sách Active để chọn
+        const res = await shippingMethodService.getAll(0, 20, true);
+        setShippingMethods(res.data);
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    fetchShipping();
+  }, [open]);
 
   useEffect(() => {
     if (!formData.accountId) {
@@ -234,6 +259,8 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
         accountVoucherId: null,
         receiverName: "",
         receiverPhone: "",
+        shippingMethodId: "",
+        note: "",
       });
       return;
     }
@@ -253,6 +280,11 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       status: editData.status || "PENDING",
       paymentMethod: editData.paymentMethod || "CASH",
       shippingAddress: editData.shippingAddress || "",
+      shippingMethodId: editData.shippingMethodId
+        ? typeof editData.shippingMethodId === "object"
+          ? editData.shippingMethodId._id
+          : editData.shippingMethodId
+        : "",
 
       orderDetails:
         editData?.orderDetails?.map((d) => ({
@@ -265,11 +297,12 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
           productTitle: d.productTitle || (d.book as any)?.title || "",
           productImage: d.productImage || (d.book as any)?.coverImageUrl || "",
         })) || [],
-      // ------------------------------------
 
       accountVoucherId: null,
+      note: editData.note || "",
     });
   }, [editData, users]);
+
   const handleRemoveDetail = (detail: OrderDetail) => {
     setFormData((prev) => ({
       ...prev,
@@ -358,6 +391,8 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
           price: d.price,
         })),
         fromCart: false,
+        shippingMethodId: formData.shippingMethodId,
+        note: formData.note,
       };
 
       if (orderId) {
@@ -427,7 +462,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     estimatedDiscount = subTotalCalculated;
   }
 
-  const estimatedTotal = subTotalCalculated - estimatedDiscount;
+  const estimatedTotal = subTotalCalculated - estimatedDiscount + shippingFee;
 
   return (
     <Dialog
@@ -495,6 +530,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               isOptionEqualToValue={(option, value) => option._id === value._id}
             />
           </Grid>
+
           <Grid size={6}>
             <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
               <DateTimePicker
@@ -515,6 +551,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               />
             </LocalizationProvider>
           </Grid>
+
           <Grid size={6}>
             <TextField
               select
@@ -541,6 +578,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               ))}
             </TextField>
           </Grid>
+
           <Grid size={6}>
             <TextField
               select
@@ -555,7 +593,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               <MenuItem value="">== Chọn phương thức thanh toán ==</MenuItem>
               {[
                 { value: "CASH", label: "Tiền mặt" },
-                { value: "CREDIT_CARD", label: "Thẻ tín dụng" },
+
                 { value: "BANK_TRANSFER", label: "Chuyển khoản ngân hàng" },
               ].map((s) => (
                 <MenuItem key={s.value} value={s.value}>
@@ -564,6 +602,53 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               ))}
             </TextField>
           </Grid>
+
+          <Grid size={6}>
+            <TextField
+              select
+              label="Phương thức vận chuyển"
+              fullWidth
+              value={formData.shippingMethodId}
+              onChange={(e) => {
+                const selectedId = e.target.value;
+                const method = shippingMethods.find(
+                  (s) => s._id === selectedId
+                );
+
+                setFormData((prev) => ({
+                  ...prev,
+                  shippingMethodId: selectedId,
+                }));
+
+                // Cập nhật phí ship để tính tổng tiền
+                if (method) setShippingFee(method.price);
+                else setShippingFee(0);
+              }}
+            >
+              {shippingMethods.map((option) => (
+                <MenuItem key={option._id} value={option._id}>
+                  {option.name} - {option.price.toLocaleString()}đ
+                </MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+
+          {/* --- THÊM Ô NHẬP GHI CHÚ --- */}
+          <Grid size={12}>
+            <TextField
+              label="Ghi chú đơn hàng"
+              name="note"
+              value={formData.note}
+              onChange={handleChange}
+              fullWidth
+              multiline
+              rows={2}
+              placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao..."
+              error={!!errors.not}
+              helperText={errors.note}
+            />
+          </Grid>
+
           <Grid size={12}>
             <Autocomplete
               freeSolo
@@ -574,7 +659,6 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                   ? option
                   : `${option.address} - ${option.recipientName} (${option.phone})`
               }
-              // --- [LOGIC TỰ ĐỘNG ĐIỀN Ở ĐÂY] ---
               onChange={(_, newValue: any) => {
                 // Trường hợp 1: Chọn từ danh sách có sẵn (Object)
                 if (newValue && typeof newValue === "object") {
@@ -601,7 +685,6 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                   }));
                 }
               }}
-              // -----------------------------------
               inputValue={formData.shippingAddress}
               onInputChange={(_, newInputValue) => {
                 setFormData((prev) => ({
@@ -844,6 +927,20 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                   </Typography>
                   <Typography variant="body2" fontWeight="bold">
                     -{estimatedDiscount.toLocaleString()} đ
+                  </Typography>
+                </Stack>
+              )}
+
+              {/* --- HIỂN THỊ PHÍ SHIP --- */}
+              {shippingFee > 0 && (
+                <Stack
+                  direction="row"
+                  justifyContent="space-between"
+                  sx={{ mt: 1, color: "text.secondary" }}
+                >
+                  <Typography variant="body2">Phí vận chuyển:</Typography>
+                  <Typography variant="body2" fontWeight="bold">
+                    +{shippingFee.toLocaleString()} đ
                   </Typography>
                 </Stack>
               )}

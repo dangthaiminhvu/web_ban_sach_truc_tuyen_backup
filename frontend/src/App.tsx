@@ -91,6 +91,7 @@ import AdminDistributor from "./pages/admin/AdminCompanies/AdminDistributors/Adm
 // Quản lý đơn hàng
 import AdminOrders from "./pages/admin/AdminOrders/AdminOrders.tsx"; // Danh sách đơn hàng
 import AdminCarts from "./pages/admin/AdminCarts/AdminCarts.tsx"; // Danh sách hàng xem trước
+import AdminShippingMethods from "./pages/admin/AdminShippingMethods/AdminShippingMethods.tsx"; //
 
 // Quản lý thanh toán & khuyến mãi
 import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
@@ -126,6 +127,7 @@ import UserTrash from "./pages/admin/AdminUsers/components/UserTrash/UserTrash.t
 import VoucherTrash from "./pages/admin/AdminVouchers/components/VoucherTrash/VoucherTrash.tsx";
 import RoleTrash from "./pages/admin/Settings/components/RoleTrash/RoleTrash.tsx";
 import UserEditor from "./pages/admin/AdminUsers/components/UserEditor/UserEditor.tsx";
+import ShippingMethodTrash from "./pages/admin/AdminShippingMethods/components/ShippingMethodTrash/ShippingMethodTrash.tsx";
 
 const App = () => {
   // Lấy user từ localStorage
@@ -323,6 +325,14 @@ const App = () => {
               <Route path="orders" element={<AdminOrders />} />
               <Route path="orders/trash" element={<OrderTrash />} />
               <Route path="carts" element={<AdminCarts />} />
+              <Route
+                path="shipping-methods"
+                element={<AdminShippingMethods />}
+              />
+              <Route
+                path="shipping-methods/trash"
+                element={<ShippingMethodTrash />}
+              />
 
               {/* Quản lý thanh toán & khuyến mãi */}
               <Route path="payments" element={<AdminPayments />} />

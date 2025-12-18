@@ -4,6 +4,7 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Divider,
   Drawer,
   TextField,
   Typography,
@@ -44,6 +45,7 @@ const resources = [
   "distributors",
   "orders",
   "carts",
+  "shipping-methods",
   "payments",
   "promotions",
   "vouchers",
@@ -397,6 +399,9 @@ const Roles: React.FC = () => {
             fullWidth
             sx={{ mb: 2 }}
           />
+
+          <Divider sx={{ mb: 2 }}>Chi tiết</Divider>
+
           <TextField
             label="Tên Role"
             value={nameFilter}

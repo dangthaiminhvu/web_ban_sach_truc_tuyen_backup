@@ -14,6 +14,7 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Divider,
   Drawer,
   IconButton,
   TextField,
@@ -633,6 +634,9 @@ const UserTrash: React.FC = () => {
             fullWidth
             sx={{ mb: 2 }}
           />
+
+          <Divider sx={{ mb: 2 }}>Chi tiết</Divider>
+
           <TextField
             label="Username"
             value={usernameFilter}

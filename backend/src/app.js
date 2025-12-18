@@ -75,6 +75,8 @@ import reviewRoutes from "./routes/reviews.js";
 import roleRoutes from "./routes/roles.js";
 import logRoutes from "./routes/logs.js";
 import dashboardRoutes from "./routes/dashboard.js";
+import paymentRoutes from "./routes/payments.js";
+import shippingMethodRoutes from "./routes/shippingMethod.js";
 import cloudinaryAssetsRoutes from "./routes/cloudinaryAssets.js";
 import addressRoutes from "./routes/addresses.js";
 
@@ -103,6 +105,8 @@ app.use("/api/roles", roleRoutes);
 app.use("/api/logs", logRoutes);
 app.use("/api/dashboards", dashboardRoutes);
 app.use("/api/cloudinary", cloudinaryAssetsRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/shipping-methods", shippingMethodRoutes);
 app.use("/api/addresses", addressRoutes);
 
 app.get("/", (req, res) => {
@@ -114,9 +118,9 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: "Internal Server Error" });
 });
 
-app.use((req, res) => {
-  res.status(404).json({ success: false, message: "Route không tồn tại" });
-});
+// app.use((req, res) => {
+//   res.status(404).json({ success: false, message: "Route không tồn tại" });
+// });
 
 // Connect MongoDB
 mongoose

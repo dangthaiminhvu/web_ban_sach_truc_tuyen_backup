@@ -206,7 +206,7 @@ router.post(
       const updatedVoucher = await Voucher.findOneAndUpdate(
         {
           _id: voucherId,
-          $expr: { $lt: ["$usedCount", "$usageLimit"] },
+          $expr: { $lt: ["$usedCount", "$quantity"] },
         },
         { $inc: { usedCount: 1 } },
         { new: true }
@@ -293,7 +293,12 @@ router.post("/", verifyToken, async (req, res) => {
     }
 
     // 2. Kiểm tra người dùng đã lưu voucher này chưa
-    const existingSave = await AccountVoucher.findOne({ accountId, voucherId });
+    const existingSave = await AccountVoucher.findOne({
+      accountId: userId,
+      voucherId,
+      // Thêm dòng này để tìm cả voucher đã dùng rồi (tránh việc hook tự thêm false)
+      isUsedUp: { $in: [true, false] },
+    });
     if (existingSave) {
       return res
         .status(400)
