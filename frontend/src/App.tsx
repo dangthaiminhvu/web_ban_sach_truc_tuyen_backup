@@ -27,7 +27,8 @@ import ForgotPassword from "./pages/auth/ForgotPassword/ForgotPassword.tsx"; // 
 import Account from "./pages/Account/Account.tsx"; // Tài khoản người dùng
 import AccountOrders from "./pages/Account/AccountOrders.tsx"; // Đơn hàng của tôi
 import AddedBooks from "./pages/AddedBooks/AddedBooks.tsx"; // Sách đã đăng bán
-import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã giảm giá
+import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã sàn
+import MyCoupons from "./pages/MyCoupons/MyCoupons.tsx"; // Mã của tôi
 
 // Info & Policies
 import Contact from "./pages/Contact/Contact.tsx"; // Liên hệ
@@ -239,6 +240,8 @@ const App = () => {
               <Route path="/account/orders" element={<AccountOrders />} />
               <Route path="/added-Books" element={<AddedBooks />} />
               <Route path="/coupons" element={<Coupons />} />
+              <Route path="/coupons/platform" element={<Coupons />} />
+              <Route path="/coupons/my-coupons" element={<MyCoupons />} />
 
               {/* Info & Policies */}
               <Route path="/contact" element={<Contact />} />

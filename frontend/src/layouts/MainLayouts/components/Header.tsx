@@ -55,7 +55,7 @@ function buildPaths(
   }));
 }
 
-type MenuType = "about" | "products" | "activities" | "reviews" | "news" | null;
+type MenuType = "about" | "products" | "activities" | "reviews" | "news" | "coupons" | null;
 
 interface NestedMenuItemProps {
   item: BookTypeTree;
@@ -557,6 +557,7 @@ export default function Header(): JSX.Element {
                 to="/coupons"
                 color="inherit"
                 sx={navButtonSx}
+                onMouseEnter={(e) => handleOpenMenuHover(e, "coupons")}
               >
                 Mã giảm giá
               </Button>
@@ -798,6 +799,25 @@ export default function Header(): JSX.Element {
                         Tuyển dụng
                       </MenuItem>,
                     ]}
+
+                    {menuType === "coupons" && [
+                    <MenuItem
+                      key="platform-coupons"
+                      component={Link}
+                      to="/coupons/platform"
+                      onClick={handleCloseMenu}
+                    >
+                      Vouchers sàn
+                    </MenuItem>,
+                    <MenuItem
+                      key="my-coupons"
+                      component={Link}
+                      to="/coupons/my-coupons"
+                      onClick={handleCloseMenu}
+                    >
+                      Vouchers của tôi
+                    </MenuItem>,
+                  ]}
                   </MenuList>
                 </ClickAwayListener>
               </Paper>
