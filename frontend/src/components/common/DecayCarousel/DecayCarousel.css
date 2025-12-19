@@ -13,6 +13,7 @@
   opacity: 1;
   transform: scale(1);
   z-index: 2;
+  transform: scale(1) translateX(200px);
 }
 
 .mySwiper .swiper-slide {
