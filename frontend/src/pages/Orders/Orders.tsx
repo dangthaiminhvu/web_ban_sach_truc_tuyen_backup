@@ -17,7 +17,6 @@ import OrderInfo from "../../components/common/OrderInfo/OrderInfo";
 import OrderSummary from "../../components/common/OrderSummary/OrderSummary";
 import { useNavigate } from "react-router-dom";
 
-
 export default function Orders() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
@@ -29,6 +28,7 @@ export default function Orders() {
 
   // Lấy danh sách đơn hàng
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
     const fetchOrders = async () => {
       try {
         setLoading(true);
@@ -76,26 +76,25 @@ export default function Orders() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Box sx={{ mb: 3, display: "flex", alignItems: "center", gap: 2 }}>
-
-      <Button
-        startIcon={<ArrowLeft />}
-        onClick={() => navigate("/account/orders")}
-        sx={{
-          textTransform: "none",
-          color: "text.secondary",
-          "&:hover": {
-            backgroundColor: "action.hover",
-          },
-        }}
-      >
-        Quay lại
-      </Button>
-      <Typography
-        variant="h5"
-        sx={{ fontWeight: 600, color: "text.primary" }}
-      >
-        Tra cứu đơn hàng
-      </Typography>
+        <Button
+          startIcon={<ArrowLeft />}
+          onClick={() => navigate("/account/orders")}
+          sx={{
+            textTransform: "none",
+            color: "text.secondary",
+            "&:hover": {
+              backgroundColor: "action.hover",
+            },
+          }}
+        >
+          Quay lại
+        </Button>
+        <Typography
+          variant="h5"
+          sx={{ fontWeight: 600, color: "text.primary" }}
+        >
+          Tra cứu đơn hàng
+        </Typography>
       </Box>
       {/* Thanh tìm kiếm */}
       <Box sx={{ mb: 3 }}>
@@ -109,7 +108,7 @@ export default function Orders() {
               input: {
                 style: {
                   height: "40px",
-                }
+                },
               },
             }}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -122,7 +121,7 @@ export default function Orders() {
               flex: 1, // cho phép input chiếm toàn bộ không gian còn lại
               "& .MuiOutlinedInput-root": {
                 borderRadius: "8px",
-              }
+              },
             }}
           />
           <Button
@@ -139,7 +138,13 @@ export default function Orders() {
               },
             }}
           >
-            <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, marginRight: "-10px" }}>
+            <Box
+              component="span"
+              sx={{
+                display: { xs: "none", sm: "inline" },
+                marginRight: "-10px",
+              }}
+            >
               Tìm kiếm
             </Box>
           </Button>

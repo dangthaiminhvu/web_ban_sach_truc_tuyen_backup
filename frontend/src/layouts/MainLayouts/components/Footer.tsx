@@ -363,7 +363,7 @@ const Footer = () => {
               </MuiLink>
               <MuiLink
                 component={Link}
-                to="/search-orders"
+                to="/orders"
                 color="inherit"
                 underline="hover"
                 display="block"

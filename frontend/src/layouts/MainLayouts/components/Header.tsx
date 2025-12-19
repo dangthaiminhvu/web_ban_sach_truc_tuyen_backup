@@ -369,7 +369,7 @@ export default function Header(): JSX.Element {
             )}
             {/* 3 nút icon (Notifications, Cart, Account) */}
             <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
-              <IconButton color="inherit" component={Link} to="/notifications">
+              <IconButton color="inherit" component={Link} to="/orders">
                 <Notifications />
               </IconButton>
             </Grid>

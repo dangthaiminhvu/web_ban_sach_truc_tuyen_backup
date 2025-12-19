@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute.tsx";
 
 // Layouts
@@ -26,7 +26,6 @@ import ForgotPassword from "./pages/auth/ForgotPassword/ForgotPassword.tsx"; // 
 // Account & User
 import Account from "./pages/Account/Account.tsx"; // Tài khoản người dùng
 import AccountOrders from "./pages/Account/AccountOrders.tsx"; // Đơn hàng của tôi
-import Notifications from "./pages/Notifications/Notifications.tsx"; // Thông báo
 import AddedBooks from "./pages/AddedBooks/AddedBooks.tsx"; // Sách đã đăng bán
 import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã giảm giá
 
@@ -238,7 +237,6 @@ const App = () => {
               {/* Account & User */}
               <Route path="/account" element={<Account />} />
               <Route path="/account/orders" element={<AccountOrders />} />
-              <Route path="/notifications" element={<Notifications />} />
               <Route path="/added-Books" element={<AddedBooks />} />
               <Route path="/coupons" element={<Coupons />} />
 
