@@ -294,7 +294,7 @@ router.post("/", verifyToken, async (req, res) => {
 
     // 2. Kiểm tra người dùng đã lưu voucher này chưa
     const existingSave = await AccountVoucher.findOne({
-      accountId: userId,
+      accountId,
       voucherId,
       // Thêm dòng này để tìm cả voucher đã dùng rồi (tránh việc hook tự thêm false)
       isUsedUp: { $in: [true, false] },
@@ -317,7 +317,7 @@ router.post("/", verifyToken, async (req, res) => {
       {
         $inc: { quantity: -1, usedCount: 1 }, // Trừ 1 vào kho tổng khi có người lưu
       },
-      { new: true, session } // Nên dùng session nếu bạn đã cấu hình transaction
+      { new: true } // Nên dùng session nếu bạn đã cấu hình transaction
     );
 
     if (!updatedVoucher) {
