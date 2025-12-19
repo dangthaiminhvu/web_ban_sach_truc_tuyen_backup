@@ -327,472 +327,484 @@ export default function Header(): JSX.Element {
   };
 
   return (
-    <AppBar
-      position="static"
-      color="inherit"
-      elevation={0}
-      sx={{
-        borderBottom: "1px solid #ddd",
-        bgcolor: "white",
-        color: "black",
-      }}
-    >
-      {/* --- Thanh trên cùng (logo, search, icons) --- */}
-      <Container maxWidth="lg">
-        <Toolbar disableGutters sx={{ width: "100%" }}>
-          <Grid
-            container
-            spacing={1}
-            alignItems="center"
-            sx={{ width: "100%" }}
-          >
-            {/* Logo (2 cột) */}
-            <Grid size={2}>
-              <Logo variant="dark" height={56} widthRatio={0.8} />
-            </Grid>
-            {/* Thanh tìm kiếm */}
-            <Grid size={currentUser && can("admin_panel", "read") ? 7.5 : 8}>
-              <SearchBar />
-            </Grid>
-            {/* Nút Admin / Manager (chỉ hiện khi có role) */}
-            {currentUser && can("admin_panel", "read") && (
+    <>
+      <AppBar
+        position="static"
+        color="inherit"
+        elevation={0}
+        sx={{ bgcolor: "white", color: "black" }}
+      >
+        <Container maxWidth="lg">
+          <Toolbar disableGutters sx={{ width: "100%" }}>
+            <Grid
+              container
+              spacing={1}
+              alignItems="center"
+              sx={{ width: "100%" }}
+            >
+              {/* Logo (2 cột) */}
+              <Grid size={2}>
+                <Logo variant="dark" height={56} widthRatio={0.8} />
+              </Grid>
+              {/* Thanh tìm kiếm */}
+              <Grid size={currentUser && can("admin_panel", "read") ? 7.5 : 8}>
+                <SearchBar />
+              </Grid>
+              {/* Nút Admin / Manager (chỉ hiện khi có role) */}
+              {currentUser && can("admin_panel", "read") && (
+                <Grid
+                  size={0.5}
+                  sx={{ display: "flex", justifyContent: "center" }}
+                >
+                  <Tooltip title="Admin / Manager">
+                    <IconButton color="primary" component={Link} to="/admin">
+                      <ShieldIcon fontSize="medium" />
+                    </IconButton>
+                  </Tooltip>
+                </Grid>
+              )}
+              {/* 3 nút icon (Notifications, Cart, Account) */}
               <Grid
                 size={0.5}
                 sx={{ display: "flex", justifyContent: "center" }}
               >
-                <Tooltip title="Admin / Manager">
-                  <IconButton color="primary" component={Link} to="/admin">
-                    <ShieldIcon fontSize="medium" />
-                  </IconButton>
-                </Tooltip>
+                <IconButton color="inherit" component={Link} to="/orders">
+                  <Notifications />
+                </IconButton>
               </Grid>
-            )}
-            {/* 3 nút icon (Notifications, Cart, Account) */}
-            <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
-              <IconButton color="inherit" component={Link} to="/orders">
-                <Notifications />
-              </IconButton>
-            </Grid>
-            {/* Giỏ hàng: Badge nhỏ + Căn giữa */}
-            <Grid size={0.5} sx={{ display: "flex", justifyContent: "center" }}>
-              <IconButton color="inherit" component={Link} to="/cart">
-                <Badge
-                  badgeContent={cartCount}
-                  color="error"
-                  // showZero={true} // Bỏ dòng này đi để nếu = 0 thì nó tự ẩn cho gọn
-                  sx={{
-                    "& .MuiBadge-badge": {
-                      // 1. Chỉnh kích thước nhỏ lại
-                      fontSize: "0.8rem", // Cỡ chữ bé
-                      height: 18, // Chiều cao chấm đỏ
-                      minWidth: 18, // Chiều rộng tối thiểu
-                      padding: "0 2px", // Padding gọn lại
-
-                      // 2. Căn giữa bên trên (như yêu cầu cũ)
-                      right: "50%",
-                      top: -2,
-                      transform: "translate(50%, -50%)",
-
-                      // 3. Viền trắng nhỏ xung quanh số cho nổi (tùy chọn)
-                      border: `1px solid ${theme.palette.background.paper}`,
-                    },
-                  }}
-                >
-                  <ShoppingCartCheckoutOutlined />
-                </Badge>
-              </IconButton>
-            </Grid>
-
-            {/* Account */}
-            <Grid size={1} sx={{ display: "flex", justifyContent: "center" }}>
-              <IconButton
-                color="inherit"
-                component={Link}
-                to="/account"
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 0.5,
-                  padding: "4px 8px",
-                  borderRadius: 1,
-                }}
+              {/* Giỏ hàng: Badge nhỏ + Căn giữa */}
+              <Grid
+                size={0.5}
+                sx={{ display: "flex", justifyContent: "center" }}
               >
-                {currentUser ? (
-                  <Avatar
-                    // SỬA LỖI: Đổi .avatar thành .avatarUrl (theo đúng dữ liệu bạn gửi)
-                    src={currentUser.avatarUrl}
-                    alt={currentUser.username}
-                    sx={{ width: 24, height: 24, fontSize: "0.8rem" }}
-                  >
-                    {currentUser.username?.charAt(0).toUpperCase()}
-                  </Avatar>
-                ) : (
-                  <AccountCircle />
-                )}
-
-                {currentUser && (
-                  <Typography
-                    variant="caption"
+                <IconButton color="inherit" component={Link} to="/cart">
+                  <Badge
+                    badgeContent={cartCount}
+                    color="error"
+                    // showZero={true} // Bỏ dòng này đi để nếu = 0 thì nó tự ẩn cho gọn
                     sx={{
-                      fontSize: "0.65rem",
-                      lineHeight: 1,
-                      fontWeight: 500,
-                      maxWidth: "80px",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
+                      "& .MuiBadge-badge": {
+                        // 1. Chỉnh kích thước nhỏ lại
+                        fontSize: "0.8rem", // Cỡ chữ bé
+                        height: 18, // Chiều cao chấm đỏ
+                        minWidth: 18, // Chiều rộng tối thiểu
+                        padding: "0 2px", // Padding gọn lại
+
+                        // 2. Căn giữa bên trên (như yêu cầu cũ)
+                        right: "50%",
+                        top: -2,
+                        transform: "translate(50%, -50%)",
+
+                        // 3. Viền trắng nhỏ xung quanh số cho nổi (tùy chọn)
+                        border: `1px solid ${theme.palette.background.paper}`,
+                      },
                     }}
                   >
-                    {currentUser.username}
-                  </Typography>
-                )}
-              </IconButton>
-            </Grid>
-          </Grid>
-        </Toolbar>
-      </Container>
+                    <ShoppingCartCheckoutOutlined />
+                  </Badge>
+                </IconButton>
+              </Grid>
 
-      {/* --- Thanh menu phụ --- */}
-      <Box
+              {/* Account */}
+              <Grid size={1} sx={{ display: "flex", justifyContent: "center" }}>
+                <IconButton
+                  color="inherit"
+                  component={Link}
+                  to="/account"
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 0.5,
+                    padding: "4px 8px",
+                    borderRadius: 1,
+                  }}
+                >
+                  {currentUser ? (
+                    <Avatar
+                      // SỬA LỖI: Đổi .avatar thành .avatarUrl (theo đúng dữ liệu bạn gửi)
+                      src={currentUser.avatarUrl}
+                      alt={currentUser.username}
+                      sx={{ width: 24, height: 24, fontSize: "0.8rem" }}
+                    >
+                      {currentUser.username?.charAt(0).toUpperCase()}
+                    </Avatar>
+                  ) : (
+                    <AccountCircle />
+                  )}
+
+                  {currentUser && (
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontSize: "0.65rem",
+                        lineHeight: 1,
+                        fontWeight: 500,
+                        maxWidth: "80px",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {currentUser.username}
+                    </Typography>
+                  )}
+                </IconButton>
+              </Grid>
+            </Grid>
+          </Toolbar>
+        </Container>
+      </AppBar>
+      <AppBar
+        position="sticky"
+        elevation={0}
         sx={{
-          bgcolor: theme.palette.primary.main,
-          py: 1,
-          overflow: "visible",
+          top: 0,
+          zIndex: theme.zIndex.appBar,
+          bgcolor: theme.palette.green[800],
         }}
       >
-        <Container
-          maxWidth="lg"
+        {/* --- Thanh menu phụ --- */}
+        <Box
           sx={{
-            display: "flex",
-            justifyContent: "center",
-            gap: 3,
+            bgcolor: theme.palette.green[800],
+            py: 1,
+            overflow: "visible",
           }}
         >
-          {/* Sản phẩm */}
-          <Grow in={buttonsVisible[0]} timeout={500}>
-            <Button
-              component={Link}
-              to="/products"
-              color="inherit"
-              endIcon={<ArrowDropDown />}
-              onMouseEnter={(e) => handleOpenMenuHover(e, "products")}
-              onMouseLeave={() => handleCloseMenuDelayed()}
-              sx={navButtonSx}
-            >
-              Sản phẩm
-            </Button>
-          </Grow>
-
-          {/* Điểm sách */}
-          <Grow in={buttonsVisible[1]} timeout={500}>
-            <Button
-              color="inherit"
-              endIcon={<ArrowDropDown />}
-              onClick={(e) => handleOpenMenu(e, "reviews")}
-              onMouseEnter={(e) => handleOpenMenuHover(e, "reviews")}
-              onMouseLeave={() => handleCloseMenuDelayed()}
-              sx={navButtonSx}
-            >
-              Điểm sách
-            </Button>
-          </Grow>
-
-          {/* Về chúng tôi */}
-          <Grow in={buttonsVisible[2]} timeout={500}>
-            <Button
-              color="inherit"
-              endIcon={<ArrowDropDown />}
-              onClick={(e) => handleOpenMenu(e, "about")}
-              onMouseEnter={(e) => handleOpenMenuHover(e, "about")}
-              onMouseLeave={() => handleCloseMenuDelayed()}
-              sx={navButtonSx}
-            >
-              Về chúng tôi
-            </Button>
-          </Grow>
-
-          {/* Hoạt động */}
-          <Grow in={buttonsVisible[3]} timeout={500}>
-            <Button
-              color="inherit"
-              endIcon={<ArrowDropDown />}
-              onClick={(e) => handleOpenMenu(e, "activities")}
-              onMouseEnter={(e) => handleOpenMenuHover(e, "activities")}
-              onMouseLeave={() => handleCloseMenuDelayed()}
-              sx={navButtonSx}
-            >
-              Hoạt động
-            </Button>
-          </Grow>
-
-          {/* Tin tức */}
-          <Grow in={buttonsVisible[4]} timeout={500}>
-            <Button
-              color="inherit"
-              endIcon={<ArrowDropDown />}
-              onClick={(e) => handleOpenMenu(e, "news")}
-              onMouseEnter={(e) => handleOpenMenuHover(e, "news")}
-              onMouseLeave={() => handleCloseMenuDelayed()}
-              sx={navButtonSx}
-            >
-              Tin tức
-            </Button>
-          </Grow>
-
-          {/* Mã giảm giá */}
-          <Grow in={buttonsVisible[5]} timeout={500}>
-            <Button
-              component={Link}
-              to="/coupons"
-              color="inherit"
-              sx={navButtonSx}
-            >
-              Mã giảm giá
-            </Button>
-          </Grow>
-
-          {/* Liên hệ */}
-          <Grow in={buttonsVisible[6]} timeout={500}>
-            <Button
-              component={Link}
-              to="/contact"
-              color="inherit"
-              sx={navButtonSx}
-            >
-              Liên hệ
-            </Button>
-          </Grow>
-        </Container>
-      </Box>
-
-      {/* --- Dropdown menu --- */}
-      <Popper
-        open={Boolean(anchorEl)}
-        anchorEl={anchorEl}
-        role={undefined}
-        placement="bottom-start"
-        transition
-      >
-        {({ TransitionProps }) => (
-          <Grow
-            {...TransitionProps}
-            style={{
-              transformOrigin: "left top",
+          <Container
+            maxWidth="lg"
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              gap: 3,
             }}
           >
-            <Paper
-              onMouseEnter={() => {
-                if (closeTimer.current) {
-                  window.clearTimeout(closeTimer.current);
-                  closeTimer.current = null;
-                }
-              }}
-              onMouseLeave={() => handleCloseMenuDelayed()}
-              sx={{
-                width: 200,
-                minWidth: 200,
-                maxWidth: 200,
-                boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
-                borderRadius: 0,
-                mt: 1,
-                overflow: "hidden",
-                border: "none",
-                "& .MuiMenuItem-root": {
-                  color: "rgba(0,0,0,0.87)",
-                  width: "100%",
-                  justifyContent: "flex-start",
-                  borderRadius: 0,
-                  position: "relative",
-                  overflow: "hidden",
-                  paddingLeft: 2,
-                  paddingRight: 2,
-                  transition:
-                    "background-size 300ms cubic-bezier(0.2,0.8,0.2,1), color 300ms cubic-bezier(0.2,0.8,0.2,1)",
-                  zIndex: 1,
+            {/* Sản phẩm */}
+            <Grow in={buttonsVisible[0]} timeout={500}>
+              <Button
+                component={Link}
+                to="/products"
+                color="inherit"
+                endIcon={<ArrowDropDown />}
+                onMouseEnter={(e) => handleOpenMenuHover(e, "products")}
+                onMouseLeave={() => handleCloseMenuDelayed()}
+                sx={navButtonSx}
+              >
+                Sản phẩm
+              </Button>
+            </Grow>
 
-                  // background gradient dùng làm "overlay" (bắt đầu từ dưới với height 0)
-                  backgroundImage: `linear-gradient(${theme.palette.primary.main}, ${theme.palette.primary.main})`,
-                  backgroundRepeat: "no-repeat",
-                  backgroundSize: "100% 0%", // 0% chiều cao = chưa hiển thị
-                  backgroundPosition: "bottom", // bắt đầu từ dưới
+            {/* Điểm sách */}
+            <Grow in={buttonsVisible[1]} timeout={500}>
+              <Button
+                color="inherit"
+                endIcon={<ArrowDropDown />}
+                onClick={(e) => handleOpenMenu(e, "reviews")}
+                onMouseEnter={(e) => handleOpenMenuHover(e, "reviews")}
+                onMouseLeave={() => handleCloseMenuDelayed()}
+                sx={navButtonSx}
+              >
+                Điểm sách
+              </Button>
+            </Grow>
 
-                  // đảm bảo các phần tử con sẽ kế thừa màu; không đặt z-index phức tạp
-                  "& .MuiListItemText-root, & .MuiTypography-root, & a, & span, & .MuiListItemIcon-root, & .MuiSvgIcon-root":
-                    {
-                      color: "inherit",
-                      WebkitTextFillColor: "inherit",
-                      transition:
-                        "color 300ms cubic-bezier(0.2,0.8,0.2,1) !important",
-                      transitionDelay: "0ms",
-                      opacity: 1,
-                      visibility: "visible",
-                      mixBlendMode: "normal",
-                    },
+            {/* Về chúng tôi */}
+            <Grow in={buttonsVisible[2]} timeout={500}>
+              <Button
+                color="inherit"
+                endIcon={<ArrowDropDown />}
+                onClick={(e) => handleOpenMenu(e, "about")}
+                onMouseEnter={(e) => handleOpenMenuHover(e, "about")}
+                onMouseLeave={() => handleCloseMenuDelayed()}
+                sx={navButtonSx}
+              >
+                Về chúng tôi
+              </Button>
+            </Grow>
 
-                  // khi hover: phóng to background (từ dưới lên) và ép chữ/icon thành trắng
-                  "&:hover": {
-                    backgroundSize: "100% 100% !important", // overlay trồi lên đầy
-                    // Ép màu cho chính MenuItem và MỌI phần tử con cùng lúc
-                    "&, & *": {
-                      color: "rgba(255,255,255,1) !important",
-                      WebkitTextFillColor: "rgba(255,255,255,1) !important",
-                    },
-                    // icon / svg
-                    "& .MuiSvgIcon-root, & .MuiListItemIcon-root": {
-                      color: "rgba(255,255,255,1) !important",
-                      fill: "rgba(255,255,255,1) !important",
-                    },
-                  },
+            {/* Hoạt động */}
+            <Grow in={buttonsVisible[3]} timeout={500}>
+              <Button
+                color="inherit"
+                endIcon={<ArrowDropDown />}
+                onClick={(e) => handleOpenMenu(e, "activities")}
+                onMouseEnter={(e) => handleOpenMenuHover(e, "activities")}
+                onMouseLeave={() => handleCloseMenuDelayed()}
+                sx={navButtonSx}
+              >
+                Hoạt động
+              </Button>
+            </Grow>
 
-                  // giữ link không gạch chân
-                  "& .MuiLink-root": {
-                    color: "inherit",
-                    textDecoration: "none",
-                  },
-                },
+            {/* Tin tức */}
+            <Grow in={buttonsVisible[4]} timeout={500}>
+              <Button
+                color="inherit"
+                endIcon={<ArrowDropDown />}
+                onClick={(e) => handleOpenMenu(e, "news")}
+                onMouseEnter={(e) => handleOpenMenuHover(e, "news")}
+                onMouseLeave={() => handleCloseMenuDelayed()}
+                sx={navButtonSx}
+              >
+                Tin tức
+              </Button>
+            </Grow>
+
+            {/* Mã giảm giá */}
+            <Grow in={buttonsVisible[5]} timeout={500}>
+              <Button
+                component={Link}
+                to="/coupons"
+                color="inherit"
+                sx={navButtonSx}
+              >
+                Mã giảm giá
+              </Button>
+            </Grow>
+
+            {/* Liên hệ */}
+            <Grow in={buttonsVisible[6]} timeout={500}>
+              <Button
+                component={Link}
+                to="/contact"
+                color="inherit"
+                sx={navButtonSx}
+              >
+                Liên hệ
+              </Button>
+            </Grow>
+          </Container>
+        </Box>
+
+        {/* --- Dropdown menu --- */}
+        <Popper
+          open={Boolean(anchorEl)}
+          anchorEl={anchorEl}
+          role={undefined}
+          placement="bottom-start"
+          transition
+        >
+          {({ TransitionProps }) => (
+            <Grow
+              {...TransitionProps}
+              style={{
+                transformOrigin: "left top",
               }}
             >
-              <ClickAwayListener onClickAway={handleCloseMenu}>
-                <MenuList dense sx={{ width: "100%" }}>
-                  {menuType === "about" && [
-                    <MenuItem
-                      key="intro"
-                      component={Link}
-                      to="/about"
-                      onClick={handleCloseMenu}
-                    >
-                      Giới thiệu
-                    </MenuItem>,
-                    <MenuItem
-                      key="vision"
-                      component={Link}
-                      to="/vision"
-                      onClick={handleCloseMenu}
-                    >
-                      Tầm nhìn
-                    </MenuItem>,
-                    <MenuItem
-                      key="mission"
-                      component={Link}
-                      to="/mission"
-                      onClick={handleCloseMenu}
-                    >
-                      Sứ mệnh
-                    </MenuItem>,
-                    <MenuItem
-                      key="goals"
-                      component={Link}
-                      to="/goals"
-                      onClick={handleCloseMenu}
-                    >
-                      Mục tiêu
-                    </MenuItem>,
-                    <MenuItem
-                      key="distribution"
-                      component={Link}
-                      to="/distribution"
-                      onClick={handleCloseMenu}
-                    >
-                      Hệ thống phân phối
-                    </MenuItem>,
-                  ]}
+              <Paper
+                onMouseEnter={() => {
+                  if (closeTimer.current) {
+                    window.clearTimeout(closeTimer.current);
+                    closeTimer.current = null;
+                  }
+                }}
+                onMouseLeave={() => handleCloseMenuDelayed()}
+                sx={{
+                  width: 200,
+                  minWidth: 200,
+                  maxWidth: 200,
+                  boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                  borderRadius: 0,
+                  mt: 1,
+                  overflow: "hidden",
+                  border: "none",
+                  "& .MuiMenuItem-root": {
+                    color: "rgba(0,0,0,0.87)",
+                    width: "100%",
+                    justifyContent: "flex-start",
+                    borderRadius: 0,
+                    position: "relative",
+                    overflow: "hidden",
+                    paddingLeft: 2,
+                    paddingRight: 2,
+                    transition:
+                      "background-size 300ms cubic-bezier(0.2,0.8,0.2,1), color 300ms cubic-bezier(0.2,0.8,0.2,1)",
+                    zIndex: 1,
 
-                  {menuType === "products" &&
-                    bookTypeTree.map((item) => (
-                      <NestedMenuItem
-                        key={item._id.toString()}
-                        item={item}
-                        onClickClose={handleCloseMenu}
-                        onClearTimer={handleClearTimer}
-                      />
-                    ))}
+                    // background gradient dùng làm "overlay" (bắt đầu từ dưới với height 0)
+                    backgroundImage: `linear-gradient(${theme.palette.primary.main}, ${theme.palette.primary.main})`,
+                    backgroundRepeat: "no-repeat",
+                    backgroundSize: "100% 0%", // 0% chiều cao = chưa hiển thị
+                    backgroundPosition: "bottom", // bắt đầu từ dưới
 
-                  {menuType === "activities" && [
-                    <MenuItem
-                      key="internal"
-                      component={Link}
-                      to="/activities/internal"
-                      onClick={handleCloseMenu}
-                    >
-                      Hoạt động nội bộ
-                    </MenuItem>,
-                    <MenuItem
-                      key="other"
-                      component={Link}
-                      to="/activities/other"
-                      onClick={handleCloseMenu}
-                    >
-                      Hoạt động khác
-                    </MenuItem>,
-                  ]}
+                    // đảm bảo các phần tử con sẽ kế thừa màu; không đặt z-index phức tạp
+                    "& .MuiListItemText-root, & .MuiTypography-root, & a, & span, & .MuiListItemIcon-root, & .MuiSvgIcon-root":
+                      {
+                        color: "inherit",
+                        WebkitTextFillColor: "inherit",
+                        transition:
+                          "color 300ms cubic-bezier(0.2,0.8,0.2,1) !important",
+                        transitionDelay: "0ms",
+                        opacity: 1,
+                        visibility: "visible",
+                        mixBlendMode: "normal",
+                      },
 
-                  {menuType === "reviews" && [
-                    <MenuItem
-                      key="book-reviews"
-                      component={Link}
-                      to="/book-reviews"
-                      onClick={handleCloseMenu}
-                    >
-                      Review sách
-                    </MenuItem>,
-                    <MenuItem
-                      key="author-corner"
-                      component={Link}
-                      to="/author-corner"
-                      onClick={handleCloseMenu}
-                    >
-                      Góc tác giả
-                    </MenuItem>,
-                    <MenuItem
-                      key="reader-corner"
-                      component={Link}
-                      to="/reader-corner"
-                      onClick={handleCloseMenu}
-                    >
-                      Góc bạn đọc
-                    </MenuItem>,
-                  ]}
+                    // khi hover: phóng to background (từ dưới lên) và ép chữ/icon thành trắng
+                    "&:hover": {
+                      backgroundSize: "100% 100% !important", // overlay trồi lên đầy
+                      // Ép màu cho chính MenuItem và MỌI phần tử con cùng lúc
+                      "&, & *": {
+                        color: "rgba(255,255,255,1) !important",
+                        WebkitTextFillColor: "rgba(255,255,255,1) !important",
+                      },
+                      // icon / svg
+                      "& .MuiSvgIcon-root, & .MuiListItemIcon-root": {
+                        color: "rgba(255,255,255,1) !important",
+                        fill: "rgba(255,255,255,1) !important",
+                      },
+                    },
 
-                  {menuType === "news" && [
-                    <MenuItem
-                      key="promotions"
-                      component={Link}
-                      to="/promotions"
-                      onClick={handleCloseMenu}
-                    >
-                      Khuyến mãi
-                    </MenuItem>,
-                    <MenuItem
-                      key="new-books"
-                      component={Link}
-                      to="/new-books"
-                      onClick={handleCloseMenu}
-                    >
-                      Sách mới
-                    </MenuItem>,
-                    <MenuItem
-                      key="events"
-                      component={Link}
-                      to="/events"
-                      onClick={handleCloseMenu}
-                    >
-                      Sự kiện, cuộc thi
-                    </MenuItem>,
-                    <MenuItem
-                      key="recruitment"
-                      component={Link}
-                      to="/recruitment"
-                      onClick={handleCloseMenu}
-                    >
-                      Tuyển dụng
-                    </MenuItem>,
-                  ]}
-                </MenuList>
-              </ClickAwayListener>
-            </Paper>
-          </Grow>
-        )}
-      </Popper>
-    </AppBar>
+                    // giữ link không gạch chân
+                    "& .MuiLink-root": {
+                      color: "inherit",
+                      textDecoration: "none",
+                    },
+                  },
+                }}
+              >
+                <ClickAwayListener onClickAway={handleCloseMenu}>
+                  <MenuList dense sx={{ width: "100%" }}>
+                    {menuType === "about" && [
+                      <MenuItem
+                        key="intro"
+                        component={Link}
+                        to="/about"
+                        onClick={handleCloseMenu}
+                      >
+                        Giới thiệu
+                      </MenuItem>,
+                      <MenuItem
+                        key="vision"
+                        component={Link}
+                        to="/vision"
+                        onClick={handleCloseMenu}
+                      >
+                        Tầm nhìn
+                      </MenuItem>,
+                      <MenuItem
+                        key="mission"
+                        component={Link}
+                        to="/mission"
+                        onClick={handleCloseMenu}
+                      >
+                        Sứ mệnh
+                      </MenuItem>,
+                      <MenuItem
+                        key="goals"
+                        component={Link}
+                        to="/goals"
+                        onClick={handleCloseMenu}
+                      >
+                        Mục tiêu
+                      </MenuItem>,
+                      <MenuItem
+                        key="distribution"
+                        component={Link}
+                        to="/distribution"
+                        onClick={handleCloseMenu}
+                      >
+                        Hệ thống phân phối
+                      </MenuItem>,
+                    ]}
+
+                    {menuType === "products" &&
+                      bookTypeTree.map((item) => (
+                        <NestedMenuItem
+                          key={item._id.toString()}
+                          item={item}
+                          onClickClose={handleCloseMenu}
+                          onClearTimer={handleClearTimer}
+                        />
+                      ))}
+
+                    {menuType === "activities" && [
+                      <MenuItem
+                        key="internal"
+                        component={Link}
+                        to="/activities/internal"
+                        onClick={handleCloseMenu}
+                      >
+                        Hoạt động nội bộ
+                      </MenuItem>,
+                      <MenuItem
+                        key="other"
+                        component={Link}
+                        to="/activities/other"
+                        onClick={handleCloseMenu}
+                      >
+                        Hoạt động khác
+                      </MenuItem>,
+                    ]}
+
+                    {menuType === "reviews" && [
+                      <MenuItem
+                        key="book-reviews"
+                        component={Link}
+                        to="/book-reviews"
+                        onClick={handleCloseMenu}
+                      >
+                        Review sách
+                      </MenuItem>,
+                      <MenuItem
+                        key="author-corner"
+                        component={Link}
+                        to="/author-corner"
+                        onClick={handleCloseMenu}
+                      >
+                        Góc tác giả
+                      </MenuItem>,
+                      <MenuItem
+                        key="reader-corner"
+                        component={Link}
+                        to="/reader-corner"
+                        onClick={handleCloseMenu}
+                      >
+                        Góc bạn đọc
+                      </MenuItem>,
+                    ]}
+
+                    {menuType === "news" && [
+                      <MenuItem
+                        key="promotions"
+                        component={Link}
+                        to="/promotions"
+                        onClick={handleCloseMenu}
+                      >
+                        Khuyến mãi
+                      </MenuItem>,
+                      <MenuItem
+                        key="new-books"
+                        component={Link}
+                        to="/new-books"
+                        onClick={handleCloseMenu}
+                      >
+                        Sách mới
+                      </MenuItem>,
+                      <MenuItem
+                        key="events"
+                        component={Link}
+                        to="/events"
+                        onClick={handleCloseMenu}
+                      >
+                        Sự kiện, cuộc thi
+                      </MenuItem>,
+                      <MenuItem
+                        key="recruitment"
+                        component={Link}
+                        to="/recruitment"
+                        onClick={handleCloseMenu}
+                      >
+                        Tuyển dụng
+                      </MenuItem>,
+                    ]}
+                  </MenuList>
+                </ClickAwayListener>
+              </Paper>
+            </Grow>
+          )}
+        </Popper>
+      </AppBar>
+    </>
   );
 }

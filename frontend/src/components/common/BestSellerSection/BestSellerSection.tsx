@@ -107,7 +107,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
           {/* LEFT: nền xanh chiếm full chiều cao; nội dung bên trong có padding (Container có gutters) */}
           <Grid
             size={{ xs: 12, md: 4 }}
-            sx={{ bgcolor: "green.700", display: "flex", zIndex: 100 }}
+            sx={{ bgcolor: "green.700", display: "flex" }}
           >
             <Box
               sx={{
