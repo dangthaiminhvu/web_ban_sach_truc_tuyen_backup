@@ -28,7 +28,8 @@ import Account from "./pages/Account/Account.tsx"; // Tài khoản người dùn
 import AccountOrders from "./pages/Account/AccountOrders.tsx"; // Đơn hàng của tôi
 import Notifications from "./pages/Notifications/Notifications.tsx"; // Thông báo
 import AddedBooks from "./pages/AddedBooks/AddedBooks.tsx"; // Sách đã đăng bán
-import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã giảm giá
+import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã sàn
+import MyCoupons from "./pages/MyCoupons/MyCoupons.tsx"; // Mã của tôi
 
 // Info & Policies
 import Contact from "./pages/Contact/Contact.tsx"; // Liên hệ
@@ -230,6 +231,8 @@ const App = () => {
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/added-Books" element={<AddedBooks />} />
               <Route path="/coupons" element={<Coupons />} />
+              <Route path="/coupons/platform" element={<Coupons />} />
+              <Route path="/coupons/my-coupons" element={<MyCoupons />} />
 
               {/* Info & Policies */}
               <Route path="/contact" element={<Contact />} />
