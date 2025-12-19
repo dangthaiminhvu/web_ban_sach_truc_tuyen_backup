@@ -54,8 +54,6 @@ export default function OrderSummary({
   const [voucherCode, setVoucherCode] = useState("");
   const [showAllItems, setShowAllItems] = useState(false);
   const [isCheckingPayment, setIsCheckingPayment] = useState(false);
-
-  // --- STATE MỚI: Kiểm soát việc đóng mở Modal ---
   const [openPaymentModal, setOpenPaymentModal] = useState(false);
 
   // --- LOGIC 1: Tính tiền ---

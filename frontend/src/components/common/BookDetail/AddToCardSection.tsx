@@ -10,7 +10,11 @@ type Props = {
   setQuantity: (value: number) => void;
 };
 
-export default function AddToCartSection({ book, quantity, setQuantity }: Props) {
+export default function AddToCartSection({
+  book,
+  quantity,
+  setQuantity,
+}: Props) {
   const navigate = useNavigate();
 
   const handleAddToCart = async () => {
@@ -39,7 +43,6 @@ export default function AddToCartSection({ book, quantity, setQuantity }: Props)
       });
 
       if (result.success) {
-        alert("✅ Đã thêm sản phẩm vào giỏ!");
       } else {
         alert("❌ Lỗi: " + result.message);
       }
@@ -52,15 +55,28 @@ export default function AddToCartSection({ book, quantity, setQuantity }: Props)
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 12 }}>
       {/* Bộ chọn số lượng */}
-      <Box sx={{ display: "flex", alignItems: "center", border: "1px solid #ddd", borderRadius: 1 }}>
-        <IconButton onClick={() => setQuantity(Math.max(1, quantity - 1))}><Remove /></IconButton>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          border: "1px solid #ddd",
+          borderRadius: 1,
+        }}
+      >
+        <IconButton onClick={() => setQuantity(Math.max(1, quantity - 1))}>
+          <Remove />
+        </IconButton>
         <TextField
           value={quantity}
-          onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+          onChange={(e) =>
+            setQuantity(Math.max(1, parseInt(e.target.value) || 1))
+          }
           size="small"
           sx={{ width: 60, "& input": { textAlign: "center" } }}
         />
-        <IconButton onClick={() => setQuantity(quantity + 1)}><Add /></IconButton>
+        <IconButton onClick={() => setQuantity(quantity + 1)}>
+          <Add />
+        </IconButton>
       </Box>
 
       {/* Nút thêm vào giỏ */}

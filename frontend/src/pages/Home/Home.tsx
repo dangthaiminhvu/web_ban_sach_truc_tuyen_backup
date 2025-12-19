@@ -56,91 +56,91 @@ const Home = () => {
 
   useEffect(() => {
     const loadData = async () => {
+      // 1. Reset về false để hiện Splash Screen mỗi khi vào lại Home (tùy chọn)
+      setHomeLoaded(false);
+
       try {
-        // 1. Sách mới (Mới nhất)
-        // Thêm tham số "-createdAt" để lấy sách mới tạo
-        const resNew = await bookService.get(0, 15, {}, "-createdAt");
-        setBooksNew(
-          resNew?.success && Array.isArray(resNew.data) ? resNew.data : []
-        );
+        const startTime = Date.now();
 
-        // 2. Top bán chạy (Sắp xếp theo số lượng bán giảm dần)
-        // Thêm tham số "-soldCount"
-        const resTop = await bookService.get(0, 10, {}, "-soldCount");
-        setBooksTop(
-          resTop?.success && Array.isArray(resTop.data) ? resTop.data : []
-        );
+        // 2. Chạy tất cả API song song để tối ưu tốc độ
+        await Promise.all([
+          // Fetch sách mới
+          bookService
+            .get(0, 15, {}, "-createdAt")
+            .then((res) =>
+              setBooksNew(
+                res?.success && Array.isArray(res.data) ? res.data : []
+              )
+            ),
 
-        // 3. Lấy danh sách cha (TĂNG LÊN 8)
-        // Cần 8 nhóm: 2 cho Showcase + 6 cho Carousel
-        const resTypesParents = await bookTypeService.getParents();
-        if (resTypesParents?.success && Array.isArray(resTypesParents.data)) {
-          const parentTypes: BookType[] = resTypesParents.data.slice(0, 8);
+          // Fetch sách bán chạy
+          bookService
+            .get(0, 10, {}, "-soldCount")
+            .then((res) =>
+              setBooksTop(
+                res?.success && Array.isArray(res.data) ? res.data : []
+              )
+            ),
 
-          const groups = await Promise.all(
-            parentTypes.map(async (t: BookType) => {
-              const res = await bookService.getByParentType(t.slug, 12);
-              return {
-                type: t,
-                books: res?.success && Array.isArray(res?.data) ? res.data : [],
-              };
-            })
-          );
+          // Fetch bài viết
+          postService
+            .get(0, 4, { type: "BOOK REVIEWS", status: "PUBLISHED" })
+            .then((res) =>
+              setPosts(res?.success && Array.isArray(res.data) ? res.data : [])
+            ),
 
-          // Logic chia nhóm mới:
-          // [0]: Showcase 1
-          // [1]: Showcase 2
-          // [2..7]: Carousel
-          const [firstGroup, secondGroup, ...restGroups] = groups;
-          setCategoryShowcase1(firstGroup ?? null);
-          setCategoryShowcase2(secondGroup ?? null);
-          setCarouselGroups(restGroups);
+          // Fetch các nhóm danh mục (Showcase & Carousel)
+          bookTypeService.getParents().then(async (resTypesParents) => {
+            if (
+              resTypesParents?.success &&
+              Array.isArray(resTypesParents.data)
+            ) {
+              const parentTypes = resTypesParents.data.slice(0, 8);
+              const groups = await Promise.all(
+                parentTypes.map(async (t: BookType) => {
+                  const res = await bookService.getByParentType(t.slug, 12);
+                  return {
+                    type: t,
+                    books:
+                      res?.success && Array.isArray(res?.data) ? res.data : [],
+                  };
+                })
+              );
+              const [firstGroup, secondGroup, ...restGroups] = groups;
+              setCategoryShowcase1(firstGroup ?? null);
+              setCategoryShowcase2(secondGroup ?? null);
+              setCarouselGroups(restGroups);
+            }
+          }),
+
+          // Fetch Banners
+          bannerService
+            .get(0, 20, { position: "HOME_TOP", isActive: true })
+            .then((res) => {
+              setTopBanners(Array.isArray(res.data) ? res.data : []);
+            }),
+          bannerService
+            .get(0, 20, { position: "HOME_MIDDLE", isActive: true })
+            .then((res) => {
+              setMiddleBanners(Array.isArray(res.data) ? res.data : []);
+            }),
+        ]);
+
+        // 3. Đảm bảo Splash hiện ít nhất 800ms để tránh bị "nháy" màn hình
+        const elapsed = Date.now() - startTime;
+        if (elapsed < 800) {
+          await new Promise((resolve) => setTimeout(resolve, 800 - elapsed));
         }
-
-        // Lấy bài viết mới nhất
-        const resPosts = await postService.get(0, 4, {
-          type: "BOOK REVIEWS",
-          status: "PUBLISHED",
-        });
-        setPosts(
-          resPosts?.success && Array.isArray(resPosts.data) ? resPosts.data : []
-        );
-
-        // Helper chuẩn hoá
-        const normalize = (v?: string) => (v || "").trim().toUpperCase();
-
-        // Lấy banner HOME_TOP
-        const resTopBanners = await bannerService.get(0, 20, {
-          position: "HOME_TOP",
-          isActive: true,
-        });
-        const safeTop = Array.isArray(resTopBanners.data)
-          ? resTopBanners.data.filter(
-              (b: Banner) => normalize(b.position) === "HOME_TOP"
-            )
-          : [];
-        setTopBanners(safeTop);
-
-        // Lấy banner HOME_MIDDLE
-        const resMiddleBanners = await bannerService.get(0, 20, {
-          position: "HOME_MIDDLE",
-          isActive: true,
-        });
-        const safeMiddle = Array.isArray(resMiddleBanners.data)
-          ? resMiddleBanners.data.filter(
-              (b: Banner) => normalize(b.position) === "HOME_MIDDLE"
-            )
-          : [];
-        setMiddleBanners(safeMiddle);
       } catch (err) {
         console.error("Lỗi tải dữ liệu home:", err);
       } finally {
+        // 4. Tắt Splash Screen
         setHomeLoaded(true);
       }
     };
 
     loadData();
-  }, []);
+  }, [setHomeLoaded]);
 
   // Chia 6 nhóm Carousel còn lại thành 2 phần (3 trên - 3 dưới)
   const firstCarouselGroup = carouselGroups.slice(0, 3);
@@ -277,6 +277,7 @@ const Home = () => {
                   <PostCard
                     imageUrl={p.thumbnailUrl || Logo1}
                     title={p.title}
+                    slug={p.slug}
                     author={`${p.author.firstName} ${p.author.lastName}`}
                     content={p.content || ""}
                     date={new Date(p.createdAt ?? "").toLocaleDateString(

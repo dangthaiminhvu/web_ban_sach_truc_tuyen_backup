@@ -4,7 +4,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 import { createServer } from "http";
 import { Server } from "socket.io";
-import "././cron/bannerStatusUpdate.js";
+import "././cron/cronJob.js";
 
 dotenv.config();
 const app = express();

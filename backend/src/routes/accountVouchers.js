@@ -310,13 +310,14 @@ router.post("/", verifyToken, async (req, res) => {
     const updatedVoucher = await Voucher.findOneAndUpdate(
       {
         _id: voucherId,
-        // Điều kiện: Số lượng đã dùng (đã lưu) phải nhỏ hơn giới hạn
-        $expr: { $lt: ["$usedCount", "$usageLimit"] },
+        quantity: { $gt: 0 }, // Phải còn số lượng tổng mới cho lưu
+        status: "ACTIVE",
+        isActive: true,
       },
       {
-        $inc: { usedCount: 1 }, // Tăng số lượng đã lưu lên 1
+        $inc: { quantity: -1, usedCount: 1 }, // Trừ 1 vào kho tổng khi có người lưu
       },
-      { new: true }
+      { new: true, session } // Nên dùng session nếu bạn đã cấu hình transaction
     );
 
     if (!updatedVoucher) {

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute.tsx";
 
 // Layouts
@@ -128,6 +128,9 @@ import VoucherTrash from "./pages/admin/AdminVouchers/components/VoucherTrash/Vo
 import RoleTrash from "./pages/admin/Settings/components/RoleTrash/RoleTrash.tsx";
 import UserEditor from "./pages/admin/AdminUsers/components/UserEditor/UserEditor.tsx";
 import ShippingMethodTrash from "./pages/admin/AdminShippingMethods/components/ShippingMethodTrash/ShippingMethodTrash.tsx";
+import { useSplash } from "./contexts/SplashContext.tsx";
+import SplashScreen from "./pages/SplashScreen/SplashScreen.tsx";
+import { Box } from "@mui/material";
 
 const App = () => {
   // Lấy user từ localStorage
@@ -140,8 +143,12 @@ const App = () => {
     }
   }, []);
 
-  // 2. Khởi tạo hook permissions
   const { can } = usePermissions(user);
+  const { homeLoaded } = useSplash();
+  const location = useLocation();
+
+  const isHomePage = location.pathname === "/";
+  const shouldShowSplash = isHomePage && !homeLoaded;
 
   useEffect(() => {
     if (user && user._id) {
@@ -183,6 +190,8 @@ const App = () => {
 
   return (
     <>
+      {shouldShowSplash && <SplashScreen />}
+
       <CartProvider>
         <ToastContainer
           position="top-right"
@@ -196,7 +205,7 @@ const App = () => {
           pauseOnHover
           theme="light"
         />
-        <BrowserRouter>
+        <Box sx={{ display: shouldShowSplash ? "none" : "block" }}>
           <Routes>
             {/* Auth */}
             <Route path="/login" element={<Login />} />
@@ -373,7 +382,7 @@ const App = () => {
             <Route path="*" element={<NotFound />} />
             <Route path="/403" element={<Forbidden />} />
           </Routes>
-        </BrowserRouter>
+        </Box>
       </CartProvider>
     </>
   );

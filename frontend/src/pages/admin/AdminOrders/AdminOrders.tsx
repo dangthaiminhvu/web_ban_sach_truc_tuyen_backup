@@ -33,6 +33,8 @@ import useDebounce from "../../../hooks/useDebounce";
 import { useNavigate } from "react-router-dom";
 import type { Voucher } from "../../../types/Voucher";
 import { voucherService } from "../../../services/voucherService";
+import type { ShippingMethod } from "../../../types/ShippingMethod";
+import { shippingMethodService } from "../../../services/shippingMethodService";
 
 const AdminOrders: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -62,12 +64,31 @@ const AdminOrders: React.FC = () => {
   const [minTotalAmount, setMinTotalAmount] = useState("");
   const [maxTotalAmount, setMaxTotalAmount] = useState("");
   const [voucherCodeFilter, setVoucherCodeFilter] = useState("");
+  const [minSubTotal, setMinSubTotal] = useState("");
+  const [maxSubTotal, setMaxSubTotal] = useState("");
+  const [minDiscount, setMinDiscount] = useState("");
+  const [maxDiscount, setMaxDiscount] = useState("");
+  const [minShippingFee, setMinShippingFee] = useState("");
+  const [maxShippingFee, setMaxShippingFee] = useState("");
+  const [receiverNameFilter, setReceiverNameFilter] = useState("");
+  const [receiverPhoneFilter, setReceiverPhoneFilter] = useState("");
+  const [shippingMethodIdFilter, setShippingMethodIdFilter] = useState("");
+  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+
   const debouncedVoucherCode = useDebounce(voucherCodeFilter, 400);
   const debouncedSearch = useDebounce(searchValue, 400);
   const debouncedAccountName = useDebounce(accountNameFilter, 400);
   const debouncedShippingAddress = useDebounce(shippingAddressFilter, 400);
   const debouncedMinTotal = useDebounce(minTotalAmount, 400);
   const debouncedMaxTotal = useDebounce(maxTotalAmount, 400);
+  const debouncedMinSubTotal = useDebounce(minSubTotal, 400);
+  const debouncedMaxSubTotal = useDebounce(maxSubTotal, 400);
+  const debouncedMinDiscount = useDebounce(minDiscount, 400);
+  const debouncedMaxDiscount = useDebounce(maxDiscount, 400);
+  const debouncedMinShipping = useDebounce(minShippingFee, 400);
+  const debouncedMaxShipping = useDebounce(maxShippingFee, 400);
+  const debouncedReceiverName = useDebounce(receiverNameFilter, 400);
+  const debouncedReceiverPhone = useDebounce(receiverPhoneFilter, 400);
 
   // UI states
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -119,6 +140,22 @@ const AdminOrders: React.FC = () => {
     }
   }, [filterDrawerOpen]);
 
+  useEffect(() => {
+    const fetchShippingMethods = async () => {
+      try {
+        // Gọi service để lấy tất cả shipping methods (không phân trang hoặc lấy trang đầu)
+        const res = await shippingMethodService.get(0, 20);
+        if (res.success) {
+          setShippingMethods(res.data);
+        }
+      } catch (err) {
+        console.error("Lỗi tải đơn vị vận chuyển:", err);
+      }
+    };
+
+    fetchShippingMethods();
+  }, []);
+
   // Fetch orders
   const fetchOrders = async () => {
     setLoading(true);
@@ -138,6 +175,15 @@ const AdminOrders: React.FC = () => {
           ? Number(debouncedMaxTotal)
           : undefined,
         voucherCode: debouncedVoucherCode || undefined,
+        minSubTotal: debouncedMinSubTotal || undefined,
+        maxSubTotal: debouncedMaxSubTotal || undefined,
+        minDiscount: debouncedMinDiscount || undefined,
+        maxDiscount: debouncedMaxDiscount || undefined,
+        minShippingFee: debouncedMinShipping || undefined,
+        maxShippingFee: debouncedMaxShipping || undefined,
+        receiverName: debouncedReceiverName || undefined,
+        receiverPhone: debouncedReceiverPhone || undefined,
+        shippingMethodId: shippingMethodIdFilter || undefined,
       });
 
       if (res.success) {
@@ -325,6 +371,15 @@ const AdminOrders: React.FC = () => {
     setMinTotalAmount("");
     setMaxTotalAmount("");
     setVoucherCodeFilter("");
+    setMinSubTotal("");
+    setMaxSubTotal("");
+    setMinDiscount("");
+    setMaxDiscount("");
+    setMinShippingFee("");
+    setMaxShippingFee("");
+    setReceiverNameFilter("");
+    setReceiverPhoneFilter("");
+    setShippingMethodIdFilter("");
   };
 
   const columns: ColumnDef[] = useMemo(() => {
@@ -427,6 +482,24 @@ const AdminOrders: React.FC = () => {
             />
           );
         },
+      },
+      {
+        id: "subTotal",
+        label: "Tiền hàng",
+        renderCell: (p) => p.row.subTotal?.toLocaleString() + " đ",
+      },
+      {
+        id: "shippingFee",
+        label: "Phí ship",
+        renderCell: (p) => p.row.shippingFee?.toLocaleString() + " đ",
+      },
+      {
+        id: "discountAmount",
+        label: "Giảm giá",
+        renderCell: (p) =>
+          p.row.discountAmount > 0
+            ? `-${p.row.discountAmount?.toLocaleString()} đ`
+            : "0",
       },
       {
         id: "totalAmount",
@@ -809,6 +882,112 @@ const AdminOrders: React.FC = () => {
               sx={{ flex: 1 }}
             />
           </Box>
+
+          {/* --- LỌC NGƯỜI NHẬN (SNAPSHOT) --- */}
+          <Typography variant="subtitle2" fontWeight={600} mt={3} mb={1}>
+            Thông tin người nhận (Snapshot)
+          </Typography>
+          <TextField
+            label="Tên người nhận"
+            size="small"
+            fullWidth
+            value={receiverNameFilter}
+            onChange={(e) => setReceiverNameFilter(e.target.value)}
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="SĐT người nhận"
+            size="small"
+            fullWidth
+            value={receiverPhoneFilter}
+            onChange={(e) => setReceiverPhoneFilter(e.target.value)}
+            sx={{ mb: 2 }}
+          />
+
+          {/* --- LỌC TIỀN HÀNG (SUBTOTAL) --- */}
+          <Typography variant="subtitle2" fontWeight={600} mt={3} mb={1}>
+            Tiền hàng (Chưa giảm giá)
+          </Typography>
+          <Box display="flex" gap={1} mb={2}>
+            <TextField
+              type="number"
+              label="Từ"
+              size="small"
+              value={minSubTotal}
+              onChange={(e) => setMinSubTotal(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="number"
+              label="Đến"
+              size="small"
+              value={maxSubTotal}
+              onChange={(e) => setMaxSubTotal(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          {/* --- LỌC GIẢM GIÁ (DISCOUNT) --- */}
+          <Typography variant="subtitle2" fontWeight={600} mt={3} mb={1}>
+            Mức giảm giá (Voucher)
+          </Typography>
+          <Box display="flex" gap={1} mb={2}>
+            <TextField
+              type="number"
+              label="Từ"
+              size="small"
+              value={minDiscount}
+              onChange={(e) => setMinDiscount(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="number"
+              label="Đến"
+              size="small"
+              value={maxDiscount}
+              onChange={(e) => setMaxDiscount(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          {/* --- LỌC PHÍ VẬN CHUYỂN --- */}
+          <Typography variant="subtitle2" fontWeight={600} mt={3} mb={1}>
+            Phí vận chuyển
+          </Typography>
+          <Box display="flex" gap={1} mb={2}>
+            <TextField
+              type="number"
+              label="Từ"
+              size="small"
+              value={minShippingFee}
+              onChange={(e) => setMinShippingFee(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              type="number"
+              label="Đến"
+              size="small"
+              value={maxShippingFee}
+              onChange={(e) => setMaxShippingFee(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+
+          {/* --- LỌC THEO PHƯƠNG THỨC VẬN CHUYỂN --- */}
+          <Autocomplete
+            size="small"
+            options={shippingMethods}
+            getOptionLabel={(opt) => opt.name}
+            value={
+              shippingMethods.find((m) => m._id === shippingMethodIdFilter) ||
+              null
+            }
+            onChange={(_, v) => setShippingMethodIdFilter(v?._id || "")}
+            renderInput={(params) => (
+              <TextField {...params} label="Đơn vị vận chuyển" />
+            )}
+            sx={{ mb: 2 }}
+          />
 
           <Box display="flex" gap={2} mt={4}>
             <Button

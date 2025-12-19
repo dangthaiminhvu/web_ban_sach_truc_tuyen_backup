@@ -393,6 +393,10 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
         fromCart: false,
         shippingMethodId: formData.shippingMethodId,
         note: formData.note,
+        totalAmount: estimatedTotal,
+        subTotal: subTotalCalculated,
+        discountAmount: estimatedDiscount,
+        shippingFee: effectiveShippingFee,
       };
 
       if (orderId) {
@@ -462,7 +466,11 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     estimatedDiscount = subTotalCalculated;
   }
 
-  const estimatedTotal = subTotalCalculated - estimatedDiscount + shippingFee;
+  // Logic Freeship đồng bộ với Backend
+  const effectiveShippingFee = subTotalCalculated >= 500000 ? 0 : shippingFee;
+
+  const estimatedTotal =
+    subTotalCalculated - estimatedDiscount + effectiveShippingFee;
 
   return (
     <Dialog
@@ -651,56 +659,52 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
 
           <Grid size={12}>
             <Autocomplete
-              freeSolo
               options={shippingAddresses}
-              // Hiển thị đầy đủ thông tin trong list gợi ý
               getOptionLabel={(option) =>
                 typeof option === "string"
                   ? option
                   : `${option.address} - ${option.recipientName} (${option.phone})`
               }
+              value={
+                shippingAddresses.find(
+                  (a) => a.address === formData.shippingAddress
+                ) || null
+              }
               onChange={(_, newValue: any) => {
-                // Trường hợp 1: Chọn từ danh sách có sẵn (Object)
                 if (newValue && typeof newValue === "object") {
                   setFormData((prev) => ({
                     ...prev,
-                    shippingAddress: newValue.address, // 1. Điền địa chỉ
-                    receiverName: newValue.recipientName, // 2. Điền tên người nhận từ Address
-                    receiverPhone: newValue.phone, // 3. Điền SĐT từ Address
+                    shippingAddress: newValue.address,
+                    receiverName: newValue.recipientName,
+                    receiverPhone: newValue.phone,
                   }));
-                  // Xóa lỗi nếu có
                   setErrors((prev: any) => ({
                     ...prev,
                     shippingAddress: "",
                     receiverName: "",
                     receiverPhone: "",
                   }));
-                }
-                // Trường hợp 2: Admin gõ tay địa chỉ mới (String)
-                else if (typeof newValue === "string") {
+                } else {
+                  // Khi clear selection
                   setFormData((prev) => ({
                     ...prev,
-                    shippingAddress: newValue,
-                    // Nếu gõ tay địa chỉ mới, có thể giữ nguyên tên/sđt cũ hoặc để Admin tự nhập
+                    shippingAddress: "",
+                    receiverName: "",
+                    receiverPhone: "",
                   }));
                 }
               }}
-              inputValue={formData.shippingAddress}
-              onInputChange={(_, newInputValue) => {
-                setFormData((prev) => ({
-                  ...prev,
-                  shippingAddress: newInputValue,
-                }));
-              }}
-              disabled={!canEditItems}
+              disabled={!canEditItems || !formData.accountId}
               renderInput={(params) => (
                 <TextField
                   {...params}
-                  label="Địa chỉ giao hàng"
+                  label="Địa chỉ giao hàng (Chọn từ danh sách)"
                   required
                   error={!!errors.shippingAddress}
                   helperText={
-                    errors.shippingAddress || "Chọn từ danh sách hoặc nhập mới"
+                    !formData.accountId
+                      ? "Vui lòng chọn khách hàng trước"
+                      : errors.shippingAddress
                   }
                 />
               )}
@@ -718,7 +722,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               required // Đánh dấu sao đỏ
               error={!!errors.receiverName}
               helperText={errors.receiverName}
-              disabled={!canEditItems}
+              disabled={true}
             />
           </Grid>
           <Grid size={6}>
@@ -731,7 +735,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               required // Đánh dấu sao đỏ
               error={!!errors.receiverPhone}
               helperText={errors.receiverPhone}
-              disabled={!canEditItems}
+              disabled={true}
             />
           </Grid>
 
@@ -932,18 +936,37 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               )}
 
               {/* --- HIỂN THỊ PHÍ SHIP --- */}
-              {shippingFee > 0 && (
-                <Stack
-                  direction="row"
-                  justifyContent="space-between"
-                  sx={{ mt: 1, color: "text.secondary" }}
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                sx={{ mt: 1, color: "text.secondary" }}
+              >
+                <Typography variant="body2">Phí vận chuyển:</Typography>
+                <Typography
+                  variant="body2"
+                  fontWeight="bold"
+                  sx={{
+                    color:
+                      subTotalCalculated >= 500000 ? "success.main" : "inherit",
+                  }}
                 >
-                  <Typography variant="body2">Phí vận chuyển:</Typography>
-                  <Typography variant="body2" fontWeight="bold">
-                    +{shippingFee.toLocaleString()} đ
-                  </Typography>
-                </Stack>
-              )}
+                  {subTotalCalculated >= 500000 ? (
+                    <Box
+                      component="span"
+                      sx={{
+                        textDecoration: "line-through",
+                        mr: 1,
+                        color: "grey.500",
+                      }}
+                    >
+                      {shippingFee.toLocaleString()} đ
+                    </Box>
+                  ) : null}
+                  {subTotalCalculated >= 500000
+                    ? "MIỄN PHÍ"
+                    : `+${shippingFee.toLocaleString()} đ`}
+                </Typography>
+              </Stack>
 
               <Divider sx={{ my: 1 }} />
 

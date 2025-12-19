@@ -5,6 +5,8 @@ import DecayCarousel from "../DecayCarousel/DecayCarousel";
 import "./BestSellerSection.css";
 import { cartService } from "../../../services/cartService";
 import { useNavigate } from "react-router-dom";
+import BookQuickViewModal from "../modals/BookQuickViewModal/BookQuickViewModal";
+import { useCart } from "../../../contexts/CartContext";
 
 interface CarouselItem {
   image: string;
@@ -23,6 +25,9 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
 }) => {
   const [activeBook, setActiveBook] = useState<Book | null>(books[0] || null);
   const navigate = useNavigate();
+  const { refreshCart } = useCart();
+
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
 
   const DESCRIPTION_LINES = 10;
   const DESCRIPTION_LINE_HEIGHT = 1.6;
@@ -69,11 +74,22 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
         price: finalPrice,
       });
 
-      if (result.success) alert("Đã thêm vào giỏ!");
-      else alert("Lỗi: " + result.message);
+      if (result.success) refreshCart();
     } catch (err) {
       console.error(err);
       alert("Có lỗi xảy ra.");
+    }
+  };
+
+  const handleViewDetail = () => {
+    if (activeBook) {
+      navigate(`/books/${activeBook._id}`);
+    }
+  };
+
+  const handlePreview = () => {
+    if (activeBook) {
+      setQuickViewOpen(true);
     }
   };
 
@@ -239,11 +255,18 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
                 items={carouselItems}
                 onSlideChange={handleSlideChange}
                 onAddToCart={handleAddToCart}
+                onViewDetail={handleViewDetail}
+                onPreview={handlePreview}
               />
             </Box>
           </Grid>
         </Grid>
       </Container>
+      <BookQuickViewModal
+        open={quickViewOpen}
+        onClose={() => setQuickViewOpen(false)}
+        book={activeBook}
+      />
     </Box>
   );
 };

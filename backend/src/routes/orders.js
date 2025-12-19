@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import OrderDetail from "../models/OrderDetail.js";
 import AccountVoucher from "../models/AccountVoucher.js";
+import Voucher from "../models/Voucher.js";
 import ShippingMethod from "../models/ShippingMethod.js";
 import Book from "../models/Book.js";
 import CartItem from "../models/CartItem.js";
@@ -31,6 +32,16 @@ router.get("/", verifyToken, async (req, res) => {
       minTotalAmount,
       maxTotalAmount,
       voucherCode,
+
+      minSubTotal,
+      maxSubTotal,
+      minDiscount,
+      maxDiscount,
+      minShippingFee,
+      maxShippingFee,
+      shippingMethodId,
+      receiverName,
+      receiverPhone,
     } = req.query;
 
     const page = parseInt(req.query.page) || 0;
@@ -72,6 +83,21 @@ router.get("/", verifyToken, async (req, res) => {
     if (paymentMethod) {
       preLookupFilters.push({ paymentMethod: paymentMethod.toUpperCase() });
     }
+    if (shippingMethodId) {
+      preLookupFilters.push({
+        shippingMethodId: new mongoose.Types.ObjectId(shippingMethodId),
+      });
+    }
+    if (receiverName) {
+      preLookupFilters.push({
+        receiverName: { $regex: receiverName, $options: "i" },
+      });
+    }
+    if (receiverPhone) {
+      preLookupFilters.push({
+        receiverPhone: { $regex: receiverPhone, $options: "i" },
+      });
+    }
 
     const addRange = (field, min, max, isDate = false) => {
       if (min !== undefined || max !== undefined) {
@@ -86,6 +112,9 @@ router.get("/", verifyToken, async (req, res) => {
 
     addRange("orderDate", minOrderDate, maxOrderDate, true);
     addRange("totalAmount", minTotalAmount, maxTotalAmount);
+    addRange("subTotal", minSubTotal, maxSubTotal);
+    addRange("discountAmount", minDiscount, maxDiscount);
+    addRange("shippingFee", minShippingFee, maxShippingFee);
 
     const preMatch =
       preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
@@ -209,9 +238,19 @@ router.get(
         maxOrderDate,
         minTotalAmount,
         maxTotalAmount,
+        voucherCode,
+        minSubTotal,
+        maxSubTotal,
+        minDiscount,
+        maxDiscount,
+        minShippingFee,
+        maxShippingFee,
+        shippingMethodId,
+        receiverName,
+        receiverPhone,
       } = req.query;
 
-      // const page = parseInt(req.query.page) || 0;
+      const page = parseInt(req.query.page) || 0;
       const pageSize = parseInt(req.query.pageSize) || 10;
 
       const hasAdminAccess = req.user.role.permissions.some(
@@ -233,6 +272,8 @@ router.get(
             { shippingAddress: { $regex: search, $options: "i" } },
             { status: { $regex: search, $options: "i" } },
             { paymentMethod: { $regex: search, $options: "i" } },
+            { receiverName: { $regex: search, $options: "i" } },
+            { receiverPhone: { $regex: search, $options: "i" } },
           ],
         });
       }
@@ -242,13 +283,26 @@ router.get(
           shippingAddress: { $regex: shippingAddress, $options: "i" },
         });
       }
-
       if (status) {
         preLookupFilters.push({ status: status.toUpperCase() });
       }
-
       if (paymentMethod) {
         preLookupFilters.push({ paymentMethod: paymentMethod.toUpperCase() });
+      }
+      if (shippingMethodId) {
+        preLookupFilters.push({
+          shippingMethodId: new mongoose.Types.ObjectId(shippingMethodId),
+        });
+      }
+      if (receiverName) {
+        preLookupFilters.push({
+          receiverName: { $regex: receiverName, $options: "i" },
+        });
+      }
+      if (receiverPhone) {
+        preLookupFilters.push({
+          receiverPhone: { $regex: receiverPhone, $options: "i" },
+        });
       }
 
       const addRange = (field, min, max, isDate = false) => {
@@ -264,6 +318,9 @@ router.get(
 
       addRange("orderDate", minOrderDate, maxOrderDate, true);
       addRange("totalAmount", minTotalAmount, maxTotalAmount);
+      addRange("subTotal", minSubTotal, maxSubTotal);
+      addRange("discountAmount", minDiscount, maxDiscount);
+      addRange("shippingFee", minShippingFee, maxShippingFee);
 
       const preMatch =
         preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};
@@ -277,6 +334,12 @@ router.get(
             { "account.lastName": { $regex: accountName, $options: "i" } },
             { "account.username": { $regex: accountName, $options: "i" } },
           ],
+        });
+      }
+
+      if (voucherCode) {
+        postLookupFilters.push({
+          "voucher.code": { $regex: voucherCode, $options: "i" },
         });
       }
 
@@ -294,6 +357,48 @@ router.get(
           },
         },
         { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
+        {
+          $lookup: {
+            from: "vouchers",
+            localField: "voucherId",
+            foreignField: "_id",
+            as: "voucher",
+          },
+        },
+        { $unwind: { path: "$voucher", preserveNullAndEmptyArrays: true } },
+        {
+          $lookup: {
+            from: "shippingmethods",
+            localField: "shippingMethodId",
+            foreignField: "_id",
+            as: "shippingMethod",
+          },
+        },
+        {
+          $unwind: {
+            path: "$shippingMethod",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        {
+          $lookup: {
+            from: "orderdetails",
+            localField: "_id",
+            foreignField: "orderId",
+            as: "orderDetails",
+            pipeline: [
+              {
+                $lookup: {
+                  from: "books",
+                  localField: "bookId",
+                  foreignField: "_id",
+                  as: "book",
+                },
+              },
+              { $unwind: { path: "$book", preserveNullAndEmptyArrays: true } },
+            ],
+          },
+        },
         ...(Object.keys(postMatch).length > 0 ? [{ $match: postMatch }] : []),
         { $sort: { deletedAt: -1 } },
         {
@@ -305,8 +410,7 @@ router.get(
       ];
 
       const result = await Order.aggregate(pipeline);
-      const total =
-        result[0].metadata.length > 0 ? result[0].metadata[0].total : 0;
+      const total = result[0]?.metadata[0]?.total || 0;
 
       res.status(200).json({
         success: true,
@@ -461,6 +565,11 @@ router.post(
         );
         if (!method) throw new Error("Phương thức vận chuyển không hợp lệ");
         shippingFee = method.price;
+
+        // Logic Freeship tự động (Ví dụ: Đơn hàng >= 500k thì phí ship = 0)
+        if (calculatedSubTotal >= 500000) {
+          shippingFee = 0;
+        }
       }
 
       // 2. XỬ LÝ VOUCHER
@@ -468,71 +577,84 @@ router.post(
       let finalTotalAmount = calculatedSubTotal;
       let usedVoucherId = null;
 
-      if (accountVoucherId) {
-        // Tìm voucher trong ví của user
-        const accountVoucher = await AccountVoucher.findOne({
+      // 1. Tìm voucher trong ví của user
+      const accountVoucher = await AccountVoucher.findOne({
+        _id: accountVoucherId,
+        accountId: userId,
+      })
+        .populate("voucherId")
+        .session(session);
+
+      if (!accountVoucher) throw new Error("Mã giảm giá không hợp lệ");
+
+      const voucherRule = accountVoucher.voucherId;
+
+      // 2. Kiểm tra điều kiện (Validate)
+      if (accountVoucher.isUsedUp)
+        throw new Error("Bạn đã dùng hết lượt mã giảm giá này");
+      if (voucherRule.status !== "ACTIVE" || !voucherRule.isActive)
+        throw new Error("Khuyến mãi đã dừng");
+      if (voucherRule.endDate && new Date() > new Date(voucherRule.endDate))
+        throw new Error("Mã đã hết hạn");
+      if (calculatedSubTotal < voucherRule.minOrderAmount) {
+        throw new Error(
+          `Đơn hàng phải từ ${voucherRule.minOrderAmount}đ để dùng mã này`
+        );
+      }
+
+      // 3. Tính toán số tiền giảm
+      if (voucherRule.discountType === "PERCENTAGE") {
+        discountAmount = (calculatedSubTotal * voucherRule.discountValue) / 100;
+        if (
+          voucherRule.maxDiscount &&
+          discountAmount > voucherRule.maxDiscount
+        ) {
+          discountAmount = voucherRule.maxDiscount;
+        }
+      } else {
+        discountAmount = voucherRule.discountValue;
+      }
+      if (discountAmount > calculatedSubTotal)
+        discountAmount = calculatedSubTotal;
+
+      finalTotalAmount = Math.max(
+        0,
+        calculatedSubTotal - discountAmount + shippingFee
+      );
+      usedVoucherId = voucherRule._id;
+
+      // 4. CẬP NHẬT ATOMIC (Phần quan trọng nhất)
+      // A. Trừ số lượng tổng toàn hệ thống
+      const originalVoucher = await Voucher.findOneAndUpdate(
+        {
+          _id: voucherRule._id,
+          quantity: { $gt: 0 },
+          status: "ACTIVE",
+          isActive: true,
+        },
+        { $inc: { quantity: -1, usedCount: 1 } },
+        { session, new: true }
+      );
+      if (!originalVoucher)
+        throw new Error("Mã giảm giá đã hết lượt sử dụng trên hệ thống");
+
+      // B. Cập nhật lượt dùng cá nhân
+      const updatedAV = await AccountVoucher.findOneAndUpdate(
+        {
           _id: accountVoucherId,
           accountId: userId,
-        })
-          .populate("voucherId") // Populate để lấy thông tin rule giảm giá
-          .session(session);
+          usedCount: { $lt: voucherRule.usageLimit },
+        },
+        { $inc: { usedCount: 1 } },
+        { session, new: true }
+      );
+      if (!updatedAV)
+        throw new Error("Bạn đã đạt giới hạn sử dụng cá nhân cho mã này");
 
-        if (!accountVoucher) {
-          throw new Error("Mã giảm giá không hợp lệ hoặc không thuộc về bạn");
-        }
-
-        const voucherRule = accountVoucher.voucherId;
-
-        // --- Validate Voucher ---
-        if (accountVoucher.isUsedUp) {
-          throw new Error("Bạn đã dùng hết lượt mã giảm giá này");
-        }
-        if (voucherRule.status !== "ACTIVE" || !voucherRule.isActive) {
-          throw new Error("Chương trình khuyến mãi này đã dừng hoạt động");
-        }
-        if (voucherRule.endDate && new Date() > new Date(voucherRule.endDate)) {
-          throw new Error("Mã giảm giá đã hết hạn");
-        }
-        // Kiểm tra điều kiện đơn hàng tối thiểu
-        if (calculatedSubTotal < voucherRule.minOrderAmount) {
-          throw new Error(
-            `Đơn hàng phải từ ${voucherRule.minOrderAmount}đ để dùng mã này`
-          );
-        }
-
-        // --- Tính toán Discount ---
-        if (voucherRule.discountType === "PERCENTAGE") {
-          discountAmount =
-            (calculatedSubTotal * voucherRule.discountValue) / 100;
-          if (
-            voucherRule.maxDiscount &&
-            discountAmount > voucherRule.maxDiscount
-          ) {
-            discountAmount = voucherRule.maxDiscount;
-          }
-        } else if (voucherRule.discountType === "FIXED_AMOUNT") {
-          discountAmount = voucherRule.discountValue;
-        }
-
-        // Đảm bảo không giảm quá tiền hàng
-        if (discountAmount > calculatedSubTotal) {
-          discountAmount = calculatedSubTotal;
-        }
-
-        finalTotalAmount = Math.max(
-          0,
-          calculatedSubTotal - discountAmount + shippingFee
-        );
-        usedVoucherId = voucherRule._id;
-
-        // --- Cập nhật AccountVoucher (Tăng số lần dùng) ---
-        accountVoucher.usedCount += 1;
-
-        // Nếu đã dùng đủ số lần quy định của Voucher gốc -> Đánh dấu hết lượt
-        if (accountVoucher.usedCount >= voucherRule.usageLimit) {
-          accountVoucher.isUsedUp = true;
-        }
-        await accountVoucher.save({ session });
+      // C. Kiểm tra để đánh dấu hết lượt cá nhân
+      if (updatedAV.usedCount >= voucherRule.usageLimit) {
+        updatedAV.isUsedUp = true;
+        await updatedAV.save({ session });
       }
 
       // 3. TẠO ORDER
@@ -696,9 +818,12 @@ router.put(
 
       // 5. XỬ LÝ ORDER DETAILS & ĐỒNG BỘ KHO (Phần quan trọng nhất)
       if (req.body.orderDetails && Array.isArray(req.body.orderDetails)) {
-        const CAN_EDIT_STOCK = ["PENDING", "PAID", "SHIPPED"].includes(
-          order.status
-        );
+        const CAN_EDIT_STOCK = [
+          "PENDING",
+          "PAID",
+          "SHIPPED",
+          "COMPLETED",
+        ].includes(order.status);
 
         // Lấy danh sách item hiện tại trong DB
         const currentDetails = await OrderDetail.find({
@@ -908,6 +1033,13 @@ router.put(
             accountVoucher.usedCount -= 1;
             accountVoucher.isUsedUp = false;
             await accountVoucher.save({ session });
+
+            // --- Hoàn lại số lượng cho Voucher gốc toàn sàn ---
+            await Voucher.findByIdAndUpdate(
+              order.voucherId,
+              { $inc: { quantity: 1, usedCount: -1 } },
+              { session }
+            );
           }
         }
       }
@@ -925,6 +1057,43 @@ router.put(
           book.quantity -= item.quantity;
           book.soldCount += item.quantity;
           await book.save({ session });
+        }
+      }
+
+      // --- LOGIC TRỪ LẠI VOUCHER KHI KHÔI PHỤC ĐƠN ---
+      if (isReOpening && order.voucherId) {
+        const accountVoucher = await AccountVoucher.findOne({
+          accountId: order.accountId,
+          voucherId: order.voucherId,
+        }).session(session);
+
+        if (accountVoucher) {
+          // 1. Kiểm tra xem user còn lượt dùng cá nhân không
+          if (accountVoucher.isUsedUp) {
+            throw new Error(
+              "Voucher của đơn này đã hết lượt dùng cá nhân, không thể khôi phục."
+            );
+          }
+
+          // 2. Cập nhật ATOMIC: Trừ số lượng ở Voucher gốc toàn sàn
+          const originalV = await Voucher.findOneAndUpdate(
+            { _id: order.voucherId, quantity: { $gt: 0 }, status: "ACTIVE" },
+            { $inc: { quantity: -1, usedCount: 1 } },
+            { session, new: true }
+          );
+
+          if (!originalV) {
+            throw new Error(
+              "Mã giảm giá này đã hết lượt sử dụng trên toàn hệ thống, không thể khôi phục đơn."
+            );
+          }
+
+          // 3. Cập nhật lượt dùng trong ví của User
+          accountVoucher.usedCount += 1;
+          if (accountVoucher.usedCount >= originalV.usageLimit) {
+            accountVoucher.isUsedUp = true;
+          }
+          await accountVoucher.save({ session });
         }
       }
 

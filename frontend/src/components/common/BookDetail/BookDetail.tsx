@@ -7,11 +7,6 @@ import BookDetailLayout from "./BookDetailLayout";
 import BookDescriptionLayout from "./BookDescriptionLayout";
 import BookCarouselNoTitle from "../BookCarouselNoTitle/BookCarouselNoTitle";
 
-
-
-
-
-
 export default function BookDetail() {
   const { id } = useParams<{ id: string }>();
 
@@ -55,28 +50,28 @@ export default function BookDetail() {
           author:
             raw.authorId && typeof raw.authorId === "object"
               ? {
-                _id: raw.authorId._id,
-                firstName: raw.authorId.firstName,
-                lastName: raw.authorId.lastName,
-                fullName: `${raw.authorId.firstName} ${raw.authorId.lastName}`,
-              }
+                  _id: raw.authorId._id,
+                  firstName: raw.authorId.firstName,
+                  lastName: raw.authorId.lastName,
+                  fullName: `${raw.authorId.firstName} ${raw.authorId.lastName}`,
+                }
               : undefined,
 
           publisher:
             raw.publisherId && typeof raw.publisherId === "object"
               ? {
-                _id: raw.publisherId._id,
-                name: raw.publisherId.name,
-              }
+                  _id: raw.publisherId._id,
+                  name: raw.publisherId.name,
+                }
               : undefined,
 
           bookType:
             raw.bookTypeId && typeof raw.bookTypeId === "object"
               ? {
-                _id: raw.bookTypeId._id,
-                name: raw.bookTypeId.name,
-                slug: raw.bookTypeId.slug,
-              }
+                  _id: raw.bookTypeId._id,
+                  name: raw.bookTypeId.name,
+                  slug: raw.bookTypeId.slug,
+                }
               : undefined,
         };
 
@@ -133,7 +128,10 @@ export default function BookDetail() {
           book={book}
         />
 
-        <BookDescriptionLayout book={book} bestSellingBooks={bestSellingBooks} />
+        <BookDescriptionLayout
+          book={book}
+          bestSellingBooks={bestSellingBooks}
+        />
 
         <Box sx={{ mt: 6, mb: 10 }}>
           <BookCarouselNoTitle books={relatedBooks} />

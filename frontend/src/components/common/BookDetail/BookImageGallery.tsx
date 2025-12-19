@@ -4,7 +4,6 @@ import { Box, Paper } from "@mui/material";
 import { useState } from "react";
 import ImageCarousel from "./ImageCarousel";
 
-
 type Props = {
   images: string[];
 };

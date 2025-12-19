@@ -12,23 +12,26 @@ router.post("/sepay-webhook", async (req, res) => {
     // Regex tìm chữ DH + Mã đơn (Ví dụ: DH6762d...)
     const match = content.match(/DH([a-zA-Z0-9]+)/);
 
+    console.log(match);
+
     if (match && match[1]) {
       const orderId = match[1];
       const order = await Order.findById(orderId);
 
+      console.log(order);
       // Nếu đơn chưa thanh toán & số tiền chuyển >= giá trị đơn
       if (order && order.status === "PENDING") {
         const receivedAmount = parseFloat(amount);
-        if (receivedAmount >= order.totalPrice) {
+        if (receivedAmount >= order.totalAmount) {
           order.status = "PAID";
           order.paymentMethod = "BANK_TRANSFER";
           order.paidAt = new Date();
           await order.save();
           console.log(`✅ Đã xác nhận đơn hàng: ${orderId}`);
+          return res.status(200).json({ success: true });
         }
       }
     }
-    return res.status(200).json({ success: true });
   } catch (error) {
     console.error("Lỗi Webhook:", error);
     return res.status(200).json({ success: true });

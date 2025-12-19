@@ -16,6 +16,15 @@ export const orderService = {
       maxOrderDate?: string;
       minTotalAmount?: number;
       maxTotalAmount?: number;
+      minSubTotal?: number | string;
+      maxSubTotal?: number | string;
+      minDiscount?: number | string;
+      maxDiscount?: number | string;
+      minShippingFee?: number | string;
+      maxShippingFee?: number | string;
+      shippingMethodId?: string;
+      receiverName?: string;
+      receiverPhone?: string;
     }
   ): Promise<{ success: boolean; data: Order[]; totalCount: number }> => {
     const params = new URLSearchParams();
@@ -44,7 +53,27 @@ export const orderService = {
   getTrash: async (
     page = 0,
     pageSize = 10,
-    filters?: any
+    filters?: {
+      search?: string;
+      status?: string;
+      voucherCode?: string;
+      paymentMethod?: string;
+      shippingAddress?: string;
+      accountName?: string;
+      minOrderDate?: string;
+      maxOrderDate?: string;
+      minTotalAmount?: number;
+      maxTotalAmount?: number;
+      minSubTotal?: number | string;
+      maxSubTotal?: number | string;
+      minDiscount?: number | string;
+      maxDiscount?: number | string;
+      minShippingFee?: number | string;
+      maxShippingFee?: number | string;
+      shippingMethodId?: string;
+      receiverName?: string;
+      receiverPhone?: string;
+    }
   ): Promise<{
     success: boolean;
     data: Order[];

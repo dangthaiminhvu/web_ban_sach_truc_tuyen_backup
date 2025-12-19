@@ -1,4 +1,3 @@
-// src/pages/Events/Events.tsx
 import { useEffect, useState } from "react";
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";

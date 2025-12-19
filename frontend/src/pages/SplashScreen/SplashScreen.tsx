@@ -1,10 +1,15 @@
-import { Box, CircularProgress, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 
 const SplashScreen = () => {
   return (
     <Box
       sx={{
+        position: "fixed", // QUAN TRỌNG: Để nó nổi lên trên, không chiếm diện tích layout
+        top: 0,
+        left: 0,
+        width: "100vw",
         height: "100vh",
+        zIndex: 9999, // Đảm bảo nằm trên cùng của mọi thứ
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
@@ -13,12 +18,8 @@ const SplashScreen = () => {
         color: "white",
       }}
     >
-      <Typography variant="h4" mb={2}>
-        WEB MUA BÁN SÁCH TRỰC TUYẾN
-      </Typography>
-      <CircularProgress color="inherit" />
+      {/* Nội dung Typography và Progress của bạn */}
     </Box>
   );
 };
-
 export default SplashScreen;

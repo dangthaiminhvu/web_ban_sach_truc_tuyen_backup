@@ -10,7 +10,7 @@ import BookCarouselNoTitle from "../../components/common/BookCarouselNoTitle/Boo
 import { bookService } from "../../services/bookService";
 import type { Book } from "../../types/Book";
 
-type ApiBook = any; 
+type ApiBook = any;
 
 export default function BookDetail() {
   const { id } = useParams<{ id: string }>();
@@ -72,6 +72,7 @@ export default function BookDetail() {
           price: raw.price ?? 0,
           oldPrice: raw.oldPrice,
           discount: raw.discount,
+          soldCount: raw.soldCount ?? 0,
 
           author: authorObj
             ? {
@@ -109,9 +110,7 @@ export default function BookDetail() {
           );
 
           setRelatedBooks(
-            relatedRes.data.filter(
-              (b: Book) => b._id !== mappedBook._id
-            )
+            relatedRes.data.filter((b: Book) => b._id !== mappedBook._id)
           );
         }
 
@@ -121,10 +120,7 @@ export default function BookDetail() {
         });
 
         const sortedBestSelling = [...bestSellingRes.data]
-          .sort(
-            (a: Book, b: Book) =>
-              (b.soldCount ?? 0) - (a.soldCount ?? 0)
-          )
+          .sort((a: Book, b: Book) => (b.soldCount ?? 0) - (a.soldCount ?? 0))
           .slice(0, 12);
 
         setBestSellingBooks(sortedBestSelling);
@@ -154,10 +150,7 @@ export default function BookDetail() {
         </Typography>
 
         <BookDetailLayout
-          images={[
-            book.coverImageUrl,
-            ...(book.reviewImageUrls ?? []),
-          ]}
+          images={[book.coverImageUrl, ...(book.reviewImageUrls ?? [])]}
           book={book}
         />
 
