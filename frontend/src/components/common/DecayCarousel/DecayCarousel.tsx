@@ -59,6 +59,7 @@ const DecayCarousel: React.FC<DecayCarouselProps> = ({
         grabCursor={true}
         loop={false}
         modules={[Navigation]}
+        slidesOffsetBefore={250}
         navigation={{
           prevEl: ".swiper-prev",
           nextEl: ".swiper-next",

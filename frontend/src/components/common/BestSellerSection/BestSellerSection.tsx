@@ -239,7 +239,14 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
           {/* RIGHT: nền trắng chiếm full chiều cao; nội dung carousel có padding riêng */}
           <Grid
             size={{ xs: 12, md: 8 }}
-            sx={{ bgcolor: "#fff", display: "flex" }}
+            sx={{
+              bgcolor: "#fff",
+              display: "flex",
+              position: "relative", // QUAN TRỌNG: Để định vị Swiper
+              overflow: "hidden", // QUAN TRỌNG: Cắt bỏ phần thừa nếu Swiper bị tràn
+              alignItems: "center", // Căn giữa theo chiều dọc
+              justifyContent: "center", // Căn giữa theo chiều ngang
+            }}
           >
             <Box
               className="carousel-container"
