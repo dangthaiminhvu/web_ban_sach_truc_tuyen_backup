@@ -59,7 +59,11 @@ const DecayCarousel: React.FC<DecayCarouselProps> = ({
         grabCursor={true}
         loop={false}
         modules={[Navigation]}
-        slidesOffsetBefore={250}
+        breakpoints={{
+          320: { slidesOffsetBefore: 0 }, // Mobile: không đẩy
+          768: { slidesOffsetBefore: 100 }, // Tablet: đẩy nhẹ
+          1024: { slidesOffsetBefore: 250 }, // Desktop: đẩy 250 như hiện tại
+        }}
         navigation={{
           prevEl: ".swiper-prev",
           nextEl: ".swiper-next",
