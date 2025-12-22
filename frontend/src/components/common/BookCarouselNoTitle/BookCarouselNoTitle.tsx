@@ -18,21 +18,38 @@ const BookCarouselNoTitle: React.FC<BookCarouselNoTitleProps> = ({ books }) => {
   const updateScrollState = () => {
     const c = scrollRef.current;
     if (!c) return;
-    const maxScrollLeft = c.scrollWidth - c.clientWidth;
-    setCanScrollLeft(c.scrollLeft > 5);
-    setCanScrollRight(c.scrollLeft < maxScrollLeft - 5);
+
+    // Sử dụng requestAnimationFrame để lấy giá trị chính xác nhất sau khi layout render
+    requestAnimationFrame(() => {
+      const maxScrollLeft = c.scrollWidth - c.clientWidth;
+      setCanScrollLeft(c.scrollLeft > 5);
+      // Nếu danh sách quá ngắn (không đủ để cuộn), maxScrollLeft sẽ <= 0
+      setCanScrollRight(c.scrollLeft < maxScrollLeft - 5 && maxScrollLeft > 0);
+    });
   };
 
   useEffect(() => {
+    // 1. Chạy ngay lập tức
     updateScrollState();
+
+    // 2. Chạy sau 300ms để đợi layout MUI v7 ổn định
+    const timer = setTimeout(updateScrollState, 300);
+
     const c = scrollRef.current;
     if (!c) return;
+
     const onScroll = () => updateScrollState();
     c.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", updateScrollState);
+
+    // Rất quan trọng: Chạy lại khi toàn bộ ảnh, font đã load xong
+    window.addEventListener("load", updateScrollState);
+
     return () => {
+      clearTimeout(timer);
       c.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", updateScrollState);
+      window.removeEventListener("load", updateScrollState);
     };
   }, [books]);
 
@@ -97,12 +114,14 @@ const BookCarouselNoTitle: React.FC<BookCarouselNoTitleProps> = ({ books }) => {
             position: "absolute",
             top: "50%",
             left: 0,
-            transform: hovered
-              ? "translate(-10px, -50%)"
-              : "translate(-30px, -50%)",
+            transform:
+              hovered && canScrollLeft
+                ? "translate(-10px, -50%)"
+                : "translate(-30px, -50%)",
             opacity: hovered && canScrollLeft ? 1 : 0,
-            transition: "all 0.4s ease",
-            zIndex: 5,
+            visibility: hovered && canScrollLeft ? "visible" : "hidden",
+            transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+            zIndex: 100,
             pointerEvents: canScrollLeft ? "auto" : "none",
           }}
         >
@@ -119,12 +138,14 @@ const BookCarouselNoTitle: React.FC<BookCarouselNoTitleProps> = ({ books }) => {
             position: "absolute",
             top: "50%",
             right: 0,
-            transform: hovered
-              ? "translate(10px, -50%)"
-              : "translate(30px, -50%)",
+            transform:
+              hovered && canScrollRight
+                ? "translate(10px, -50%)"
+                : "translate(30px, -50%)",
             opacity: hovered && canScrollRight ? 1 : 0,
-            transition: "all 0.4s ease",
-            zIndex: 5,
+            visibility: hovered && canScrollRight ? "visible" : "hidden",
+            transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+            zIndex: 100,
             pointerEvents: canScrollRight ? "auto" : "none",
           }}
         >
