@@ -102,11 +102,7 @@ const InfoPageLayout = ({
   return (
     <Box sx={{ backgroundColor: "#F5F5F5", minHeight: "100vh", pb: 8 }}>
       <Container maxWidth="lg" sx={{ pt: 2 }}>
-        
-        {/* Breadcrumbs */}
         <Breadcrumbs items={breadcrumbItems} />
-
-        {/* Grid Container */}
         <Grid container spacing={3}>
           {/* CỘT CONTENT (BÊN TRÁI) */}
           <Grid size={{ xs: 12, md: 9 }}>

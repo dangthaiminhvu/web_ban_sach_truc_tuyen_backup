@@ -1,5 +1,6 @@
 // src/pages/Promotions/Promotions.tsx
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom"; 
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";
 
@@ -12,18 +13,19 @@ import { bannerService } from "../../services/bannerService";
 const PAGE_SIZE = 6;
 
 export default function Promotions() {
+  const location = useLocation();
   /* =======================
-     STATE
+    STATE
   ======================= */
   const [posts, setPosts] = useState<Post[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(location.state?.fromPage || 1);
   const [totalPages, setTotalPages] = useState(1);
 
   const [topBanner, setTopBanner] = useState<Banner | null>(null);
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
   /* =======================
-     FETCH POSTS
+    FETCH POSTS
   ======================= */
   const fetchPromotions = async (page: number) => {
     try {
@@ -42,7 +44,7 @@ export default function Promotions() {
   };
 
   /* =======================
-     FETCH BANNERS
+    FETCH BANNERS
   ======================= */
   const fetchBanners = async () => {
     try {
@@ -70,7 +72,7 @@ export default function Promotions() {
   };
 
   /* =======================
-     EFFECT
+    EFFECT
   ======================= */
   useEffect(() => {
     fetchPromotions(currentPage);
@@ -79,7 +81,7 @@ export default function Promotions() {
   }, [currentPage]);
 
   /* =======================
-     RENDER
+    RENDER
   ======================= */
   return (
     <BlogCategoryPage
