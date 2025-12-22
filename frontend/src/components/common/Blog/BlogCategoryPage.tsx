@@ -1,6 +1,6 @@
 // src/components/common/Blog/BlogCategoryPage.tsx
 import { Box, Typography, Grid } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import BlogSidebarArea from "./BlogSidebarArea";
 import BlogCardGrid from "./BlogCardGrid";
 import Pagination from "../Pagination/Pagination";
@@ -44,13 +44,15 @@ export default function BlogCategoryPage({
   menuType = "bookGroup",
 }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handlePostClick = (slug?: string) => {
     if (!slug) return;
     navigate(`/article/${slug}`, {
       state: {
         fromPage: currentPage,
-        source: activeMenu,
+        fromPath: location.pathname,
+        fromLabel: activeMenu,
       },
     });
   };

@@ -15,13 +15,13 @@ interface VoucherCardProps {
   discountText: string;
   maxDiscountText: string;
   minOrderText: string;
-  // Bo sung props de xu ly logic luu voucher
+  // props de xu ly logic luu voucher
   onCollect?: () => void;
   isCollected?: boolean;
   isLoading?: boolean;
-  // Prop de phan biet trang MyCoupons
+  // props de phan biet trang MyCoupons
   isMyVoucher?: boolean;
-  // Props cho Popup chi tiet
+  // props cho Popup chi tiet
   code?: string;
   endDate?: string | Date;
   description?: string;
@@ -113,7 +113,7 @@ const TruncateTypography = styled(Typography)({
 });
 
 const DetailText = styled(Typography)({
-  fontSize: "0.65rem",
+  fontSize: "0.85rem",
   color: "#1B5E20",
   position: "absolute",
   bottom: "6px",
@@ -151,7 +151,6 @@ const VoucherCard = ({
 }: VoucherCardProps) => {
   const navigate = useNavigate();
   
-  // --- CODE MOI: State quan ly Popup ---
   const [openDetail, setOpenDetail] = useState(false);
 
   const handleOpen = () => setOpenDetail(true);

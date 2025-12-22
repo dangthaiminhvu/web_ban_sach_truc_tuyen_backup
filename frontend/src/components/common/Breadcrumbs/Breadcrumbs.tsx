@@ -4,6 +4,7 @@ import { Link as RouterLink } from "react-router-dom";
 export type BreadcrumbItem = {
   label: string;
   to?: string;
+  state?: any; 
 };
 
 type BreadcrumbsProps = {
@@ -39,6 +40,7 @@ export default function Breadcrumbs({ items = [], sx }: BreadcrumbsProps) {
             key={index}
             component={RouterLink}
             to={item.to}
+            state={item.state}
             size="small"
             sx={{ textTransform: "none" }}
           >
@@ -49,4 +51,3 @@ export default function Breadcrumbs({ items = [], sx }: BreadcrumbsProps) {
     </MuiBreadcrumbs>
   );
 }
-

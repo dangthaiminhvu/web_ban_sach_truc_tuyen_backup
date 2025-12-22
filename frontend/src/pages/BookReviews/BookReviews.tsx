@@ -1,5 +1,6 @@
 // src/pages/BookReviews/BookReviews.tsx
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom"; 
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";
 import type { Post } from "../../types/Post";
@@ -10,20 +11,21 @@ import { bannerService } from "../../services/bannerService";
 const PAGE_SIZE = 6;
 
 export default function BookReviews() {
+  const location = useLocation();
   const [posts, setPosts] = useState<Post[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(location.state?.fromPage || 1);
   const [totalPages, setTotalPages] = useState(1);
 
   const [topBanner, setTopBanner] = useState<Banner | null>(null);
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
   /* =======================
-     FETCH POSTS USING postService
+     FETCH POSTS
   ======================= */
   const fetchBookReviews = async (page: number) => {
     try {
       const res = await postService.get(page - 1, PAGE_SIZE, {
-        type: "BOOK REVIEWS",
+        type: "BOOK REVIEWS", 
         status: "PUBLISHED",
       });
 
@@ -37,13 +39,19 @@ export default function BookReviews() {
   };
 
   /* =======================
-     FETCH BANNERS USING bannerService
+     FETCH BANNERS
   ======================= */
   const fetchBanners = async () => {
     try {
       const [topRes, middleRes] = await Promise.all([
-        bannerService.get(0, 1, { position: "HOME_TOP", isActive: true }),
-        bannerService.get(0, 3, { position: "HOME_MIDDLE", isActive: true }),
+        bannerService.get(0, 1, {
+          position: "HOME_TOP",
+          isActive: true,
+        }),
+        bannerService.get(0, 3, {
+          position: "HOME_MIDDLE",
+          isActive: true,
+        }),
       ]);
 
       if (topRes.success && topRes.data.length > 0) {
@@ -87,7 +95,10 @@ export default function BookReviews() {
       }
       sidebarBanners={middleBanners
         .filter((b) => b.imageUrl)
-        .map((b) => ({ src: b.imageUrl!, alt: b.title }))}
+        .map((b) => ({
+          src: b.imageUrl!,
+          alt: b.title,
+        }))}
       currentPage={currentPage}
       totalPages={totalPages}
       onPageChange={setCurrentPage}
