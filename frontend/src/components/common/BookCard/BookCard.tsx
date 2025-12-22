@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Box, Card, CardMedia, Chip, Typography } from "@mui/material";
-// Import file BookActionButtons MỚI SỬA ở trên
 import BookActionButtons from "../BookActionButtons/BookActionButtons.tsx";
 import type { Book } from "../../../types/Book.ts";
 import baseImage from "../../../assets/test_product.png";

@@ -10,7 +10,6 @@ interface BookCarouselProps {
   title?: string;
   books?: Book[];
   onViewMore?: () => void;
-  /** Các nút lọc hoặc điều hướng do trang cha truyền vào */
   actions?: ReactNode;
 }
 
@@ -24,24 +23,40 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
+  // --- LOGIC TÍNH TOÁN (ĐÃ TỐI ƯU) ---
   const updateScrollState = () => {
     const c = scrollRef.current;
     if (!c) return;
-    const maxScrollLeft = c.scrollWidth - c.clientWidth;
-    setCanScrollLeft(c.scrollLeft > 5);
-    setCanScrollRight(c.scrollLeft < maxScrollLeft - 5);
+
+    requestAnimationFrame(() => {
+      const maxScrollLeft = c.scrollWidth - c.clientWidth;
+
+      // Kiểm tra có thực sự cuộn được không (dung sai 1px)
+      const isScrollable = c.scrollWidth > c.clientWidth + 1;
+
+      setCanScrollLeft(c.scrollLeft > 5);
+      setCanScrollRight(isScrollable && c.scrollLeft < maxScrollLeft - 5);
+    });
   };
 
   useEffect(() => {
+    // Chạy ngay và chạy sau một khoảng trễ nhỏ để chờ MUI v7 render layout
     updateScrollState();
+    const timer = setTimeout(updateScrollState, 300);
+
     const c = scrollRef.current;
     if (!c) return;
+
     const onScroll = () => updateScrollState();
     c.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", updateScrollState);
+    window.addEventListener("load", updateScrollState); // Khi ảnh load xong
+
     return () => {
+      clearTimeout(timer);
       c.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", updateScrollState);
+      window.removeEventListener("load", updateScrollState);
     };
   }, [books]);
 
@@ -76,13 +91,12 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
           {title}
         </Typography>
 
-        {/* Slot nhận các nút lọc / điều hướng từ trang cha */}
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           {actions}
         </Box>
       </Box>
 
-      {/* --- NỘI DUNG TRẮNG --- */}
+      {/* --- NỘI DUNG --- */}
       <Box
         sx={{
           backgroundColor: "#fff",
@@ -109,6 +123,7 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
               "&::-webkit-scrollbar": { display: "none" },
               msOverflowStyle: "none",
               scrollbarWidth: "none",
+              py: 2, // Thêm chút padding cho thoáng Card
             }}
           >
             {books.length > 0 ? (
@@ -116,6 +131,7 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
                 <Box
                   key={b._id}
                   sx={{
+                    // Chú ý: Ở file này bạn chia cho 4 thay vì 5 như file NoTitle
                     flex: "0 0 calc((100% - 48px) / 4)",
                     scrollSnapAlign: "start",
                   }}
@@ -127,28 +143,26 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
                 </Box>
               ))
             ) : (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ pl: 1, py: 3 }}
-              >
+              <Typography variant="body2" color="text.secondary" sx={{ py: 3 }}>
                 Hiện chưa có sản phẩm nào được thêm.
               </Typography>
             )}
           </Box>
 
-          {/* Nút trái */}
+          {/* Nút điều hướng (Nâng zIndex lên 100 và thêm visibility) */}
           <Box
             sx={{
               position: "absolute",
               top: "50%",
               left: 0,
-              transform: hovered
-                ? "translate(-10px, -50%)" // vào sâu khi hover
-                : "translate(-30px, -50%)", // ra ngoài 10px so với trước
+              transform:
+                hovered && canScrollLeft
+                  ? "translate(-10px, -50%)"
+                  : "translate(-30px, -50%)",
               opacity: hovered && canScrollLeft ? 1 : 0,
-              transition: "all 0.4s ease",
-              zIndex: 5,
+              visibility: hovered && canScrollLeft ? "visible" : "hidden",
+              transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+              zIndex: 100,
               pointerEvents: canScrollLeft ? "auto" : "none",
             }}
           >
@@ -159,18 +173,19 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
             />
           </Box>
 
-          {/* Nút phải */}
           <Box
             sx={{
               position: "absolute",
               top: "50%",
               right: 0,
-              transform: hovered
-                ? "translate(10px, -50%)" // vào sâu khi hover
-                : "translate(30px, -50%)", // ra ngoài 10px so với trước
+              transform:
+                hovered && canScrollRight
+                  ? "translate(10px, -50%)"
+                  : "translate(30px, -50%)",
               opacity: hovered && canScrollRight ? 1 : 0,
-              transition: "all 0.4s ease",
-              zIndex: 5,
+              visibility: hovered && canScrollRight ? "visible" : "hidden",
+              transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+              zIndex: 100,
               pointerEvents: canScrollRight ? "auto" : "none",
             }}
           >
@@ -182,7 +197,6 @@ const BookCarousel: React.FC<BookCarouselProps> = ({
           </Box>
         </Box>
 
-        {/* Nút xem thêm */}
         <ViewMoreButton />
       </Box>
     </Box>
