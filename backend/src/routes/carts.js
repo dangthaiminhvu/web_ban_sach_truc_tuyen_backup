@@ -115,6 +115,7 @@ router.get(
             foreignField: "cartId",
             as: "items",
             pipeline: [
+              { $sort: { createdAt: -1 } },
               {
                 $lookup: {
                   from: "books",
@@ -186,6 +187,7 @@ router.get("/me", verifyToken, async (req, res) => {
           foreignField: "cartId",
           as: "items",
           pipeline: [
+            { $sort: { createdAt: -1 } },
             {
               $lookup: {
                 from: "books",
@@ -200,6 +202,7 @@ router.get("/me", verifyToken, async (req, res) => {
           ],
         },
       },
+      { $sort: { updatedAt: -1 } },
     ]);
 
     const result = cart?.[0] || null;

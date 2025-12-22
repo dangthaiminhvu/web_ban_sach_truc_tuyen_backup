@@ -25,7 +25,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
 }) => {
   const [activeBook, setActiveBook] = useState<Book | null>(books[0] || null);
   const navigate = useNavigate();
-  const { refreshCart } = useCart();
+  const { refreshCart, setCartOpen } = useCart();
 
   const [quickViewOpen, setQuickViewOpen] = useState(false);
 
@@ -74,10 +74,17 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
         price: finalPrice,
       });
 
-      if (result.success) refreshCart();
+      if (result.success) {
+        refreshCart(); // Cập nhật số lượng Badge trên Header
+
+        // CẬP NHẬT Ở ĐÂY: Mở Mini Cart Drawer từ bên trái
+        setCartOpen(true);
+      } else {
+        alert("❌ Lỗi: " + result.message);
+      }
     } catch (err) {
       console.error(err);
-      alert("Có lỗi xảy ra.");
+      alert("Có lỗi xảy ra khi thêm vào giỏ hàng.");
     }
   };
 

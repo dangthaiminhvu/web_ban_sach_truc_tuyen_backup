@@ -115,7 +115,7 @@ const FloatingExpandButtons: React.FC<FloatingExpandButtonsProps> = ({
         left: 16,
         width: totalWidth,
         height: mainSize,
-        zIndex: 50,
+        zIndex: 2,
       }}
       onMouseLeave={() => setOpen(false)}
     >

@@ -349,7 +349,6 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     setFormData((prev) => ({
       ...prev,
       orderDetails: [
-        ...(prev.orderDetails || []),
         {
           _id: `new-${Date.now()}`,
           bookId: "",
@@ -357,6 +356,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
           price: 0,
           productTitle: "",
         },
+        ...(prev.orderDetails || []),
       ],
     }));
   };
@@ -854,7 +854,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                     isOptionEqualToValue={(option, value) =>
                       option._id === value._id
                     }
-                  />{" "}
+                  />
                 </Grid>
                 <Grid size={2}>
                   <TextField

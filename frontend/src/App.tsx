@@ -1,5 +1,6 @@
 import { Routes, Route, useLocation } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute.tsx";
+import MiniCartDrawer from "./components/common/MiniCartDrawer/MiniCartDrawer.tsx";
 
 // Layouts
 import MainLayout from "./layouts/MainLayouts/MainLayout.tsx"; //Bố cục trang người dùng
@@ -193,6 +194,7 @@ const App = () => {
       {shouldShowSplash && <SplashScreen />}
 
       <CartProvider>
+        <MiniCartDrawer />
         <ToastContainer
           position="top-right"
           autoClose={5000}

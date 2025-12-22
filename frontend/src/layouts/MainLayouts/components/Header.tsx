@@ -55,7 +55,14 @@ function buildPaths(
   }));
 }
 
-type MenuType = "about" | "products" | "activities" | "reviews" | "news" | "coupons" | null;
+type MenuType =
+  | "about"
+  | "products"
+  | "activities"
+  | "reviews"
+  | "news"
+  | "coupons"
+  | null;
 
 interface NestedMenuItemProps {
   item: BookTypeTree;
@@ -584,6 +591,7 @@ export default function Header(): JSX.Element {
           role={undefined}
           placement="bottom-start"
           transition
+          sx={{ zIndex: 1500 }}
         >
           {({ TransitionProps }) => (
             <Grow
@@ -801,23 +809,23 @@ export default function Header(): JSX.Element {
                     ]}
 
                     {menuType === "coupons" && [
-                    <MenuItem
-                      key="platform-coupons"
-                      component={Link}
-                      to="/coupons/platform"
-                      onClick={handleCloseMenu}
-                    >
-                      Vouchers sàn
-                    </MenuItem>,
-                    <MenuItem
-                      key="my-coupons"
-                      component={Link}
-                      to="/coupons/my-coupons"
-                      onClick={handleCloseMenu}
-                    >
-                      Vouchers của tôi
-                    </MenuItem>,
-                  ]}
+                      <MenuItem
+                        key="platform-coupons"
+                        component={Link}
+                        to="/coupons/platform"
+                        onClick={handleCloseMenu}
+                      >
+                        Vouchers sàn
+                      </MenuItem>,
+                      <MenuItem
+                        key="my-coupons"
+                        component={Link}
+                        to="/coupons/my-coupons"
+                        onClick={handleCloseMenu}
+                      >
+                        Vouchers của tôi
+                      </MenuItem>,
+                    ]}
                   </MenuList>
                 </ClickAwayListener>
               </Paper>

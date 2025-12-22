@@ -574,88 +574,89 @@ router.post(
 
       // 2. XỬ LÝ VOUCHER
       let discountAmount = 0;
-      let finalTotalAmount = calculatedSubTotal;
       let usedVoucherId = null;
 
-      // 1. Tìm voucher trong ví của user
-      const accountVoucher = await AccountVoucher.findOne({
-        _id: accountVoucherId,
-        accountId: userId,
-      })
-        .populate("voucherId")
-        .session(session);
+      if (accountVoucherId) {
+        // 2.1. Tìm voucher trong ví của user
+        const accountVoucher = await AccountVoucher.findOne({
+          _id: accountVoucherId,
+          accountId: userId,
+        })
+          .populate("voucherId")
+          .session(session);
 
-      if (!accountVoucher) throw new Error("Mã giảm giá không hợp lệ");
+        if (!accountVoucher) throw new Error("Mã giảm giá không hợp lệ");
 
-      const voucherRule = accountVoucher.voucherId;
+        const voucherRule = accountVoucher.voucherId;
 
-      // 2. Kiểm tra điều kiện (Validate)
-      if (accountVoucher.isUsedUp)
-        throw new Error("Bạn đã dùng hết lượt mã giảm giá này");
-      if (voucherRule.status !== "ACTIVE" || !voucherRule.isActive)
-        throw new Error("Khuyến mãi đã dừng");
-      if (voucherRule.endDate && new Date() > new Date(voucherRule.endDate))
-        throw new Error("Mã đã hết hạn");
-      if (calculatedSubTotal < voucherRule.minOrderAmount) {
-        throw new Error(
-          `Đơn hàng phải từ ${voucherRule.minOrderAmount}đ để dùng mã này`
-        );
-      }
-
-      // 3. Tính toán số tiền giảm
-      if (voucherRule.discountType === "PERCENTAGE") {
-        discountAmount = (calculatedSubTotal * voucherRule.discountValue) / 100;
-        if (
-          voucherRule.maxDiscount &&
-          discountAmount > voucherRule.maxDiscount
-        ) {
-          discountAmount = voucherRule.maxDiscount;
+        // 2.2. Kiểm tra điều kiện (Validate)
+        if (accountVoucher.isUsedUp)
+          throw new Error("Bạn đã dùng hết lượt mã giảm giá này");
+        if (voucherRule.status !== "ACTIVE" || !voucherRule.isActive)
+          throw new Error("Khuyến mãi này hiện không khả dụng");
+        if (voucherRule.endDate && new Date() > new Date(voucherRule.endDate))
+          throw new Error("Mã giảm giá đã hết hạn");
+        if (calculatedSubTotal < voucherRule.minOrderAmount) {
+          throw new Error(
+            `Đơn hàng phải từ ${voucherRule.minOrderAmount.toLocaleString()}đ để dùng mã này`
+          );
         }
-      } else {
-        discountAmount = voucherRule.discountValue;
-      }
-      if (discountAmount > calculatedSubTotal)
-        discountAmount = calculatedSubTotal;
 
-      finalTotalAmount = Math.max(
+        // 2.3. Tính toán số tiền giảm
+        if (voucherRule.discountType === "PERCENTAGE") {
+          discountAmount =
+            (calculatedSubTotal * voucherRule.discountValue) / 100;
+          if (
+            voucherRule.maxDiscount &&
+            discountAmount > voucherRule.maxDiscount
+          ) {
+            discountAmount = voucherRule.maxDiscount;
+          }
+        } else {
+          discountAmount = voucherRule.discountValue;
+        }
+
+        if (discountAmount > calculatedSubTotal)
+          discountAmount = calculatedSubTotal;
+        usedVoucherId = voucherRule._id;
+
+        // 2.4. CẬP NHẬT ATOMIC (Trừ lượt dùng)
+        const originalVoucher = await Voucher.findOneAndUpdate(
+          {
+            _id: voucherRule._id,
+            quantity: { $gt: 0 },
+            status: "ACTIVE",
+            isActive: true,
+          },
+          { $inc: { quantity: -1, usedCount: 1 } },
+          { session, new: true }
+        );
+        if (!originalVoucher)
+          throw new Error("Mã giảm giá đã hết lượt sử dụng trên hệ thống");
+
+        const updatedAV = await AccountVoucher.findOneAndUpdate(
+          {
+            _id: accountVoucherId,
+            accountId: userId,
+            usedCount: { $lt: voucherRule.usageLimit },
+          },
+          { $inc: { usedCount: 1 } },
+          { session, new: true }
+        );
+        if (!updatedAV)
+          throw new Error("Bạn đã đạt giới hạn sử dụng cá nhân cho mã này");
+
+        if (updatedAV.usedCount >= voucherRule.usageLimit) {
+          updatedAV.isUsedUp = true;
+          await updatedAV.save({ session });
+        }
+      }
+
+      // 2.5. TÍNH TỔNG TIỀN CUỐI CÙNG
+      const finalTotalAmount = Math.max(
         0,
         calculatedSubTotal - discountAmount + shippingFee
       );
-      usedVoucherId = voucherRule._id;
-
-      // 4. CẬP NHẬT ATOMIC (Phần quan trọng nhất)
-      // A. Trừ số lượng tổng toàn hệ thống
-      const originalVoucher = await Voucher.findOneAndUpdate(
-        {
-          _id: voucherRule._id,
-          quantity: { $gt: 0 },
-          status: "ACTIVE",
-          isActive: true,
-        },
-        { $inc: { quantity: -1, usedCount: 1 } },
-        { session, new: true }
-      );
-      if (!originalVoucher)
-        throw new Error("Mã giảm giá đã hết lượt sử dụng trên hệ thống");
-
-      // B. Cập nhật lượt dùng cá nhân
-      const updatedAV = await AccountVoucher.findOneAndUpdate(
-        {
-          _id: accountVoucherId,
-          accountId: userId,
-          usedCount: { $lt: voucherRule.usageLimit },
-        },
-        { $inc: { usedCount: 1 } },
-        { session, new: true }
-      );
-      if (!updatedAV)
-        throw new Error("Bạn đã đạt giới hạn sử dụng cá nhân cho mã này");
-
-      // C. Kiểm tra để đánh dấu hết lượt cá nhân
-      if (updatedAV.usedCount >= voucherRule.usageLimit) {
-        updatedAV.isUsedUp = true;
-        await updatedAV.save({ session });
-      }
 
       // 3. TẠO ORDER
       const newOrder = new Order({
@@ -701,15 +702,10 @@ router.post(
       // - Nếu không gửi fromCart:
       //    + Nếu tự mua (User == AccountId) -> Mặc định là từ Cart -> Xóa.
       //    + Nếu Admin mua hộ (User != AccountId) -> Mặc định là đơn ngoài -> KHÔNG xóa.
-
-      let shouldClearCart = false;
-
-      if (typeof fromCart === "boolean") {
-        shouldClearCart = fromCart;
-      } else {
-        // Fallback logic
-        shouldClearCart = req.user._id.toString() === userId.toString();
-      }
+      let shouldClearCart =
+        typeof fromCart === "boolean"
+          ? fromCart
+          : req.user._id.toString() === userId.toString();
 
       if (shouldClearCart) {
         const userCart = await Cart.findOne({ accountId: userId }).session(
@@ -724,6 +720,9 @@ router.post(
       session.endSession();
 
       // 6. SOCKET NOTIFICATION
+      console.log("--- BẮT ĐẦU KIỂM TRA SOCKET ---");
+      console.log("Biến global.io có tồn tại không?", !!global.io);
+
       if (global.io) {
         const recipientRoles = ["ADMIN", "MANAGER", "SHIPPER"];
         recipientRoles.forEach((roleName) => {
@@ -738,6 +737,10 @@ router.post(
             createdAt: new Date(),
           });
         });
+      } else {
+        console.error(
+          "LỖI: global.io bị undefined. Kiểm tra file khởi tạo server!"
+        );
       }
 
       res.status(201).json({
@@ -752,7 +755,7 @@ router.post(
         { total: finalTotalAmount, discount: discountAmount }
       );
     } catch (err) {
-      await session.abortTransaction();
+      if (session.inTransaction()) await session.abortTransaction();
       session.endSession();
       res.status(400).json({
         success: false,

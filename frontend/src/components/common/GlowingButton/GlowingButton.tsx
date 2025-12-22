@@ -1,12 +1,9 @@
 import { IconButton } from "@mui/material";
 import ContactPhoneIcon from "@mui/icons-material/ContactPhone";
-import { Link } from "react-router-dom";
 
 const GlowingButton = () => {
   return (
     <IconButton
-      component={Link}
-      to="/contact"
       sx={(theme) => ({
         width: 62,
         height: 62,

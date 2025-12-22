@@ -14,7 +14,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
 }) => {
   const [hovered, setHovered] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
-  const { refreshCart } = useCart();
+  const { refreshCart, setCartOpen } = useCart();
   const navigate = useNavigate();
 
   // --- Logic thêm giỏ hàng (Giữ nguyên) ---
@@ -27,11 +27,14 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
         }
         return;
       }
+
       const cartId = await cartService.getMyCartId();
       if (!cartId) {
+        // Có thể dùng thông báo nhẹ nhàng hơn alert nếu bạn muốn
         alert("Lỗi: Không tìm thấy giỏ hàng.");
         return;
       }
+
       const finalPrice = book.price || 0;
       const result = await cartService.addItem({
         cartId: cartId,
@@ -39,9 +42,12 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
         quantity: 1,
         price: finalPrice,
       });
+
       if (result.success) {
-        refreshCart();
+        refreshCart(); // Cập nhật số lượng trên Badge của Header
         setHovered(false);
+
+        setCartOpen(true);
       } else {
         alert("❌ Lỗi: " + result.message);
       }
