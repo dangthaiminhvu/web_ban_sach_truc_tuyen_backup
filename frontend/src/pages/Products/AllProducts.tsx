@@ -1,102 +1,16 @@
-import { Typography, Box, Grid, Container } from "@mui/material";
-import { useState } from "react";
+import { Typography, Box, Grid, Container, CircularProgress } from "@mui/material";
+import { useEffect, useState } from "react";
 import BookCard from "../../components/common/BookCard/BookCard";
 import type { Book } from "../../types/Book";
-import testProductImage from "../../assets/test_product.png";
+import type { BookType } from "../../types/BookType";
 import ProductSidebar from "../../components/common/ProductSidebar/ProductSidebar";
 import Breadcrumbs from "../../components/common/Breadcrumbs";
 import FilterTabs, { type FilterTabItem } from "./components/FilterTabs";
 import ViewMoreLink from "./components/ViewMoreLink";
+import { bookTypeService } from "../../services/bookTypeService";
+import { bookService } from "../../services/bookService";
 
-type CategoryConfig = {
-  label: string;
-  subCategories?: Record<string, { label: string }>;
-};
-
-// Sẽ lấy từ API sau
-const categories: Record<string, CategoryConfig> = {
-  skills: {
-    label: "Sách kỹ năng",
-    subCategories: {
-      life: { label: "Kỹ năng sống" },
-      office: { label: "Kỹ năng văn phòng công sở" }
-    }
-  },
-  business: {
-    label: "Sách kinh doanh",
-    subCategories: {
-      marketing: { label: "Marketing - Bán hàng" },
-      management: { label: "Quản trị - Lãnh đạo" },
-      invest: { label: "Đầu tư tài chính" }
-    }
-  },
-  preschool: {
-    label: "Sách mầm non",
-    subCategories: {
-      grade1: { label: "Bé vào lớp 1" },
-      dictionary: { label: "Từ điển tranh" },
-      craft: { label: "Thủ công" },
-      coloring: { label: "Tập tô" },
-      intellect: { label: "Phát triển trí tuệ" }
-    }
-  },
-  kids: {
-    label: "Sách thiếu nhi",
-    subCategories: {
-      comics: { label: "Truyện tranh màu" },
-      stories: { label: "Truyện chữ" },
-      science: { label: "Kiến thức khoa học" },
-      life: { label: "Kỹ năng sống cho học sinh" },
-    }
-  },
-  parenting: {
-    label: "Sách nuôi dạy con",
-    subCategories: {
-      pregnant: { label: "Sách dành cho mẹ bầu" },
-      care: { label: "Chăm sóc và giáo dục con" }
-    }
-  },
-  literature: {
-    label: "Sách văn học",
-    subCategories: {
-      foreign: { label: "Văn học nước ngoài" },
-      vietnam: { label: "Văn học Việt Nam" }
-    }
-  },
-  reference: {
-    label: "Sách tham khảo",
-    subCategories: {
-      primary: { label: "Sách tiểu học" },
-      middle: { label: "Sách trung học cơ sở" },
-      high: { label: "Sách trung học phổ thông" }
-    }
-  },
-  notebook: {
-    label: "Notebook",
-    subCategories: {
-      lifestyle: { label: "Phong cách sống" },
-      family: { label: "Gia đình thân yêu" },
-      horoscope: { label: "Cung hoàng đạo" },
-      combo: { label: "Combo notebook" }
-    }
-  }
-};
-
-// Danh sách menu sidebar
-const sidebarMenuItems = [
-  { label: "TRANG CHỦ", to: "/" },
-  { label: "TẤT CẢ SẢN PHẨM", to: "/products" },
-  { label: "SÁCH KỸ NĂNG", to: "/products/skills" },
-  { label: "SÁCH KINH DOANH", to: "/products/business" },
-  { label: "SÁCH MẦM NON", to: "/products/preschool" },
-  { label: "SÁCH THIẾU NHI", to: "/products/kids" },
-  { label: "SÁCH NUÔI DẠY CON", to: "/products/parenting" },
-  { label: "SÁCH VĂN HỌC", to: "/products/literature" },
-  { label: "SÁCH THAM KHẢO", to: "/products/reference" },
-  { label: "NOTEBOOK", to: "/products/notebook" },
-];
-
-// Tabs filter cho mỗi category
+// Tabs filter cho mỗi category (chỉ dùng để điều hướng sang trang category chi tiết)
 const filterTabs: FilterTabItem[] = [
   { label: "Mới/Nổi bật", value: "new" },
   { label: "Bán chạy nhất", value: "bestseller" },
@@ -104,43 +18,48 @@ const filterTabs: FilterTabItem[] = [
   { label: "Sách sắp phát hành", value: "upcoming" },
 ];
 
-// Mock data sách (sẽ thay bằng API call sau)
-const mockBooks: Book[] = Array.from({ length: 8 }).map((_, i) => ({
-  _id: String(i + 1),
-  title: `Sách ${i + 1}: Cuốn sách đặc biệt trong năm`,
-  language: "Tiếng Việt",
-  bookTypeId: "type-1",
-  publisherId: "pub-1",
-  authorId: "auth-1",
-  translator: i % 2 === 0 ? "Nguyễn Văn A" : undefined,
-  description: "Đây là một cuốn sách rất hay, phù hợp với nhiều đối tượng độc giả.",
-  size: "20 x 13 cm",
-  pageNumber: 200 + i,
-  weight: 300 + i * 10,
-  bookCover: i % 2 === 0 ? "Hardcover" : "Paperback",
-  coverImageUrl: testProductImage,
-  reviewImageUrls: [],
-  averageRating: 4.2 + (i % 3) * 0.1,
-  tag: i % 2 === 0 ? "Bán chạy" : "Mới",
-  quantity: 10 + i,
-  price: 48000 + i * 1000,
-  oldPrice: 60000 + i * 1000,
-  discount: 20,
-  bookType: { id: "type-1", name: "Sách kỹ năng" },
-  publisher: { id: "pub-1", name: "NXB Giáo Dục" },
-  author: { id: "auth-1", name: "Tác giả A" },
-}));
+interface CategoryGroup {
+  type: BookType;
+  books: Book[];
+}
 
 export default function AllProducts() {
-  // Mỗi category có filter riêng
-  const [categoryFilters, setCategoryFilters] = useState<Record<string, string>>({});
+  const [groups, setGroups] = useState<CategoryGroup[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const handleFilterChange = (categoryKey: string, newValue: string) => {
-    setCategoryFilters((prev) => ({
-      ...prev,
-      [categoryKey]: newValue,
-    }));
-  };
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true);
+      try {
+        const resTypesParents = await bookTypeService.getParents();
+        if (resTypesParents?.success && Array.isArray(resTypesParents.data)) {
+          const parentTypes: BookType[] = resTypesParents.data;
+
+          const loadedGroups = await Promise.all(
+            parentTypes.map(async (t: BookType) => {
+              const res = await bookService.getByParentType(t.slug, 8);
+              return {
+                type: t,
+                books: res?.success && Array.isArray(res?.data) ? (res.data as Book[]) : [],
+              };
+            })
+          );
+
+          // Chỉ giữ những nhóm có sách
+          setGroups(loadedGroups.filter((g) => g.books.length > 0));
+        } else {
+          setGroups([]);
+        }
+      } catch (error) {
+        console.error("Lỗi khi load dữ liệu AllProducts:", error);
+        setGroups([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, []);
 
   return (
     <Container maxWidth="lg" sx={{ py: 2 }}>
@@ -155,8 +74,7 @@ export default function AllProducts() {
       <Grid container spacing={3}>
         {/* Danh mục sản phẩm */}
         <Grid size={{ xs: 12, md: 3 }}> 
-          {/* md: là 3 cột gì */}
-          <ProductSidebar categories={categories} sidebarMenuItems={sidebarMenuItems} />
+          <ProductSidebar />
         </Grid>
 
         {/* Danh sách sách theo category */}
@@ -168,8 +86,33 @@ export default function AllProducts() {
               TẤT CẢ SẢN PHẨM
             </Typography>
           </Box>
+
+          {/* Loading */}
+          {loading && (
+            <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+              <CircularProgress />
+            </Box>
+          )}
+
+          {/* Không có dữ liệu */}
+          {!loading && groups.length === 0 && (
+            <Box sx={{ p: 4, textAlign: "center" }}>
+              <Typography variant="body1" color="text.secondary">
+                Không tìm thấy danh mục / sản phẩm nào
+              </Typography>
+            </Box>
+          )}
+
           {/* Hiển thị từng category */}
-          {Object.entries(categories).map(([categoryKey, categoryConfig]) => (
+          {!loading && groups.map((group) => {
+            const categoryKey = group.type.slug;
+            const categoryLabel = group.type.name;
+
+            if (!group.books || group.books.length === 0) {
+              return null;
+            }
+
+            return (
             <Box key={categoryKey} sx={{ mb: "18px", backgroundColor: "#ffffff", borderRadius: "6px" }}>
               <Box
                 sx={{
@@ -192,23 +135,24 @@ export default function AllProducts() {
                     textTransform: "uppercase",
                   }}
                 >
-                  {categoryConfig.label}
+                  {categoryLabel}
                 </Typography>
 
                 {/* Tabs filter */}
                 <FilterTabs
                   tabs={filterTabs.map((tab) => ({
                     ...tab,
-                    to: `/products/${categoryKey}?sort_by=${tab.value}`, // TODO: fix sau, ấn vào filter vẫn ở trang all products
+                    to: `/products/${categoryKey}?sort_by=${tab.value}`,
                   }))}
-                  value={categoryFilters[categoryKey] || "new"}
-                  onChange={(_event, newValue) => handleFilterChange(categoryKey, newValue)}
+                  // Ở trang AllProducts, Tabs chỉ để điều hướng, không cần state filter riêng
+                  value={"new"}
+                  onChange={() => {}}
                 />
               </Box>
 
-              {/* Danh sách sách */}
+              {/* Danh sách sách (tối đa 4 cuốn mỗi category) */}
               <Grid container spacing={2} sx={{ p: "18px 15px 0px 15px" }}>
-                {mockBooks.slice(0, 4).map((book) => (
+                {group.books.slice(0, 4).map((book) => (
                   <Grid key={book._id} size={{ xs: 6, sm: 4, md: 3, }}>
                     <BookCard
                       book={book}
@@ -221,7 +165,8 @@ export default function AllProducts() {
               {/* Link "Xem tất cả" */}
               <ViewMoreLink to={`/products/${categoryKey}`} />
             </Box>
-          ))}
+          );
+          })}
         </Grid>
       </Grid>
     </Container>

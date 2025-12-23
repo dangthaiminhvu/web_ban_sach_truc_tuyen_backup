@@ -1,21 +1,24 @@
 import { Box, Button, Typography } from "@mui/material";
 import { Link as RouterLink, useLocation } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { bookTypeService, type BookTypeTree } from "../../../services/bookTypeService";
 
-type CategoryConfig = {
-  label: string;
-  subCategories?: Record<string, { label: string }>;
-};
-
-type SidebarMenuItem = {
-  label: string;
-  to: string;
-};
-
-type ProductSidebarProps = {
-  categories: Record<string, CategoryConfig>;
-  sidebarMenuItems: SidebarMenuItem[];
-};
+// Helper function để build paths từ tree 
+function buildPaths(
+  nodes: BookTypeTree[],
+  parentPath: string = ""
+): BookTypeTree[] {
+  return nodes.map((node) => ({
+    ...node,
+    path: parentPath ? `${parentPath}/${node.slug}` : `/${node.slug}`,
+    children: node.children
+      ? buildPaths(
+          node.children,
+          parentPath ? `${parentPath}/${node.slug}` : `/${node.slug}`
+        )
+      : [],
+  }));
+}
 
 // Helper function để extract categoryKey từ path
 const getCategoryKeyFromPath = (path: string): string | null => {
@@ -29,12 +32,78 @@ const getCategoryKeyFromCurrentPath = (path: string): string | null => {
   return match ? match[1] : null;
 };
 
-export default function ProductSidebar({ categories, sidebarMenuItems }: ProductSidebarProps) {
+export default function ProductSidebar() {
   const location = useLocation();
   const currentPath = location.pathname;
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
+  const [bookTypeTree, setBookTypeTree] = useState<BookTypeTree[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const currentCategoryKey = getCategoryKeyFromCurrentPath(currentPath);
+
+  // Fetch book types từ API
+  useEffect(() => {
+    bookTypeService
+      .getTree()
+      .then((res) => {
+        if (res.success) {
+          const treeWithPaths = buildPaths(res.data);
+          setBookTypeTree(treeWithPaths);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Tạo menu items từ tree (bao gồm "TRANG CHỦ" và "TẤT CẢ SẢN PHẨM")
+  type SidebarMenuItem = {
+    label: string;
+    to: string;
+    slug: string | null;
+    children?: BookTypeTree[];
+  };
+
+  const sidebarMenuItems: SidebarMenuItem[] = [
+    { label: "TRANG CHỦ", to: "/", slug: null },
+    { label: "TẤT CẢ SẢN PHẨM", to: "/products", slug: null },
+    ...bookTypeTree.map((item) => ({
+      label: item.name.toUpperCase(),
+      to: `/products${item.path}`,
+      slug: item.slug,
+      children: item.children,
+    })),
+  ];
+
+  if (loading) {
+    return (
+      <Box>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            backgroundColor: "#CCCCCC",
+            borderRadius: "6px 6px 0 0",
+          }}
+        >
+          <Typography
+            variant="h6"
+            sx={{
+              fontWeight: 600,
+              fontSize: 16,
+              padding: 1,
+            }}
+          >
+            DANH MỤC SẢN PHẨM 
+          </Typography>
+        </Box>
+        <Box sx={{ backgroundColor: "#ffffff", borderRadius: "0 0 6px 6px", p: 2 }}>
+          <Typography variant="body2" color="text.secondary" textAlign="center">
+            Đang tải...
+          </Typography>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -60,13 +129,15 @@ export default function ProductSidebar({ categories, sidebarMenuItems }: Product
       <Box sx={{ backgroundColor: "#ffffff", borderRadius: "0 0 6px 6px", p: 2 }}>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
           {sidebarMenuItems.map((item) => {
-            const categoryKey = getCategoryKeyFromPath(item.to);
-            const isActive = item.to === currentPath;
+            const categoryKey = item.slug || getCategoryKeyFromPath(item.to);
+            // Chỉ dùng startsWith cho các item có children (category có subcategory)
+            const isActive = item.to === currentPath || 
+              (item.children && item.children.length > 0 && currentPath.startsWith(item.to + "/"));
             // Hiển thị subcategories khi đang ở category đó hoặc khi hover
             const shouldShowSubCategories =
               categoryKey &&
+              item.children &&
               (categoryKey === currentCategoryKey || categoryKey === hoveredCategory);
-            const subCategories = categoryKey ? categories[categoryKey]?.subCategories : undefined;
 
             return (
               <Box key={item.to}>
@@ -81,6 +152,9 @@ export default function ProductSidebar({ categories, sidebarMenuItems }: Product
                     }
                   }}
                   sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    flex: 1,
                     justifyContent: "flex-start",
                     color: isActive ? "primary.main" : "text.primary",
                     fontWeight: isActive ? 600 : 400,
@@ -91,10 +165,10 @@ export default function ProductSidebar({ categories, sidebarMenuItems }: Product
                     },
                   }}
                 >
-                  {item.label}
+                  {item.label} 
                 </Button>
                 {/* Hiển thị subcategories khi đang ở category đó hoặc khi hover */}
-                {shouldShowSubCategories && subCategories && (
+                {shouldShowSubCategories && item.children && item.children.length > 0 && (
                   <Box
                     sx={{ pl: 3, display: "flex", flexDirection: "column", gap: 0.5 }}
                     onMouseEnter={() => categoryKey && setHoveredCategory(categoryKey)}
@@ -104,12 +178,12 @@ export default function ProductSidebar({ categories, sidebarMenuItems }: Product
                       }
                     }}
                   >
-                    {Object.entries(subCategories).map(([subKey, subValue]) => {
-                      const subPath = `/products/${categoryKey}/${subKey}`;
+                    {item.children.map((child) => {
+                      const subPath = `/products${child.path}`;
                       const isSubActive = subPath === currentPath;
                       return (
                         <Button
-                          key={subKey}
+                          key={child._id}
                           component={RouterLink}
                           to={subPath}
                           sx={{
@@ -124,7 +198,7 @@ export default function ProductSidebar({ categories, sidebarMenuItems }: Product
                             },
                           }}
                         >
-                          {subValue.label}
+                          {child.name}
                         </Button>
                       );
                     })}

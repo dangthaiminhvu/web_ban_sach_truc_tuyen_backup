@@ -41,7 +41,6 @@ export default function FilterTabs({
     <Tabs value={value} onChange={onChange} sx={mergedSx}>
       {tabs.map((tab) => {
         const tabProps: any = {
-          key: tab.value,
           label: tab.label,
           value: tab.value,
         };
@@ -55,7 +54,7 @@ export default function FilterTabs({
           }
         }
 
-        return <Tab {...tabProps} />;
+        return <Tab key={tab.value} {...tabProps} />;
       })}
     </Tabs>
   );

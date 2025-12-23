@@ -7,7 +7,6 @@ import AdminLayout from "./layouts/AdminLayout/AdminLayout.tsx"; // Bố cục t
 
 // Pages
 import Home from "./pages/Home/Home.tsx"; // Trang chủ
-import AllBooks from "./pages/AllBooks/AllBooks.tsx"; // Tất cả sách
 import BookDetail from "./pages/BookDetail/BookDetail.tsx"; // Chi tiết sách
 import Cart from "./pages/Cart/Cart.tsx"; // Giỏ hàng
 import Checkout from "./pages/Checkout/Checkout.tsx"; // Thanh toán
@@ -205,7 +204,6 @@ const App = () => {
             <Route element={<MainLayout />}>
               {/* Home & Books */}
               <Route path="/" element={<Home />} />
-              <Route path="/books" element={<AllBooks />} />
               <Route path="/books/:id" element={<BookDetail />} />
               <Route path="/cart" element={<Cart />} />
               <Route path="/checkout" element={<Checkout />} />

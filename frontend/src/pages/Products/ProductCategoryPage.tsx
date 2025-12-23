@@ -1,103 +1,17 @@
-import { Box, Typography, Grid, Checkbox, FormControlLabel, Container, Divider } from "@mui/material";
-import { useParams } from "react-router-dom";
-import { useState, useMemo } from "react";
+import { Box, Typography, Grid, Checkbox, FormControlLabel, Container, Divider, CircularProgress } from "@mui/material";
+import { useParams, useSearchParams } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
 import BookCard from "../../components/common/BookCard/BookCard";
 import type { Book } from "../../types/Book";
-import testProductImage from "../../assets/test_product.png";
 import ProductSidebar from "../../components/common/ProductSidebar/ProductSidebar";
 import Breadcrumbs, { type BreadcrumbItem } from "../../components/common/Breadcrumbs";
 import FilterTabs, { type FilterTabItem } from "./components/FilterTabs";
 import Pagination from "../../components/common/Pagination/Pagination";
+import { bookService } from "../../services/bookService";
+import { bookTypeService } from "../../services/bookTypeService";
+import type { BookType } from "../../types/BookType";
 
-type CategoryConfig = {
-    label: string;
-    subCategories?: Record<string, { label: string }>;
-};
-
-const categories: Record<string, CategoryConfig> = {
-    skills: {
-        label: "Sách kỹ năng",
-        subCategories: {
-            life: { label: "Kỹ năng sống" },
-            office: { label: "Kỹ năng văn phòng công sở" }
-        }
-    },
-    business: {
-        label: "Sách kinh doanh",
-        subCategories: {
-            marketing: { label: "Marketing - Bán hàng" },
-            management: { label: "Quản trị - Lãnh đạo" },
-            invest: { label: "Đầu tư tài chính" }
-        }
-    },
-    preschool: {
-        label: "Sách mầm non",
-        subCategories: {
-            grade1: { label: "Bé vào lớp 1" },
-            dictionary: { label: "Từ điển tranh" },
-            craft: { label: "Thủ công" },
-            coloring: { label: "Tập tô" },
-            intellect: { label: "Phát triển trí tuệ" }
-        }
-    },
-    kids: {
-        label: "Sách thiếu nhi",
-        subCategories: {
-            comics: { label: "Truyện tranh màu" },
-            stories: { label: "Truyện chữ" },
-            science: { label: "Kiến thức khoa học" },
-            life: { label: "Kỹ năng sống cho học sinh" },
-        }
-    },
-    parenting: {
-        label: "Sách nuôi dạy con",
-        subCategories: {
-            pregnant: { label: "Sách dành cho mẹ bầu" },
-            care: { label: "Chăm sóc và giáo dục con" }
-        }
-    },
-    literature: {
-        label: "Sách văn học",
-        subCategories: {
-            foreign: { label: "Văn học nước ngoài" },
-            vietnam: { label: "Văn học Việt Nam" }
-        }
-    },
-    reference: {
-        label: "Sách tham khảo",
-        subCategories: {
-            primary: { label: "Sách tiểu học" },
-            middle: { label: "Sách trung học cơ sở" },
-            high: { label: "Sách trung học phổ thông" }
-        }
-    },
-    notebook: {
-        label: "Notebook",
-        subCategories: {
-            lifestyle: { label: "Phong cách sống" },
-            family: { label: "Gia đình thân yêu" },
-            horoscope: { label: "Cung hoàng đạo" },
-            combo: { label: "Combo notebook" }
-        }
-    }
-};
-
-// Danh sách menu sidebar
-const sidebarMenuItems = [
-    { label: "TRANG CHỦ", to: "/" },
-    { label: "TẤT CẢ SẢN PHẨM", to: "/products" },
-    { label: "SÁCH KỸ NĂNG", to: "/products/skills" },
-    { label: "SÁCH KINH DOANH", to: "/products/business" },
-    { label: "SÁCH MẦM NON", to: "/products/preschool" },
-    { label: "SÁCH THIẾU NHI", to: "/products/kids" },
-    { label: "SÁCH NUÔI DẠY CON", to: "/products/parenting" },
-    { label: "SÁCH VĂN HỌC", to: "/products/literature" },
-    { label: "SÁCH THAM KHẢO", to: "/products/reference" },
-    { label: "NOTEBOOK", to: "/products/notebook" },
-];
-
-
-// Mock data publishers
+// Mock data publishers (TODO: Thay bằng API call sau)
 const publishers = [
     { id: "1", name: "NXB Văn học" },
     { id: "2", name: "Văn học" },
@@ -119,54 +33,280 @@ const filterTabs: FilterTabItem[] = [
     { label: "Giá cao", value: "highprice" },
 ];
 
-// Mock data sách (sẽ thay bằng API call sau)
-const mockBooks: Book[] = Array.from({ length: 50 }).map((_, i) => ({
-    _id: String(i + 1),
-    title: `Sách ${i + 1}: Cuốn sách đặc biệt trong năm`,
-    language: "Tiếng Việt",
-    bookTypeId: "type-1",
-    publisherId: "pub-1",
-    authorId: "auth-1",
-    translator: i % 2 === 0 ? "Nguyễn Văn A" : undefined,
-    description: "Đây là một cuốn sách rất hay, phù hợp với nhiều đối tượng độc giả.",
-    size: "20 x 13 cm",
-    pageNumber: 200 + i,
-    weight: 300 + i * 10,
-    bookCover: i % 2 === 0 ? "Hardcover" : "Paperback",
-    coverImageUrl: testProductImage,
-    reviewImageUrls: [],
-    averageRating: 4.2 + (i % 3) * 0.1,
-    tag: i % 2 === 0 ? "Bán chạy" : "Mới",
-    quantity: 10 + i,
-    price: 48000 + i * 1000,
-    oldPrice: 60000 + i * 1000,
-    discount: 20,
-    bookType: { id: "type-1", name: "Sách kỹ năng" },
-    publisher: { id: "pub-1", name: "NXB Giáo Dục" },
-    author: { id: "auth-1", name: "Tác giả A" },
-}));
-
 const ProductCategoryPage = () => {
     const { category, subCategory } = useParams();
-    const categoryInfo = category ? categories[category] : undefined;
-    const subCategoryInfo = subCategory ? categoryInfo?.subCategories?.[subCategory] : undefined;
+    const [searchParams] = useSearchParams();
+    const sortBy = searchParams.get("sort_by") || "new";
 
-    const [selectedFilter, setSelectedFilter] = useState<string>("new");
+    const [categoryInfo, setCategoryInfo] = useState<BookType | null>(null);
+    const [subCategoryInfo, setSubCategoryInfo] = useState<BookType | null>(null);
+    const [bookTypeTree, setBookTypeTree] = useState<any[]>([]);
+    const [books, setBooks] = useState<Book[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [totalCount, setTotalCount] = useState(0);
+
+    const [selectedFilter, setSelectedFilter] = useState<string>(sortBy);
     const [selectedPublishers, setSelectedPublishers] = useState<string[]>([]);
     const [selectedPriceRanges, setSelectedPriceRanges] = useState<string[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
     const booksPerPage = 20;
 
-    // Nếu danh mục không tồn tại, hiển thị thông báo
-    if (!categoryInfo) {
-        return (
-            <Box sx={{ p: 4, textAlign: "center" }}>
-                <Typography variant="h5">Danh mục sản phẩm chưa khả dụng</Typography>
-            </Box>
-        );
-    }
+    // Fetch book type tree để lấy subcategories
+    useEffect(() => {
+        const fetchTree = async () => {
+            try {
+                const treeRes = await bookTypeService.getTree();
+                if (treeRes.success && Array.isArray(treeRes.data)) {
+                    setBookTypeTree(treeRes.data);
+                }
+            } catch (error) {
+                console.error("Lỗi khi fetch book type tree:", error);
+            }
+        };
+        fetchTree();
+    }, []);
 
-    const title = subCategoryInfo?.label ?? categoryInfo.label;
+    // Reset state khi category/subCategory thay đổi
+    useEffect(() => {
+        // Reset books, pagination và loading khi chuyển category/subCategory
+        setBooks([]);
+        setCurrentPage(1);
+        setTotalCount(0);
+        setLoading(true);
+    }, [category, subCategory]);
+
+    // Scroll to top
+    useEffect(() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }, [category, subCategory, currentPage]);
+
+    // Reset pagination về trang 1 nếu trang hiện tại vượt quá tổng số trang
+    useEffect(() => {
+        const calculatedTotalPages = Math.ceil(totalCount / booksPerPage);
+        if (calculatedTotalPages > 0 && currentPage > calculatedTotalPages && currentPage !== 1) {
+            setCurrentPage(1);
+        }
+    }, [totalCount, booksPerPage, currentPage]);
+
+    // Fetch category info
+    useEffect(() => {
+        const fetchCategoryInfo = async () => {
+            try {
+                if (!category) {
+                    setCategoryInfo(null);
+                    setSubCategoryInfo(null);
+                    return;
+                }
+
+                const categoryRes = await bookTypeService.getBySlug(category);
+                if (categoryRes.success && categoryRes.data) {
+                    setCategoryInfo(categoryRes.data);
+
+                    // Fetch subcategory info nếu có
+                    if (subCategory) {
+                        const subCategoryRes = await bookTypeService.getBySlug(subCategory);
+                        setSubCategoryInfo(
+                            subCategoryRes.success && subCategoryRes.data ? subCategoryRes.data : null
+                        );
+                    } else {
+                        setSubCategoryInfo(null);
+                    }
+                } else {
+                    setCategoryInfo(null);
+                    setSubCategoryInfo(null);
+                }   
+            } catch (error) {
+                console.error("Lỗi khi fetch category info:", error);
+                setCategoryInfo(null);
+                setSubCategoryInfo(null);
+            }
+        };
+
+        fetchCategoryInfo();
+    }, [category, subCategory]);
+
+    // Helper function để tìm tất cả sách trong một category
+    const getAllBooksInCategory = (categorySlug: string, tree: any[]): string[] => {
+        const names: string[] = [];
+
+        // Tìm category trong tree
+        const findCategory = (nodes: any[]): any => {
+            for (const node of nodes) {
+                if (node.slug === categorySlug) {
+                    return node;
+                }
+                if (node.children && node.children.length > 0) {
+                    const found = findCategory(node.children);
+                    if (found) return found;
+                }
+            }
+            return null;
+        };
+
+        const addChildren = (children: any[]) => {
+            for (const child of children) {
+                names.push(child.name);
+                if (child.children && child.children.length > 0) {
+                    addChildren(child.children);
+                }
+            }
+        };
+        const categoryNode = findCategory(tree);
+        if (categoryNode) {
+            // Thêm tên category cha
+            names.push(categoryNode.name);
+
+            // Thêm tên tất cả subcategories
+            if (categoryNode.children && categoryNode.children.length > 0) {
+                addChildren(categoryNode.children);
+            }
+        }
+
+        return names;
+    };
+
+    // Fetch books - chỉ chạy khi categoryInfo/subCategoryInfo đã được cập nhật đúng, tránh trường hợp fetch nhầm state cũ khi chuyển category nhanh
+    useEffect(() => {
+        // Không fetch nếu đang loading category info hoặc chưa có category
+        if (!category || (category && !categoryInfo)) {
+            return;
+        }
+        if (subCategory && !subCategoryInfo) {
+            return;
+        }
+
+        fetchBooks();
+    }, [category, subCategory, selectedFilter, currentPage, selectedPublishers, selectedPriceRanges, categoryInfo, subCategoryInfo, bookTypeTree]);
+
+    const fetchBooks = async () => {
+        // Kiểm tra slug để đảm bảo không fetch với dữ liệu cũ khi chuyển category nhanh
+        if (category && categoryInfo?.slug !== category) {
+            return; // categoryInfo không khớp với category hiện tại
+        }
+        if (subCategory && subCategoryInfo?.slug !== subCategory) {
+            return; // subCategoryInfo không khớp với subCategory hiện tại
+        }
+
+        setLoading(true);
+        // Reset books ngay lập tức để tránh hiển thị dữ liệu cũ
+        setBooks([]);
+        try {
+            // Xác định sort
+            let sort = "";
+            switch (selectedFilter) {
+                case "new":
+                    sort = "-createdAt";
+                    break;
+                case "bestseller":
+                    sort = "-soldCount";
+                    break;
+                case "discount":
+                    sort = "-discount";
+                    break;
+                case "highprice":
+                    sort = "-price";
+                    break;
+                default:
+                    sort = "-createdAt";
+            }
+
+            // Filter theo price ranges
+            const priceFilters: any = {};
+            if (selectedPriceRanges.length > 0) {
+                const priceRange = priceRanges.find((r) => selectedPriceRanges.includes(r.id));
+                if (priceRange) {
+                    if (priceRange.min > 0) {
+                        priceFilters.minPrice = priceRange.min;
+                    }
+                    if (priceRange.max !== Infinity) {
+                        priceFilters.maxPrice = priceRange.max;
+                    }
+                }
+            }
+
+            // Xác định bookTypeNames để filter
+            let bookTypeNames: string[] = [];
+
+            if (subCategoryInfo) {
+                // Nếu có subCategory, chỉ filter theo subCategory name
+                bookTypeNames = [subCategoryInfo.name];
+            } else if (categoryInfo && category) {
+                // Nếu chỉ có category (không có subCategory), lấy tất cả subcategories
+                bookTypeNames = getAllBooksInCategory(category, bookTypeTree);
+                // Nếu không tìm thấy trong tree, fallback về category name
+                if (bookTypeNames.length === 0) {
+                    bookTypeNames = [categoryInfo.name];
+                }
+            }
+
+            // Nếu không có bookTypeNames, không fetch
+            if (bookTypeNames.length === 0) {
+                setBooks([]);
+                setTotalCount(0);
+                setLoading(false);
+                return;
+            }
+
+            // Fetch books cho từng bookTypeName và merge kết quả
+            const allBooksPromises = bookTypeNames.map(async (bookTypeName) => {
+                const filters = {
+                    ...priceFilters,
+                    bookTypeName,
+                };
+
+                // Lấy tất cả sách (không pagination) để merge, sau đó sẽ paginate ở frontend
+                const response = await bookService.get(
+                    0,
+                    500, // Lấy nhiều để đảm bảo có đủ dữ liệu
+                    filters,
+                    sort
+                );
+
+                return response.success ? response.data : [];
+            });
+
+            const allBooksArrays = await Promise.all(allBooksPromises);
+
+            // Do một cuốn sách có thể có nhiều thể loại và khi call api có thể trả về nhiều lần sách đó,
+            // nên ta cần merge để loại bỏ duplicate (dựa trên _id)
+            const bookMap = new Map<string, Book>();
+            for (const booksArray of allBooksArrays) {
+                for (const book of booksArray) {
+                    if (!bookMap.has(book._id)) {
+                        bookMap.set(book._id, book);
+                    }
+                }
+            }
+
+            // Convert map thành array và sort lại
+            let mergedBooks = Array.from(bookMap.values());
+
+            // Sort lại theo sort criteria
+            const sortField = sort.startsWith("-") ? sort.substring(1) : sort;
+            const sortOrder = sort.startsWith("-") ? -1 : 1;
+            mergedBooks.sort((a, b) => {
+                const aVal = (a as any)[sortField] || 0;
+                const bVal = (b as any)[sortField] || 0;
+                return (aVal > bVal ? 1 : aVal < bVal ? -1 : 0) * sortOrder;
+            });
+
+            // Tính toán totalPages trước
+            const calculatedTotalPages = Math.ceil(mergedBooks.length / booksPerPage);
+
+            // Nếu trang hiện tại vượt quá tổng số trang, sử dụng trang 1
+            // (currentPage đã được reset về 1 khi category/subCategory thay đổi)
+            const pageToUse = calculatedTotalPages > 0 && currentPage > calculatedTotalPages ? 1 : currentPage;
+
+            setBooks(mergedBooks.slice((pageToUse - 1) * booksPerPage, pageToUse * booksPerPage));
+            setTotalCount(mergedBooks.length);
+        } catch (error) {
+            console.error("Lỗi khi fetch books:", error);
+            setBooks([]);
+            setTotalCount(0);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     // Tạo breadcrumb items
     const breadcrumbItems: BreadcrumbItem[] = useMemo(() => {
@@ -175,9 +315,9 @@ const ProductCategoryPage = () => {
         ];
 
         // Thêm category nếu có
-        if (category) {
+        if (category && categoryInfo) {
             items.push({
-                label: categoryInfo.label,
+                label: categoryInfo.name,
                 to: `/products/${category}`,
             });
         }
@@ -185,9 +325,9 @@ const ProductCategoryPage = () => {
         // Thêm subcategory nếu có
         if (subCategory && subCategoryInfo) {
             items.push({
-                label: subCategoryInfo.label,
+                label: subCategoryInfo.name,
             });
-        } else if (category) {
+        } else if (category && categoryInfo) {
             // Nếu chỉ có category, đánh dấu nó là item cuối cùng bằng cách xóa to
             items[items.length - 1].to = undefined;
         }
@@ -195,15 +335,16 @@ const ProductCategoryPage = () => {
         return items;
     }, [category, subCategory, categoryInfo, subCategoryInfo]);
 
-    // Tính toán sách hiển thị theo pagination
-    const indexOfLastBook = currentPage * booksPerPage; // Tính toán index của sách cuối cùng trên trang hiện tại
-    const indexOfFirstBook = indexOfLastBook - booksPerPage; // Tính toán index của sách đầu tiên trên trang hiện tại
-    const currentBooks = mockBooks.slice(indexOfFirstBook, indexOfLastBook);
-    const totalPages = Math.ceil(mockBooks.length / booksPerPage); // Tính toán tổng số trang
+    const title = subCategoryInfo?.name ?? categoryInfo?.name ?? "Danh mục sản phẩm";
+    const totalPages = Math.ceil(totalCount / booksPerPage); // Tính toán tổng số trang
 
     const handleFilterChange = (_event: React.SyntheticEvent, newValue: string) => {
         setSelectedFilter(newValue);
         setCurrentPage(1); // Reset về trang 1 khi đổi filter
+        // Update URL với sort_by param
+        const newSearchParams = new URLSearchParams(searchParams);
+        newSearchParams.set("sort_by", newValue);
+        window.history.replaceState({}, "", `${window.location.pathname}?${newSearchParams.toString()}`);
     };
 
     const handlePublisherChange = (publisherId: string) => {
@@ -224,6 +365,28 @@ const ProductCategoryPage = () => {
         setCurrentPage(1);
     };
 
+    // Nếu đang loading category info hoặc không có category
+    if (loading && !categoryInfo && category) {
+        return (
+            <Container maxWidth="lg" sx={{ py: 2 }}>
+                <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+                    <CircularProgress />
+                </Box>
+            </Container>
+        );
+    }
+
+    // Nếu danh mục không tồn tại
+    if (category && !categoryInfo) {
+        return (
+            <Container maxWidth="lg" sx={{ py: 2 }}>
+                <Box sx={{ p: 4, textAlign: "center" }}>
+                    <Typography variant="h5">Danh mục sản phẩm không tồn tại</Typography>
+                </Box>
+            </Container>
+        );
+    }
+
     return (
         <Container maxWidth="lg" sx={{ py: 2 }}>
             {/* Breadcrumbs */}
@@ -233,7 +396,7 @@ const ProductCategoryPage = () => {
                 <Grid size={{ xs: 12, md: 3 }}>
                     {/* Danh mục sản phẩm */}
                     <Box sx={{ mb: 2 }}>
-                        <ProductSidebar categories={categories} sidebarMenuItems={sidebarMenuItems} />
+                        <ProductSidebar />
                     </Box>
 
                     {/* LỌC SẢN PHẨM */}
@@ -381,23 +544,37 @@ const ProductCategoryPage = () => {
                         </Box>
 
                         {/* Danh sách sách */}
-                        <Grid container spacing={2} sx={{ p: "18px 15px" }}>
-                            {currentBooks.map((book) => (
-                                <Grid key={book._id} size={{ xs: 6, sm: 4, md: 3 }}>
-                                    <BookCard
-                                        book={book}
-                                        onClick={() => console.log("Click", book.title)}
-                                    />
-                                </Grid>
-                            ))}
-                        </Grid>
+                        {loading ? (
+                            <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+                                <CircularProgress />
+                            </Box>
+                        ) : books.length === 0 ? (
+                            <Box sx={{ p: 4, textAlign: "center" }}>
+                                <Typography variant="body1" color="text.secondary">
+                                    Không tìm thấy sách nào
+                                </Typography>
+                            </Box>
+                        ) : (
+                            <Grid container spacing={2} sx={{ p: "18px 15px" }}>
+                                {books.map((book) => (
+                                    <Grid key={book._id} size={{ xs: 6, sm: 4, md: 3 }}>
+                                        <BookCard
+                                            book={book}
+                                            onClick={() => console.log("Click", book.title)}
+                                        />
+                                    </Grid>
+                                ))}
+                            </Grid>
+                        )}
 
                         {/* Pagination */}
-                        <Pagination
-                            currentPage={currentPage}
-                            totalPages={totalPages}
-                            onPageChange={setCurrentPage}
-                        />
+                        {totalPages > 0 && (
+                            <Pagination
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                onPageChange={setCurrentPage}
+                            />
+                        )}
                     </Box>
                 </Grid>
             </Grid>
