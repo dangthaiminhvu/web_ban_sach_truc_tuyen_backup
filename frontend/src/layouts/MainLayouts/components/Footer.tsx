@@ -11,13 +11,15 @@ import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import SentimentSatisfiedIcon from "@mui/icons-material/SentimentSatisfied";
 import PhoneIcon from "@mui/icons-material/Phone";
-import BusinessIcon from "@mui/icons-material/Business";
 import NumbersIcon from "@mui/icons-material/Numbers";
-import StorefrontIcon from "@mui/icons-material/Storefront";
 import EmailIcon from "@mui/icons-material/Email";
-import ApartmentIcon from "@mui/icons-material/Apartment";
 import Logo from "../../../components/common/Logo/Logo";
 import thongBaoBoCongThuong from "../../../assets/da-thong-bao-bo-cong-thuong.png";
+import { useEffect, useState } from "react";
+import { companyService } from "../../../services/companyService";
+import type { Company } from "../../../types/Company";
+import type { Branch } from "../../../types/Branch";
+import { branchService } from "../../../services/branchService";
 
 <img
   src={thongBaoBoCongThuong}
@@ -26,6 +28,26 @@ import thongBaoBoCongThuong from "../../../assets/da-thong-bao-bo-cong-thuong.pn
 />;
 
 const Footer = () => {
+  const [company, setCompany] = useState<Company | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
+
+  useEffect(() => {
+    const fetchFooterData = async () => {
+      try {
+        const [compRes, branchRes] = await Promise.all([
+          companyService.get(0, 1),
+          branchService.get(0, 5, { status: "ACTIVE" }),
+        ]);
+        if (compRes.success && compRes.data.length > 0)
+          setCompany(compRes.data[0]);
+        if (branchRes.success) setBranches(branchRes.data);
+      } catch (error) {
+        console.error("Lỗi Footer:", error);
+      }
+    };
+    fetchFooterData();
+  }, []);
+
   return (
     <>
       {/* --- Thanh icon phía trên --- */}
@@ -71,9 +93,14 @@ const Footer = () => {
 
               <Typography
                 variant="body2"
-                sx={{ mt: 2, fontSize: "0.85rem", lineHeight: 1.8 }}
+                sx={{
+                  mt: 2,
+                  fontSize: "0.85rem",
+                  lineHeight: 1.8,
+                  fontWeight: "bold",
+                }}
               >
-                CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ MÙI MỰC
+                {company?.name || "CÔNG TY TNHH MÙI MỰC"}
               </Typography>
 
               <Stack
@@ -83,104 +110,55 @@ const Footer = () => {
                 sx={{ mt: 1.5 }}
               >
                 <NumbersIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  Mã số thuế: 01234567998
+                <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
+                  Mã số thuế: {company?.taxCode || "---"}
                 </Typography>
               </Stack>
 
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="flex-start"
-                sx={{ mt: 1.5 }}
-              >
-                <BusinessIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
+              {/* Hiển thị danh sách chi nhánh từ database */}
+              {branches.map((branch) => (
+                <Box
+                  key={branch._id}
+                  sx={{
+                    mt: 2,
+                    borderLeft: "2px solid rgba(255,255,255,0.1)",
+                    pl: 1.5,
+                  }}
                 >
-                  Văn phòng: 55 Giải Phóng Đại học Xây Dựng, Hai Bà Trưng, Hà
-                  Nội.
-                </Typography>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="flex-start"
-                sx={{ mt: 1.5 }}
-              >
-                <StorefrontIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  Cửa hàng: Gian hàng sách tại 55 Giải Phóng Đại học Xây Dựng,
-                  Đống Tâm, Hai Bà Trưng, Hà Nội, Việt Nam.
-                </Typography>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                sx={{ mt: 1.5 }}
-              >
-                <PhoneIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  0987654321 - 0868686868
-                </Typography>
-              </Stack>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      fontSize: "0.85rem",
+                      fontWeight: 600,
+                      color: "#9cdcb2",
+                    }}
+                  >
+                    {branch.name}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={{ fontSize: "0.8rem", opacity: 0.8, mt: 0.5 }}
+                  >
+                    {branch.address}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={{ fontSize: "0.8rem", opacity: 0.8 }}
+                  >
+                    SĐT: {branch.phone}
+                  </Typography>
+                </Box>
+              ))}
 
               <Stack
                 direction="row"
                 spacing={1}
                 alignItems="center"
-                sx={{ mt: 1.5 }}
+                sx={{ mt: 2 }}
               >
                 <EmailIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  cskh.nhom2.PM1@gmail.com
-                </Typography>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="flex-start"
-                sx={{ mt: 1.5 }}
-              >
-                <ApartmentIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  Chi nhánh 2: Gian hàng sách tại abc xyz, Tân Phú, Thành phố Hồ
-                  Chí Minh, Việt Nam.
-                </Typography>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                sx={{ mt: 1.5 }}
-              >
-                <PhoneIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  0934875689
+                <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
+                  {company?.mainEmail || "cskh@gmail.com"}
                 </Typography>
               </Stack>
             </Grid>

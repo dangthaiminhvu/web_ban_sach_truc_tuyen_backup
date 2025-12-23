@@ -150,20 +150,27 @@ const HomeActions: React.FC = () => {
           sx={{
             bgcolor: "background.paper",
             boxShadow: 2,
-            transition: "all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
+            transition: "all 0.3s ease",
             "&:hover": {
-              transform: "scale(1.1) rotate(360deg)",
+              transform: "scale(1.1)",
               bgcolor: "primary.main",
               "& svg": { color: "#fff" },
             },
           }}
         >
-          <KeyboardArrowUpIcon
+          {/* Dùng Box trung gian để ép trình duyệt render animation xoay */}
+          <Box
             sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transition: "transform 0.4s cubic-bezier(0.68, -0.6, 0.32, 1.6)",
               transform: scrolledPastTop ? "rotate(0deg)" : "rotate(180deg)",
-              transition: "transform 0.25s ease",
+              willChange: "transform",
             }}
-          />
+          >
+            <KeyboardArrowUpIcon sx={{ fontSize: 24 }} />
+          </Box>
         </CircleHoverButton>
 
         {/* Nút Giỏ hàng */}
