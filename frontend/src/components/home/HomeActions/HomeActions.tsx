@@ -167,7 +167,6 @@ const HomeActions: React.FC = () => {
         </CircleHoverButton>
 
         {/* Nút Giỏ hàng */}
-        {/* Nút Giỏ hàng */}
         <Tooltip
           title="Giỏ hàng"
           placement="left"

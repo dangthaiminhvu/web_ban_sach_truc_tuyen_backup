@@ -26,6 +26,7 @@ import {
   KeyboardArrowRight,
   ShoppingCartCheckoutOutlined,
   NotificationsActive,
+  NotificationsNoneOutlined,
 } from "@mui/icons-material";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef, type JSX } from "react";
@@ -512,6 +513,8 @@ export default function Header(): JSX.Element {
                 </Grid>
               )}
               {/* 3 nút icon (Notifications, Cart, Account) */}
+
+              {/* Nút thông báo */}
               <Grid
                 size={0.5}
                 sx={{ display: "flex", justifyContent: "center" }}
@@ -522,31 +525,33 @@ export default function Header(): JSX.Element {
                     badgeContent={pendingCount > 0 ? pendingCount : null}
                     variant={pendingCount > 0 ? "standard" : "dot"}
                     color="error"
-                    invisible={!hasPendingOrder} // Chỉ hiện khi có đơn hàng Pending
+                    invisible={!hasPendingOrder}
                     sx={{
                       "& .MuiBadge-badge": {
                         fontSize: "0.8rem",
                         height: 18,
                         minWidth: 18,
                         padding: "0 2px",
-
                         right: 2,
                         top: 2,
                       },
                     }}
                   >
-                    <Notifications
-                      sx={{
-                        // Rung liên tục nếu có đơn hàng Pending
-                        animation: hasPendingOrder
-                          ? `${ringShake} 0.6s ease-in-out infinite`
-                          : "none",
-                        // Màu sắc nổi bật hơn khi có thông báo
-                        color: hasPendingOrder
-                          ? theme.palette.primary.main
-                          : "inherit",
-                      }}
-                    />
+                    {hasPendingOrder ? (
+                      <Notifications
+                        sx={{
+                          animation: `${ringShake} 0.6s ease-in-out infinite`,
+                          color: theme.palette.primary.main,
+                        }}
+                      />
+                    ) : (
+                      <NotificationsNoneOutlined
+                        sx={{
+                          animation: "none",
+                          color: theme.palette.primary.main,
+                        }}
+                      />
+                    )}
                   </Badge>
                 </IconButton>
               </Grid>
