@@ -5,6 +5,8 @@ import DecayCarousel from "../DecayCarousel/DecayCarousel";
 import "./BestSellerSection.css";
 import { cartService } from "../../../services/cartService";
 import { useNavigate } from "react-router-dom";
+import BookQuickViewModal from "../modals/BookQuickViewModal/BookQuickViewModal";
+import { useCart } from "../../../contexts/CartContext";
 
 interface CarouselItem {
   image: string;
@@ -23,6 +25,9 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
 }) => {
   const [activeBook, setActiveBook] = useState<Book | null>(books[0] || null);
   const navigate = useNavigate();
+  const { refreshCart, setCartOpen } = useCart();
+
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
 
   const DESCRIPTION_LINES = 10;
   const DESCRIPTION_LINE_HEIGHT = 1.6;
@@ -69,11 +74,29 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
         price: finalPrice,
       });
 
-      if (result.success) alert("Đã thêm vào giỏ!");
-      else alert("Lỗi: " + result.message);
+      if (result.success) {
+        refreshCart(); // Cập nhật số lượng Badge trên Header
+
+        // CẬP NHẬT Ở ĐÂY: Mở Mini Cart Drawer từ bên trái
+        setCartOpen(true);
+      } else {
+        alert("❌ Lỗi: " + result.message);
+      }
     } catch (err) {
       console.error(err);
-      alert("Có lỗi xảy ra.");
+      alert("Có lỗi xảy ra khi thêm vào giỏ hàng.");
+    }
+  };
+
+  const handleViewDetail = () => {
+    if (activeBook) {
+      navigate(`/books/${activeBook._id}`);
+    }
+  };
+
+  const handlePreview = () => {
+    if (activeBook) {
+      setQuickViewOpen(true);
     }
   };
 
@@ -91,7 +114,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
           {/* LEFT: nền xanh chiếm full chiều cao; nội dung bên trong có padding (Container có gutters) */}
           <Grid
             size={{ xs: 12, md: 4 }}
-            sx={{ bgcolor: "green.700", display: "flex", zIndex: 100 }}
+            sx={{ bgcolor: "green.700", display: "flex" }}
           >
             <Box
               sx={{
@@ -223,7 +246,14 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
           {/* RIGHT: nền trắng chiếm full chiều cao; nội dung carousel có padding riêng */}
           <Grid
             size={{ xs: 12, md: 8 }}
-            sx={{ bgcolor: "#fff", display: "flex" }}
+            sx={{
+              bgcolor: "#fff",
+              display: "flex",
+              position: "relative", // QUAN TRỌNG: Để định vị Swiper
+              overflow: "hidden", // QUAN TRỌNG: Cắt bỏ phần thừa nếu Swiper bị tràn
+              alignItems: "center", // Căn giữa theo chiều dọc
+              justifyContent: "center", // Căn giữa theo chiều ngang
+            }}
           >
             <Box
               className="carousel-container"
@@ -239,11 +269,18 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
                 items={carouselItems}
                 onSlideChange={handleSlideChange}
                 onAddToCart={handleAddToCart}
+                onViewDetail={handleViewDetail}
+                onPreview={handlePreview}
               />
             </Box>
           </Grid>
         </Grid>
       </Container>
+      <BookQuickViewModal
+        open={quickViewOpen}
+        onClose={() => setQuickViewOpen(false)}
+        book={activeBook}
+      />
     </Box>
   );
 };

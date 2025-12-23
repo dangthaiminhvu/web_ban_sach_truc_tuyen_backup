@@ -7,16 +7,7 @@ const OrderSchema = new mongoose.Schema(
       ref: "Account",
       required: true,
     },
-    customer: {
-      id: {
-        type: String,
-        required: false,
-      },
-      name: {
-        type: String,
-        required: false,
-      },
-    },
+
     orderDate: { type: Date, default: Date.now },
 
     subTotal: { type: Number, required: true }, // Tổng tiền hàng (chưa trừ voucher)
@@ -26,6 +17,9 @@ const OrderSchema = new mongoose.Schema(
       ref: "Voucher",
       default: null,
     }, // Voucher đã dùng
+
+    receiverName: { type: String }, // Tên người nhận hàng
+    receiverPhone: { type: String }, // SĐT người nhận hàng
 
     totalAmount: { type: Number, required: true }, // Tổng tiền THANH TOÁN (sau khi trừ voucher)
 
@@ -37,9 +31,16 @@ const OrderSchema = new mongoose.Schema(
     shippingAddress: String,
     paymentMethod: {
       type: String,
-      enum: ["CASH", "CREDIT_CARD", "BANK_TRANSFER"],
+      enum: ["CASH", "BANK_TRANSFER"],
       default: "CASH",
     },
+    shippingMethodId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ShippingMethod",
+    },
+
+    note: { type: String },
+    shippingFee: { type: Number, default: 0 },
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
   },

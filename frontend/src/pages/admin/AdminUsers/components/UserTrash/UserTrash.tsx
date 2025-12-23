@@ -14,6 +14,7 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Divider,
   Drawer,
   IconButton,
   TextField,
@@ -284,13 +285,16 @@ const UserTrash: React.FC = () => {
     if (emailFilter)
       filters.push({ key: "email", label: `Email: ${emailFilter}` });
     if (phoneFilter)
-      filters.push({ key: "phone", label: `Phone: ${phoneFilter}` });
+      filters.push({ key: "phone", label: `SĐT (Tất cả): ${phoneFilter}` });
+    if (addressFilter)
+      filters.push({
+        key: "address",
+        label: `Địa chỉ liên quan: ${addressFilter}`,
+      });
     if (firstNameFilter)
       filters.push({ key: "firstName", label: `Tên: ${firstNameFilter}` });
     if (lastNameFilter)
       filters.push({ key: "lastName", label: `Họ: ${lastNameFilter}` });
-    if (addressFilter)
-      filters.push({ key: "address", label: `Địa chỉ: ${addressFilter}` });
     if (genderFilter)
       filters.push({ key: "gender", label: `Giới tính: ${genderFilter}` });
     if (roleFilter)
@@ -344,8 +348,110 @@ const UserTrash: React.FC = () => {
           `${params.row.firstName || ""} ${params.row.lastName || ""}`,
       },
       { id: "email", label: "Email", flex: 1 },
-      { id: "phone", label: "Số điện thoại", flex: 1 },
-      { id: "address", label: "Địa chỉ", flex: 1 },
+      {
+        id: "phone",
+        label: "Số điện thoại",
+        flex: 1.5,
+        renderCell: (params: any) => {
+          const mainPhone = params.row.phone;
+          const addresses = params.row.addresses || [];
+          const defaultAddr = addresses.find((a: any) => a.isDefault);
+          const shippingPhone = defaultAddr?.phone;
+
+          return (
+            <Box sx={{ display: "flex", flexDirection: "column", py: 1 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <Typography variant="body2" fontWeight={600}>
+                  {mainPhone || "---"}
+                </Typography>
+                <Chip
+                  label="Chính"
+                  size="small"
+                  sx={{ height: 16, fontSize: "0.55rem" }}
+                />
+              </Box>
+              {shippingPhone && shippingPhone !== mainPhone && (
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.5,
+                    mt: 0.5,
+                  }}
+                >
+                  <Typography variant="caption" color="text.secondary">
+                    {shippingPhone}
+                  </Typography>
+                  <Chip
+                    label="Giao hàng"
+                    color="success"
+                    variant="outlined"
+                    size="small"
+                    sx={{ height: 16, fontSize: "0.5rem" }}
+                  />
+                </Box>
+              )}
+            </Box>
+          );
+        },
+      },
+      {
+        id: "address",
+        label: "Địa chỉ (Mặc định)",
+        flex: 2,
+        renderCell: (params: any) => {
+          const addresses = params.row.addresses || [];
+          if (addresses.length === 0)
+            return (
+              <Typography variant="caption" color="text.disabled">
+                Không có dữ liệu
+              </Typography>
+            );
+
+          const defaultAddr =
+            addresses.find((a: any) => a.isDefault) || addresses[0];
+          return (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Tooltip
+                arrow
+                title={
+                  <Box p={0.5}>
+                    <Typography
+                      variant="caption"
+                      fontWeight="bold"
+                      display="block"
+                      mb={0.5}
+                    >
+                      Địa chỉ đã lưu ({addresses.length}):
+                    </Typography>
+                    {addresses.map((a: any) => (
+                      <Typography key={a._id} variant="caption" display="block">
+                        - {a.address} ({a.phone})
+                      </Typography>
+                    ))}
+                  </Box>
+                }
+              >
+                <Typography
+                  variant="body2"
+                  noWrap
+                  sx={{ maxWidth: 200, cursor: "help" }}
+                >
+                  {defaultAddr.address}
+                </Typography>
+              </Tooltip>
+              {addresses.length > 1 && (
+                <Chip
+                  label={`+${addresses.length - 1}`}
+                  size="small"
+                  variant="outlined"
+                  sx={{ height: 18, fontSize: "0.6rem" }}
+                />
+              )}
+            </Box>
+          );
+        },
+      },
       {
         id: "gender",
         label: "Giới tính",
@@ -633,6 +739,9 @@ const UserTrash: React.FC = () => {
             fullWidth
             sx={{ mb: 2 }}
           />
+
+          <Divider sx={{ mb: 2 }}>Chi tiết</Divider>
+
           <TextField
             label="Username"
             value={usernameFilter}

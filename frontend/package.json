@@ -17,6 +17,7 @@
     "@mui/x-data-grid": "^8.16.0",
     "@mui/x-date-pickers": "^8.17.0",
     "axios": "^1.13.1",
+    "baseline-browser-mapping": "^2.9.10",
     "date-fns": "^4.1.0",
     "dayjs": "^1.11.19",
     "gsap": "^3.13.0",

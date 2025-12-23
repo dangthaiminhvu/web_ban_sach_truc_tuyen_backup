@@ -40,12 +40,17 @@ export default function Account() {
 
   // Lấy danh sách địa chỉ
   const fetchAddresses = async () => {
+    if (!user?._id) return;
     setLoadingAddresses(true);
-    const result = await addressService.getAll();
+    const result = await addressService.getAll({ accountId: user._id });
     if (result.success) {
       setAddresses(result.data);
     } else {
-      notification.showModal("error", "Lỗi!", result.message || "Không thể tải danh sách địa chỉ");
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        result.message || "Không thể tải danh sách địa chỉ"
+      );
     }
     setLoadingAddresses(false);
   };
@@ -68,10 +73,18 @@ export default function Account() {
 
     const result = await addressService.delete(addressId);
     if (result.success) {
-      notification.showModal("success", "Thành công!", result.message || "Xóa địa chỉ thành công");
+      notification.showModal(
+        "success",
+        "Thành công!",
+        result.message || "Xóa địa chỉ thành công"
+      );
       fetchAddresses();
     } else {
-      notification.showModal("error", "Lỗi!", result.message || "Không thể xóa địa chỉ");
+      notification.showModal(
+        "error",
+        "Lỗi!",
+        result.message || "Không thể xóa địa chỉ"
+      );
     }
   };
 
@@ -130,7 +143,7 @@ export default function Account() {
             </Box>
 
             {/* Sổ địa chỉ */}
-            <Box >
+            <Box>
               <Box
                 sx={{
                   display: "flex",
@@ -150,7 +163,8 @@ export default function Account() {
                     fontWeight: 600,
                     "&:hover": { color: "primary.dark" },
                     textDecoration: "underline",
-                  }}>
+                  }}
+                >
                   + Thêm địa chỉ mới
                 </Typography>
               </Box>
@@ -168,7 +182,9 @@ export default function Account() {
                         sx={{
                           border: "2px dashed",
                           // Nếu địa chỉ là mặc định, viền sẽ có màu xanh, nếu không sẽ có màu đen
-                          borderColor: address.isDefault ? "primary.main" : "grey.300",
+                          borderColor: address.isDefault
+                            ? "primary.main"
+                            : "grey.300",
                           borderRadius: "6px",
                           p: 2,
                         }}
@@ -199,11 +215,17 @@ export default function Account() {
                             </Typography>
                           )}
                         </Box>
-                        
-                        <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
+
+                        <Typography
+                          color="text.secondary"
+                          sx={{ fontSize: "0.875rem" }}
+                        >
                           Địa chỉ: {address.address}
                         </Typography>
-                        <Typography color="text.secondary" sx={{ fontSize: "0.875rem" }}>
+                        <Typography
+                          color="text.secondary"
+                          sx={{ fontSize: "0.875rem" }}
+                        >
                           Điện thoại: {address.phone}
                         </Typography>
 
@@ -223,7 +245,7 @@ export default function Account() {
                           >
                             Sửa
                           </Button>
-                          
+
                           <Button
                             size="small"
                             variant="outlined"

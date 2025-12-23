@@ -3,8 +3,15 @@ import type { Book } from "./Book";
 export interface OrderDetail {
   _id?: string;
   orderId?: string;
-  bookId: string;
-  book?: Book; // Quan hệ mở rộng
+  bookId: string | Book;
+
+  book?: Book;
+
   quantity: number;
-  price: number; // giá 1 đơn vị
+  price: number;
+  productTitle: string;
+  productImage?: string;
+
+  createdAt?: string;
+  updatedAt?: string;
 }

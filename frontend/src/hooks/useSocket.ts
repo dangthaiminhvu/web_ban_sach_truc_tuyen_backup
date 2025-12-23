@@ -1,9 +1,8 @@
-// hooks/useSocket.ts
 import { useEffect, useState } from "react";
 import socketService from "../services/socketService";
 
 export const useSocket = () => {
-  const [isConnected, setIsConnected] = useState(false);
+  const [_isConnected, setIsConnected] = useState(false);
   const user = localStorage.getItem("user") as any;
 
   useEffect(() => {

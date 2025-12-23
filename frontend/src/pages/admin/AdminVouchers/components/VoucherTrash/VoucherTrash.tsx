@@ -12,6 +12,7 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Divider,
   Drawer,
   IconButton,
   TextField,
@@ -672,13 +673,16 @@ const VoucherTrash: React.FC = () => {
             </Button>
           </Box>
           <TextField
-            label="Tìm kiếm"
+            label="Tìm kiếm chung"
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
             size="small"
             fullWidth
             sx={{ mb: 2 }}
           />
+
+          <Divider sx={{ mb: 2 }}>Chi tiết</Divider>
+
           <TextField
             label="Mã voucher"
             value={codeFilter}

@@ -206,7 +206,7 @@ router.post(
       const updatedVoucher = await Voucher.findOneAndUpdate(
         {
           _id: voucherId,
-          $expr: { $lt: ["$usedCount", "$usageLimit"] },
+          $expr: { $lt: ["$usedCount", "$quantity"] },
         },
         { $inc: { usedCount: 1 } },
         { new: true }
@@ -235,18 +235,22 @@ router.post(
         data: newAccountVoucher,
       });
 
-      // Log hành động Admin
-      await logService.info(
-        `Quản trị viên ${req.user.username} đã cấp voucher ${voucher.code} cho user ID ${userId}`,
-        req.user._id,
-        { targetUser: userId, voucherId: voucher._id }
-      );
+      try {
+        await logService.info(
+          `Quản trị viên ${req.user?.username || "Admin"} đã cấp voucher ${
+            voucher.code
+          } cho user ID ${userId}`,
+          req.user?._id,
+          { targetUser: userId, voucherId: voucher._id }
+        );
+      } catch (logErr) {
+        console.error("Lỗi LogService:", logErr.message);
+      }
     } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(`Lỗi khi cấp voucher cho user`, req.user?._id, {
-        error: err.message,
-        body: req.body,
-      });
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, message: err.message });
+      }
+      console.error(`Lỗi hệ thống: ${err.message}`);
     }
   }
 );
@@ -293,7 +297,12 @@ router.post("/", verifyToken, async (req, res) => {
     }
 
     // 2. Kiểm tra người dùng đã lưu voucher này chưa
-    const existingSave = await AccountVoucher.findOne({ accountId, voucherId });
+    const existingSave = await AccountVoucher.findOne({
+      accountId,
+      voucherId,
+      // Thêm dòng này để tìm cả voucher đã dùng rồi (tránh việc hook tự thêm false)
+      isUsedUp: { $in: [true, false] },
+    });
     if (existingSave) {
       return res
         .status(400)
@@ -305,13 +314,14 @@ router.post("/", verifyToken, async (req, res) => {
     const updatedVoucher = await Voucher.findOneAndUpdate(
       {
         _id: voucherId,
-        // Điều kiện: Số lượng đã dùng (đã lưu) phải nhỏ hơn giới hạn
-        $expr: { $lt: ["$usedCount", "$usageLimit"] },
+        quantity: { $gt: 0 }, // Phải còn số lượng tổng mới cho lưu
+        status: "ACTIVE",
+        isActive: true,
       },
       {
-        $inc: { usedCount: 1 }, // Tăng số lượng đã lưu lên 1
+        $inc: { quantity: -1, usedCount: 1 }, // Trừ 1 vào kho tổng khi có người lưu
       },
-      { new: true }
+      { new: true } // Nên dùng session nếu bạn đã cấu hình transaction
     );
 
     if (!updatedVoucher) {

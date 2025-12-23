@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute.tsx";
+import MiniCartDrawer from "./components/common/MiniCartDrawer/MiniCartDrawer.tsx";
 
 // Layouts
 import MainLayout from "./layouts/MainLayouts/MainLayout.tsx"; //Bố cục trang người dùng
@@ -25,9 +26,9 @@ import ForgotPassword from "./pages/auth/ForgotPassword/ForgotPassword.tsx"; // 
 // Account & User
 import Account from "./pages/Account/Account.tsx"; // Tài khoản người dùng
 import AccountOrders from "./pages/Account/AccountOrders.tsx"; // Đơn hàng của tôi
-import Notifications from "./pages/Notifications/Notifications.tsx"; // Thông báo
 import AddedBooks from "./pages/AddedBooks/AddedBooks.tsx"; // Sách đã đăng bán
-import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã giảm giá
+import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã sàn
+import MyCoupons from "./pages/MyCoupons/MyCoupons.tsx"; // Mã của tôi
 
 // Info & Policies
 import Contact from "./pages/Contact/Contact.tsx"; // Liên hệ
@@ -90,6 +91,7 @@ import AdminDistributor from "./pages/admin/AdminCompanies/AdminDistributors/Adm
 // Quản lý đơn hàng
 import AdminOrders from "./pages/admin/AdminOrders/AdminOrders.tsx"; // Danh sách đơn hàng
 import AdminCarts from "./pages/admin/AdminCarts/AdminCarts.tsx"; // Danh sách hàng xem trước
+import AdminShippingMethods from "./pages/admin/AdminShippingMethods/AdminShippingMethods.tsx"; //
 
 // Quản lý thanh toán & khuyến mãi
 import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
@@ -125,6 +127,10 @@ import UserTrash from "./pages/admin/AdminUsers/components/UserTrash/UserTrash.t
 import VoucherTrash from "./pages/admin/AdminVouchers/components/VoucherTrash/VoucherTrash.tsx";
 import RoleTrash from "./pages/admin/Settings/components/RoleTrash/RoleTrash.tsx";
 import UserEditor from "./pages/admin/AdminUsers/components/UserEditor/UserEditor.tsx";
+import ShippingMethodTrash from "./pages/admin/AdminShippingMethods/components/ShippingMethodTrash/ShippingMethodTrash.tsx";
+import { useSplash } from "./contexts/SplashContext.tsx";
+import SplashScreen from "./pages/SplashScreen/SplashScreen.tsx";
+import { Box } from "@mui/material";
 
 const App = () => {
   // Lấy user từ localStorage
@@ -137,8 +143,12 @@ const App = () => {
     }
   }, []);
 
-  // 2. Khởi tạo hook permissions
   const { can } = usePermissions(user);
+  const { homeLoaded } = useSplash();
+  const location = useLocation();
+
+  const isHomePage = location.pathname === "/";
+  const shouldShowSplash = isHomePage && !homeLoaded;
 
   useEffect(() => {
     if (user && user._id) {
@@ -180,7 +190,10 @@ const App = () => {
 
   return (
     <>
+      {shouldShowSplash && <SplashScreen />}
+
       <CartProvider>
+        <MiniCartDrawer />
         <ToastContainer
           position="top-right"
           autoClose={5000}
@@ -193,7 +206,7 @@ const App = () => {
           pauseOnHover
           theme="light"
         />
-        <BrowserRouter>
+        <Box sx={{ display: shouldShowSplash ? "none" : "block" }}>
           <Routes>
             {/* Auth */}
             <Route path="/login" element={<Login />} />
@@ -225,9 +238,10 @@ const App = () => {
               {/* Account & User */}
               <Route path="/account" element={<Account />} />
               <Route path="/account/orders" element={<AccountOrders />} />
-              <Route path="/notifications" element={<Notifications />} />
               <Route path="/added-Books" element={<AddedBooks />} />
               <Route path="/coupons" element={<Coupons />} />
+              <Route path="/coupons/platform" element={<Coupons />} />
+              <Route path="/coupons/my-coupons" element={<MyCoupons />} />
 
               {/* Info & Policies */}
               <Route path="/contact" element={<Contact />} />
@@ -321,6 +335,14 @@ const App = () => {
               <Route path="orders" element={<AdminOrders />} />
               <Route path="orders/trash" element={<OrderTrash />} />
               <Route path="carts" element={<AdminCarts />} />
+              <Route
+                path="shipping-methods"
+                element={<AdminShippingMethods />}
+              />
+              <Route
+                path="shipping-methods/trash"
+                element={<ShippingMethodTrash />}
+              />
 
               {/* Quản lý thanh toán & khuyến mãi */}
               <Route path="payments" element={<AdminPayments />} />
@@ -361,7 +383,7 @@ const App = () => {
             <Route path="*" element={<NotFound />} />
             <Route path="/403" element={<Forbidden />} />
           </Routes>
-        </BrowserRouter>
+        </Box>
       </CartProvider>
     </>
   );

@@ -13,6 +13,8 @@ import {
   Typography,
   Box,
   Autocomplete,
+  Stack,
+  Divider,
 } from "@mui/material";
 import { Delete } from "@mui/icons-material";
 import type { Order } from "../../../../../types/Order";
@@ -25,13 +27,15 @@ import type { AccountVoucher } from "../../../../../types/AccountVoucher";
 import { accountService } from "../../../../../services/accountService";
 import { useAuth } from "../../../../../hooks/useAuth";
 import { usePermissions } from "../../../../../hooks/usePermissions";
-import { orderDetailService } from "../../../../../services/orderDetailService";
 import { DateTimePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
 import { useNotification } from "../../../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../../../hooks/useDebounce";
 import { accountVoucherService } from "../../../../../services/accountVoucherService";
+import { addressService } from "../../../../../services/addressService";
+import type { ShippingMethod } from "../../../../../types/ShippingMethod";
+import { shippingMethodService } from "../../../../../services/shippingMethodService";
 
 interface OrderAddModalProps {
   open: boolean;
@@ -52,10 +56,14 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     accountId: string;
     orderDate: string;
     status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELED";
-    paymentMethod: "CASH" | "CREDIT_CARD" | "BANK_TRANSFER";
+    paymentMethod: "CASH" | "BANK_TRANSFER";
     shippingAddress: string;
     orderDetails: OrderDetail[];
     accountVoucherId: string | null;
+    receiverName: string;
+    receiverPhone: string;
+    shippingMethodId: string;
+    note: string;
   }>({
     accountId: "",
     orderDate: new Date().toISOString(),
@@ -64,13 +72,20 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     shippingAddress: "",
     orderDetails: [],
     accountVoucherId: null,
+    receiverName: "",
+    receiverPhone: "",
+    shippingMethodId: "",
+    note: "",
   });
 
   const [users, setUsers] = useState<Account[]>([]);
+  const [shippingAddresses, setShippingAddresses] = useState<any[]>([]);
   const [userVouchers, setUserVouchers] = useState<AccountVoucher[]>([]);
+  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+
+  const [shippingFee, setShippingFee] = useState(0);
   const { user: currentUser } = useAuth(); // lấy user hiện tại
   const { can } = usePermissions(currentUser ?? undefined);
-  const [removedDetailIds, setRemovedDetailIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<any>({});
 
   const [userSearch, setUserSearch] = useState("");
@@ -100,10 +115,18 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       errs.paymentMethod = "Vui lòng chọn phương thức thanh toán";
     if (!formData.shippingAddress?.trim())
       errs.shippingAddress = "Vui lòng nhập địa chỉ giao hàng";
+    if (!formData.shippingAddress?.trim())
+      errs.shippingAddress = "Thiếu địa chỉ giao hàng";
+    if (!formData.receiverName?.trim())
+      errs.receiverName = "Thiếu tên người nhận";
+    if (!formData.receiverPhone?.trim())
+      errs.receiverPhone = "Thiếu số điện thoại nhận";
 
     // ----- Giới hạn ký tự -----
     if (formData.shippingAddress?.length > 400)
       errs.shippingAddress = "Không được vượt quá 400 ký tự";
+    if (formData.note?.length > 400)
+      errs.note = "Không được vượt quá 400 ký tự";
 
     // ----- ORDER DETAILS -----
     formData.orderDetails?.forEach((d, index) => {
@@ -147,6 +170,39 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     };
     fetchUsers();
   }, [open, debouncedUserSearch]);
+
+  useEffect(() => {
+    if (!open) return;
+    const fetchShipping = async () => {
+      try {
+        // Lấy danh sách Active để chọn
+        const res = await shippingMethodService.getAll(0, 20, true);
+        setShippingMethods(res.data);
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    fetchShipping();
+  }, [open]);
+
+  useEffect(() => {
+    if (!formData.accountId) {
+      setShippingAddresses([]);
+      return;
+    }
+    const fetchAddresses = async () => {
+      try {
+        // Lấy địa chỉ của user đang chọn
+        const res = await addressService.getAll({
+          accountId: formData.accountId,
+        });
+        if (res.success) setShippingAddresses(res.data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchAddresses();
+  }, [formData.accountId]);
 
   // 2. Tìm kiếm Book (Sản phẩm)
   useEffect(() => {
@@ -196,50 +252,58 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       setFormData({
         accountId: "",
         orderDate: new Date().toISOString(),
-        // Bỏ totalAmount
         status: "PENDING",
         paymentMethod: "CASH",
         shippingAddress: "",
         orderDetails: [],
-        accountVoucherId: null, // Khởi tạo
+        accountVoucherId: null,
+        receiverName: "",
+        receiverPhone: "",
+        shippingMethodId: "",
+        note: "",
       });
       return;
     }
 
-    // Cần thêm điều kiện nếu editData.voucherId là object thì lấy _id,
-    // nhưng vì Admin không thể đổi voucher cho đơn hàng cũ nên ta không cần map accountVoucherId ở đây.
-    // Ta chỉ quan tâm đến các trường thông tin cơ bản
-
-    if (users.length === 0) return; // Chờ users load xong
+    if (users.length === 0) return;
 
     setFormData({
       accountId:
         typeof editData.accountId === "object"
           ? editData.accountId?._id || ""
           : editData.accountId || "",
+
+      receiverName: editData.receiverName || "",
+      receiverPhone: editData.receiverPhone || "",
+
       orderDate: editData.orderDate || new Date().toISOString(),
-      // Bỏ totalAmount: editData.totalAmount || 0,
       status: editData.status || "PENDING",
       paymentMethod: editData.paymentMethod || "CASH",
       shippingAddress: editData.shippingAddress || "",
+      shippingMethodId: editData.shippingMethodId
+        ? typeof editData.shippingMethodId === "object"
+          ? editData.shippingMethodId._id
+          : editData.shippingMethodId
+        : "",
+
       orderDetails:
-        editData.orderDetails?.map((d) => ({
+        editData?.orderDetails?.map((d) => ({
           _id: d._id,
           orderId: d.orderId,
           bookId: d.bookId,
           quantity: d.quantity,
           price: d.price,
-          book: d.book, // backend trả object book nếu cần .-.)
+          book: d.book,
+          productTitle: d.productTitle || (d.book as any)?.title || "",
+          productImage: d.productImage || (d.book as any)?.coverImageUrl || "",
         })) || [],
-      accountVoucherId: null, // Luôn reset khi edit (Admin không được sửa)
+
+      accountVoucherId: null,
+      note: editData.note || "",
     });
   }, [editData, users]);
 
   const handleRemoveDetail = (detail: OrderDetail) => {
-    if (detail._id && !detail._id.startsWith("new-")) {
-      setRemovedDetailIds((prev) => [...prev, detail._id!]);
-    }
-
     setFormData((prev) => ({
       ...prev,
       orderDetails: prev.orderDetails.filter((d) => d._id !== detail._id),
@@ -265,10 +329,17 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     setFormData((prev) => {
       const details = prev.orderDetails ? [...prev.orderDetails] : [];
       details[index] = { ...details[index], [field]: value };
-      // tự cập nhật giá nếu đổi book hoặc quantity
+
+      // Tự động cập nhật giá và thông tin snapshot khi chọn sách
       if (field === "bookId") {
         const selectedBook = books.find((b) => b._id === value);
-        if (selectedBook) details[index].price = selectedBook.price;
+        if (selectedBook) {
+          details[index].price = selectedBook.price;
+          // --- CẬP NHẬT SNAPSHOT Ở FRONTEND ---
+          details[index].productTitle = selectedBook.title;
+          details[index].productImage = selectedBook.coverImageUrl;
+          // ------------------------------------
+        }
       }
       return { ...prev, orderDetails: details };
     });
@@ -278,13 +349,14 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     setFormData((prev) => ({
       ...prev,
       orderDetails: [
-        ...(prev.orderDetails || []),
         {
           _id: `new-${Date.now()}`,
           bookId: "",
           quantity: 1,
           price: 0,
+          productTitle: "",
         },
+        ...(prev.orderDetails || []),
       ],
     }));
   };
@@ -302,33 +374,40 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
 
     setLoading(true);
     try {
-      const orderId = editData?._id; // Chuẩn bị payload chung
+      const orderId = editData?._id;
 
       const payload: any = {
         accountId: formData.accountId,
-        orderDate: formData.orderDate, // BỎ totalAmount: totalAmount,
+        orderDate: formData.orderDate,
         shippingAddress: formData.shippingAddress,
         paymentMethod: formData.paymentMethod,
+        receiverName: formData.receiverName,
+        receiverPhone: formData.receiverPhone,
         orderDetails: formData.orderDetails.map((d) => ({
-          // Khi tạo mới/thêm item, ta gửi giá (price) lên, backend sẽ kiểm tra lại giá
+          // Nếu là item cũ (có _id) thì giữ nguyên, item mới (id='new-...') thì để undefined
           _id: d._id?.startsWith("new-") ? undefined : d._id,
           bookId: d.bookId,
           quantity: d.quantity,
           price: d.price,
-        })), // THÊM flag này để Backend biết không xóa cart của User khi Admin tạo đơn hộ
+        })),
         fromCart: false,
+        shippingMethodId: formData.shippingMethodId,
+        note: formData.note,
+        totalAmount: estimatedTotal,
+        subTotal: subTotalCalculated,
+        discountAmount: estimatedDiscount,
+        shippingFee: effectiveShippingFee,
       };
 
       if (orderId) {
         // --- CHẾ ĐỘ UPDATE ---
-        // 1. KHÔNG gửi 'status', 'accountVoucherId' lên
-        await orderService.update(orderId, payload); // 2. Xử lý xóa các item đã bị remove khỏi list
-        for (const id of removedDetailIds) {
-          await orderDetailService.delete(id);
-        }
+        // Chỉ cần gọi update 1 lần duy nhất.
+        // Backend sẽ tự động xóa những item không có trong payload.orderDetails
+        await orderService.update(orderId, payload);
+
+        // --- ĐÃ XÓA ĐOẠN LOOP xoa orderDetailService ---
       } else {
         // --- CHẾ ĐỘ CREATE ---
-        // Gửi kèm status VÀ accountVoucherId
         payload.status = formData.status;
         payload.accountVoucherId = formData.accountVoucherId;
         await orderService.create(payload);
@@ -352,6 +431,46 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
       setLoading(false);
     }
   };
+
+  const selectedAccountVoucher = userVouchers.find(
+    (v) => v._id === formData.accountVoucherId
+  );
+
+  // Lấy thông tin rule của voucher (nếu có)
+  // Lưu ý: Tùy backend trả về field là 'voucher' hay 'voucherId' mà bạn chỉnh lại cho khớp
+  const voucherRule =
+    (selectedAccountVoucher as any)?.voucher ||
+    (selectedAccountVoucher as any)?.voucherId;
+
+  let estimatedDiscount = 0;
+
+  if (voucherRule && subTotalCalculated >= (voucherRule.minOrderAmount || 0)) {
+    if (voucherRule.discountType === "PERCENTAGE") {
+      estimatedDiscount =
+        (subTotalCalculated * voucherRule.discountValue) / 100;
+      // Nếu có giới hạn giảm tối đa
+      if (
+        voucherRule.maxDiscount &&
+        estimatedDiscount > voucherRule.maxDiscount
+      ) {
+        estimatedDiscount = voucherRule.maxDiscount;
+      }
+    } else {
+      // FIXED_AMOUNT
+      estimatedDiscount = voucherRule.discountValue;
+    }
+  }
+
+  // Đảm bảo không giảm quá tiền hàng
+  if (estimatedDiscount > subTotalCalculated) {
+    estimatedDiscount = subTotalCalculated;
+  }
+
+  // Logic Freeship đồng bộ với Backend
+  const effectiveShippingFee = subTotalCalculated >= 500000 ? 0 : shippingFee;
+
+  const estimatedTotal =
+    subTotalCalculated - estimatedDiscount + effectiveShippingFee;
 
   return (
     <Dialog
@@ -419,6 +538,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               isOptionEqualToValue={(option, value) => option._id === value._id}
             />
           </Grid>
+
           <Grid size={6}>
             <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="vi">
               <DateTimePicker
@@ -439,6 +559,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               />
             </LocalizationProvider>
           </Grid>
+
           <Grid size={6}>
             <TextField
               select
@@ -465,6 +586,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               ))}
             </TextField>
           </Grid>
+
           <Grid size={6}>
             <TextField
               select
@@ -479,7 +601,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               <MenuItem value="">== Chọn phương thức thanh toán ==</MenuItem>
               {[
                 { value: "CASH", label: "Tiền mặt" },
-                { value: "CREDIT_CARD", label: "Thẻ tín dụng" },
+
                 { value: "BANK_TRANSFER", label: "Chuyển khoản ngân hàng" },
               ].map((s) => (
                 <MenuItem key={s.value} value={s.value}>
@@ -488,17 +610,132 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               ))}
             </TextField>
           </Grid>
+
+          <Grid size={6}>
+            <TextField
+              select
+              label="Phương thức vận chuyển"
+              fullWidth
+              value={formData.shippingMethodId}
+              onChange={(e) => {
+                const selectedId = e.target.value;
+                const method = shippingMethods.find(
+                  (s) => s._id === selectedId
+                );
+
+                setFormData((prev) => ({
+                  ...prev,
+                  shippingMethodId: selectedId,
+                }));
+
+                // Cập nhật phí ship để tính tổng tiền
+                if (method) setShippingFee(method.price);
+                else setShippingFee(0);
+              }}
+            >
+              {shippingMethods.map((option) => (
+                <MenuItem key={option._id} value={option._id}>
+                  {option.name} - {option.price.toLocaleString()}đ
+                </MenuItem>
+              ))}
+            </TextField>
+          </Grid>
+
+          {/* --- THÊM Ô NHẬP GHI CHÚ --- */}
           <Grid size={12}>
             <TextField
-              label="Địa chỉ giao hàng"
-              name="shippingAddress"
-              disabled={!canEditItems}
-              required
-              fullWidth
-              value={formData.shippingAddress}
+              label="Ghi chú đơn hàng"
+              name="note"
+              value={formData.note}
               onChange={handleChange}
-              error={!!errors.shippingAddress}
-              helperText={errors.shippingAddress}
+              fullWidth
+              multiline
+              rows={2}
+              placeholder="Ví dụ: Giao giờ hành chính, gọi trước khi giao..."
+              error={!!errors.not}
+              helperText={errors.note}
+            />
+          </Grid>
+
+          <Grid size={12}>
+            <Autocomplete
+              options={shippingAddresses}
+              getOptionLabel={(option) =>
+                typeof option === "string"
+                  ? option
+                  : `${option.address} - ${option.recipientName} (${option.phone})`
+              }
+              value={
+                shippingAddresses.find(
+                  (a) => a.address === formData.shippingAddress
+                ) || null
+              }
+              onChange={(_, newValue: any) => {
+                if (newValue && typeof newValue === "object") {
+                  setFormData((prev) => ({
+                    ...prev,
+                    shippingAddress: newValue.address,
+                    receiverName: newValue.recipientName,
+                    receiverPhone: newValue.phone,
+                  }));
+                  setErrors((prev: any) => ({
+                    ...prev,
+                    shippingAddress: "",
+                    receiverName: "",
+                    receiverPhone: "",
+                  }));
+                } else {
+                  // Khi clear selection
+                  setFormData((prev) => ({
+                    ...prev,
+                    shippingAddress: "",
+                    receiverName: "",
+                    receiverPhone: "",
+                  }));
+                }
+              }}
+              disabled={!canEditItems || !formData.accountId}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Địa chỉ giao hàng (Chọn từ danh sách)"
+                  required
+                  error={!!errors.shippingAddress}
+                  helperText={
+                    !formData.accountId
+                      ? "Vui lòng chọn khách hàng trước"
+                      : errors.shippingAddress
+                  }
+                />
+              )}
+            />
+          </Grid>
+
+          {/* Hai ô này sẽ tự động nhảy dữ liệu khi chọn địa chỉ ở trên */}
+          <Grid size={6}>
+            <TextField
+              label="Tên người nhận"
+              name="receiverName"
+              value={formData.receiverName}
+              onChange={handleChange}
+              fullWidth
+              required // Đánh dấu sao đỏ
+              error={!!errors.receiverName}
+              helperText={errors.receiverName}
+              disabled={true}
+            />
+          </Grid>
+          <Grid size={6}>
+            <TextField
+              label="SĐT người nhận"
+              name="receiverPhone"
+              value={formData.receiverPhone}
+              onChange={handleChange}
+              fullWidth
+              required // Đánh dấu sao đỏ
+              error={!!errors.receiverPhone}
+              helperText={errors.receiverPhone}
+              disabled={true}
             />
           </Grid>
 
@@ -565,7 +802,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               <Grid
                 container
                 spacing={1}
-                key={detail._id || detail.bookId || index}
+                key={detail._id || index}
                 sx={{
                   mt: 1,
                   mb: 1,
@@ -617,7 +854,7 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
                     isOptionEqualToValue={(option, value) =>
                       option._id === value._id
                     }
-                  />{" "}
+                  />
                 </Grid>
                 <Grid size={2}>
                   <TextField
@@ -666,17 +903,100 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
               </Grid>
             ))}
 
-            <Typography variant="subtitle2" sx={{ mt: 1 }}>
-              Tổng tiền hàng (Chưa giảm giá):{" "}
-              {subTotalCalculated.toLocaleString()} VNĐ
-            </Typography>
+            {/* --- PHẦN HIỂN THỊ TỔNG TIỀN --- */}
+            <Box
+              sx={{
+                mt: 2,
+                p: 2,
+                bgcolor: "#f9f9f9",
+                borderRadius: 1,
+                border: "1px dashed #ccc",
+              }}
+            >
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="body2">Tạm tính:</Typography>
+                <Typography variant="body2" fontWeight="bold">
+                  {subTotalCalculated.toLocaleString()} đ
+                </Typography>
+              </Stack>
 
-            {editData?.totalAmount && (
-              <Typography variant="subtitle1" color="error" sx={{ mt: 1 }}>
-                Tổng thanh toán cuối cùng (Đã lưu):{" "}
-                {editData.totalAmount.toLocaleString()} VNĐ
-              </Typography>
-            )}
+              {estimatedDiscount > 0 && (
+                <Stack
+                  direction="row"
+                  justifyContent="space-between"
+                  sx={{ mt: 1, color: "success.main" }}
+                >
+                  <Typography variant="body2">
+                    Voucher ({voucherRule?.code}):
+                  </Typography>
+                  <Typography variant="body2" fontWeight="bold">
+                    -{estimatedDiscount.toLocaleString()} đ
+                  </Typography>
+                </Stack>
+              )}
+
+              {/* --- HIỂN THỊ PHÍ SHIP --- */}
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                sx={{ mt: 1, color: "text.secondary" }}
+              >
+                <Typography variant="body2">Phí vận chuyển:</Typography>
+                <Typography
+                  variant="body2"
+                  fontWeight="bold"
+                  sx={{
+                    color:
+                      subTotalCalculated >= 500000 ? "success.main" : "inherit",
+                  }}
+                >
+                  {subTotalCalculated >= 500000 ? (
+                    <Box
+                      component="span"
+                      sx={{
+                        textDecoration: "line-through",
+                        mr: 1,
+                        color: "grey.500",
+                      }}
+                    >
+                      {shippingFee.toLocaleString()} đ
+                    </Box>
+                  ) : null}
+                  {subTotalCalculated >= 500000
+                    ? "MIỄN PHÍ"
+                    : `+${shippingFee.toLocaleString()} đ`}
+                </Typography>
+              </Stack>
+
+              <Divider sx={{ my: 1 }} />
+
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+              >
+                <Typography variant="subtitle1" fontWeight="bold">
+                  Khách phải trả:
+                </Typography>
+                <Typography variant="h6" color="primary" fontWeight="bold">
+                  {estimatedTotal.toLocaleString()} đ
+                </Typography>
+              </Stack>
+
+              {/* Nếu đang edit và giá trị lưu trong DB khác giá trị tính toán hiện tại */}
+              {editData?.totalAmount &&
+                editData.totalAmount !== estimatedTotal && (
+                  <Typography
+                    variant="caption"
+                    color="error"
+                    display="block"
+                    sx={{ mt: 1, textAlign: "right" }}
+                  >
+                    *Lưu ý: Giá trị cũ trong DB là{" "}
+                    {editData.totalAmount.toLocaleString()} đ
+                  </Typography>
+                )}
+            </Box>
           </Grid>
         </Grid>
       </DialogContent>

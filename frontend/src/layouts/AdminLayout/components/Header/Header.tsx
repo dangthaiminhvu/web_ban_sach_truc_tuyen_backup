@@ -123,6 +123,7 @@ const menuItems = [
     children: [
       { label: "Đơn hàng", path: "/admin/orders" },
       { label: "Giỏ hàng", path: "/admin/carts" },
+      { label: "Phương thức giao", path: "/admin/shipping-methods" },
     ],
   },
 

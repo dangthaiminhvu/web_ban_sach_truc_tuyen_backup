@@ -15,7 +15,6 @@ const AccountSchema = new mongoose.Schema(
     dateOfBirth: Date,
     email: { type: String, unique: true },
     phone: String,
-    address: String,
     gender: { type: String, enum: ["MALE", "FEMALE", "OTHER"] },
     avatarUrl: String,
     isVerified: { type: Boolean, default: false },

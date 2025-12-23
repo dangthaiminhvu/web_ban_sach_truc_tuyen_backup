@@ -30,6 +30,9 @@ import { uploadFile } from "../../../../../services/uploadService";
 import { voucherService } from "../../../../../services/voucherService";
 import { roleService } from "../../../../../services/roleService";
 import { accountVoucherService } from "../../../../../services/accountVoucherService";
+import type { Address } from "../../../../../types/Address";
+import { addressService } from "../../../../../services/addressService";
+import AddressModal from "../../../../Account/components/AddressModal";
 
 dayjs.extend(utc);
 
@@ -68,6 +71,10 @@ const UserEditor: React.FC = () => {
   const [voucherLoading, _setVoucherLoading] = useState(false);
   const [existingVouchers, setExistingVouchers] = useState<any[]>([]);
   const [filterVoucherText, setFilterVoucherText] = useState("");
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addressLoading, setAddressLoading] = useState(false);
+  const [openAddressModal, setOpenAddressModal] = useState(false);
+  const [editAddressData, setEditAddressData] = useState<Address | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<any>({});
@@ -139,6 +146,19 @@ const UserEditor: React.FC = () => {
 
           if (accountVoucherRes.success) {
             setExistingVouchers(accountVoucherRes.data || []);
+          }
+
+          try {
+            setAddressLoading(true);
+            const addrRes = await addressService.getAll({ accountId: id });
+
+            if (addrRes.success) {
+              setAddresses(addrRes.data);
+            }
+          } catch (e) {
+            console.error("Lỗi lấy danh sách địa chỉ:", e);
+          } finally {
+            setAddressLoading(false);
           }
         }
       } catch (err) {
@@ -259,7 +279,7 @@ const UserEditor: React.FC = () => {
     setError(null);
 
     try {
-      // 1. Chuẩn bị payload User
+      // 1. Chuẩn bị payload User (Giữ nguyên logic cũ của bạn)
       const payload: any = {
         username: form.username,
         firstName: form.firstName || undefined,
@@ -277,9 +297,9 @@ const UserEditor: React.FC = () => {
       };
 
       if (!isEditMode && form.password) payload.password = form.password;
-      if (isEditMode && form.password) payload.password = form.password; // Nếu nhập pass mới khi edit
+      if (isEditMode && form.password) payload.password = form.password;
 
-      // Upload avatar nếu có
+      // Upload avatar nếu có (Giữ nguyên)
       if (avatarFile) {
         const up = await uploadFile(avatarFile);
         if (up?.file) payload.avatarUrl = up.file;
@@ -297,33 +317,90 @@ const UserEditor: React.FC = () => {
       } else {
         userRes = await accountService.create(payload);
         if (userRes?.success || userRes?.data?._id) {
-          // Lấy ID user mới tạo
           userId = userRes.data?._id || userRes.data?.id;
         }
       }
 
-      // Check kết quả User
       if (!userRes?.success && !userRes?.data) {
         throw new Error(userRes?.message || "Thao tác thất bại");
       }
 
-      // 3. Xử lý cấp Voucher (nếu có chọn)
+      // --- 3. XỬ LÝ CẤP VOUCHER---
       if (selectedVouchers.length > 0 && userId) {
-        const voucherPromises = selectedVouchers.map((voucher) =>
-          accountVoucherService.giveToUser(userId, voucher._id)
+        const results = await Promise.all(
+          selectedVouchers.map((v) =>
+            accountVoucherService.giveToUser(userId!, v._id)
+          )
         );
-        await Promise.allSettled(voucherPromises);
+
+        const successCount = results.filter((r: any) => r.success).length;
+        const failCount = selectedVouchers.length - successCount;
+
+        if (failCount > 0) {
+          notification.showModal(
+            "warning",
+            "Hoàn tất một phần",
+            `Đã lưu user. Cấp thành công ${successCount} voucher, thất bại ${failCount} (có thể do user đã sở hữu).`
+          );
+        } else {
+          notification.showModal(
+            "success",
+            "Thành công!",
+            isEditMode
+              ? `Cập nhật thành công và đã cấp thêm ${successCount} voucher.`
+              : "Tạo tài khoản và cấp voucher thành công."
+          );
+        }
+
+        // Reset ô nhập voucher về rỗng sau khi cấp thành công
+        setSelectedVouchers([]);
+      } else {
+        // Trường hợp không chọn voucher nào
+        notification.showModal(
+          "success",
+          "Thành công",
+          isEditMode
+            ? "Cập nhật tài khoản thành công"
+            : "Tạo tài khoản thành công"
+        );
       }
 
-      notification.showModal(
-        "success",
-        "Thành công!",
-        isEditMode
-          ? "Cập nhật tài khoản và voucher thành công."
-          : "Tạo tài khoản và cấp voucher thành công."
-      );
+      // --- 4. CẬP NHẬT LẠI GIAO DIỆN (QUAN TRỌNG) ---
 
-      navigate("/admin/users"); // Quay về danh sách user
+      // Reset ô nhập voucher về rỗng
+      setSelectedVouchers([]);
+
+      // Tải lại danh sách voucher trong ví để hiển thị ngay lập tức
+      if (userId) {
+        try {
+          const accountVoucherRes = await accountVoucherService.get(0, 100, {
+            accountId: userId,
+          });
+          if (accountVoucherRes.success) {
+            setExistingVouchers(accountVoucherRes.data || []);
+          }
+        } catch (refreshErr) {
+          console.error("Không thể tải lại danh sách voucher", refreshErr);
+        }
+      }
+
+      // Reload địa chỉ nếu cần
+      try {
+        setAddressLoading(true);
+        const addrRes = await addressService.getAll({ accountId: userId });
+        if (addrRes.success) {
+          setAddresses(addrRes.data);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setAddressLoading(false);
+      }
+
+      // --- 5. ĐIỀU HƯỚNG ---
+      // Nếu bạn muốn ở lại trang để check voucher thì comment dòng này lại.
+      // Nếu vẫn muốn về trang danh sách thì giữ nguyên.
+      // navigate("/admin/users");
     } catch (err: any) {
       const errorMessage =
         err.response?.data?.message || err.message || "Lỗi server";
@@ -332,6 +409,35 @@ const UserEditor: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  // --- Address Handlers ---
+  const handleAddAddress = () => {
+    setEditAddressData(null);
+    setOpenAddressModal(true);
+  };
+
+  const handleEditAddress = (addr: Address) => {
+    setEditAddressData(addr);
+    setOpenAddressModal(true);
+  };
+
+  const handleDeleteAddress = async (addrId: string) => {
+    if (!window.confirm("Xóa địa chỉ này?")) return;
+    try {
+      await addressService.delete(addrId);
+      setAddresses((prev) => prev.filter((a) => a._id !== addrId));
+      notification.showModal("success", "Thành công", "Đã xóa địa chỉ");
+    } catch (e: any) {
+      notification.showModal("error", "Lỗi", e.message);
+    }
+  };
+
+  // Callback khi lưu modal thành công -> Refresh list
+  const handleAddressSaveSuccess = async () => {
+    if (!id) return;
+    const res = await addressService.getAll({ accountId: id });
+    if (res.success) setAddresses(res.data);
   };
 
   return (
@@ -513,20 +619,29 @@ const UserEditor: React.FC = () => {
                               key={item._id}
                               variant="outlined"
                               sx={{
-                                p: 1,
+                                p: 1.5,
                                 display: "flex",
                                 justifyContent: "space-between",
                                 alignItems: "center",
-                                bgcolor: item.isUsed ? "#f5f5f5" : "white",
+                                bgcolor: item.isUsedUp ? "#fdfdfd" : "#f0fff4", // Xanh nhạt cho cái chưa dùng
+                                borderColor: item.isUsedUp
+                                  ? "#e0e0e0"
+                                  : "#c6f6d5",
                                 transition: "0.2s",
-                                "&:hover": { bgcolor: "#f9f9f9" },
+                                "&:hover": {
+                                  boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
+                                },
                               }}
                             >
                               <Box sx={{ overflow: "hidden" }}>
                                 <Typography
                                   variant="body2"
                                   fontWeight="bold"
-                                  noWrap
+                                  color={
+                                    item.isUsedUp
+                                      ? "text.secondary"
+                                      : "success.dark"
+                                  }
                                 >
                                   {item.voucher?.code || "Mã lỗi"}
                                 </Typography>
@@ -538,17 +653,34 @@ const UserEditor: React.FC = () => {
                                 >
                                   {item.voucher?.name}
                                 </Typography>
-                                <Typography
-                                  variant="caption"
-                                  color={
-                                    item.isUsed
-                                      ? "text.disabled"
-                                      : "success.main"
-                                  }
-                                  fontWeight={500}
+                                <Box
+                                  display="flex"
+                                  alignItems="center"
+                                  mt={0.5}
                                 >
-                                  {item.isUsed ? "Đã dùng" : "Chưa dùng"}
-                                </Typography>
+                                  <Box
+                                    sx={{
+                                      width: 8,
+                                      height: 8,
+                                      borderRadius: "50%",
+                                      bgcolor: item.isUsedUp
+                                        ? "text.disabled"
+                                        : "success.main",
+                                      mr: 1,
+                                    }}
+                                  />
+                                  <Typography
+                                    variant="caption"
+                                    sx={{
+                                      fontWeight: 600,
+                                      color: item.isUsedUp
+                                        ? "text.disabled"
+                                        : "success.main",
+                                    }}
+                                  >
+                                    {item.isUsedUp ? "Đã dùng hết" : "Khả dụng"}
+                                  </Typography>
+                                </Box>
                               </Box>
                               <IconButton
                                 size="small"
@@ -557,7 +689,6 @@ const UserEditor: React.FC = () => {
                                   handleRemoveExistingVoucher(item._id)
                                 }
                                 disabled={loading}
-                                title="Thu hồi voucher"
                               >
                                 <Delete fontSize="small" />
                               </IconButton>
@@ -803,6 +934,125 @@ const UserEditor: React.FC = () => {
                 label="Đã xác minh tài khoản (Verified)"
               />
             </Stack>
+
+            {/* --- [MỚI] BLOCK QUẢN LÝ ĐỊA CHỈ (Chỉ hiện khi Edit Mode) --- */}
+            {isEditMode && (
+              <>
+                <Divider sx={{ my: 3 }} />
+                <Box
+                  display="flex"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  mb={2}
+                >
+                  <Typography variant="h6" color="primary">
+                    Sổ địa chỉ ({addresses.length})
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={handleAddAddress}
+                    disabled={disabledBecauseAdmin}
+                  >
+                    + Thêm địa chỉ
+                  </Button>
+                </Box>
+
+                {addressLoading ? (
+                  <CircularProgress size={20} />
+                ) : addresses.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Chưa có địa chỉ nào.
+                  </Typography>
+                ) : (
+                  <Grid container spacing={2}>
+                    {addresses.map((addr) => (
+                      <Grid size={{ xs: 12 }} key={addr._id}>
+                        <Paper
+                          variant="outlined"
+                          sx={{
+                            p: 2,
+                            bgcolor: addr.isDefault ? "#f0f7ff" : "white",
+                            borderColor: addr.isDefault
+                              ? "primary.main"
+                              : "divider",
+                          }}
+                        >
+                          <Stack
+                            direction="row"
+                            justifyContent="space-between"
+                            alignItems="start"
+                          >
+                            <Box>
+                              <Typography variant="subtitle2" fontWeight="bold">
+                                {addr.recipientName}
+                                {addr.isDefault && (
+                                  <Box
+                                    component="span"
+                                    sx={{
+                                      ml: 1,
+                                      px: 1,
+                                      py: 0.5,
+                                      bgcolor: "primary.main",
+                                      color: "white",
+                                      borderRadius: 1,
+                                      fontSize: "0.7rem",
+                                    }}
+                                  >
+                                    Mặc định
+                                  </Box>
+                                )}
+                              </Typography>
+                              <Typography variant="body2">
+                                {addr.phone}
+                              </Typography>
+                              <Typography
+                                variant="body2"
+                                color="text.secondary"
+                              >
+                                {addr.address}
+                              </Typography>
+                            </Box>
+                            <Stack direction="row" spacing={1}>
+                              <IconButton
+                                size="small"
+                                onClick={() => handleEditAddress(addr)}
+                                disabled={disabledBecauseAdmin}
+                              >
+                                <Save fontSize="small" />{" "}
+                                {/* Icon tạm, nên dùng Edit */}
+                              </IconButton>
+                              <IconButton
+                                size="small"
+                                color="error"
+                                onClick={() => handleDeleteAddress(addr._id)}
+                                disabled={disabledBecauseAdmin}
+                              >
+                                <Delete fontSize="small" />
+                              </IconButton>
+                            </Stack>
+                          </Stack>
+                        </Paper>
+                      </Grid>
+                    ))}
+                  </Grid>
+                )}
+
+                {/* Modal Địa Chỉ (Tái sử dụng) */}
+                <AddressModal
+                  open={openAddressModal}
+                  onClose={() => setOpenAddressModal(false)}
+                  editData={editAddressData}
+                  onSuccess={handleAddressSaveSuccess}
+                  targetAccountId={id}
+                  // *Quan trọng*: Nếu Modal cũ của bạn chưa hỗ trợ truyền accountId từ ngoài vào (để Admin tạo hộ),
+                  // bạn cần sửa AddressModal một chút hoặc truyền accountId vào props nếu Modal hỗ trợ.
+                  // Nếu AddressModal tự lấy current user ID thì Admin sẽ tạo nhầm cho Admin.
+                  // => GIẢI PHÁP: Truyền prop `targetAccountId={id}` vào Modal.
+                  // (Bạn cần update AddressModal để nhận prop này và truyền xuống service create)
+                />
+              </>
+            )}
 
             <Stack direction="row" spacing={2} justifyContent="flex-end" mt={4}>
               <Button

@@ -18,12 +18,16 @@ interface DecayCarouselProps {
   items: CarouselItem[];
   onSlideChange?: (swiper: any) => void;
   onAddToCart?: () => void;
+  onPreview?: () => void;
+  onViewDetail?: () => void;
 }
 
 const DecayCarousel: React.FC<DecayCarouselProps> = ({
   items,
   onSlideChange,
   onAddToCart,
+  onPreview,
+  onViewDetail,
 }) => {
   const swiperRef = useRef<any>(null);
   const [hovered, setHovered] = useState(false);
@@ -43,8 +47,8 @@ const DecayCarousel: React.FC<DecayCarouselProps> = ({
       sx={{ position: "relative", width: "100%", height: "auto" }}
     >
       <FloatingExpandButtons
-        onSearch={() => console.log("Search")}
-        onPreview={() => console.log("Preview")}
+        onPreview={onPreview}
+        onViewDetail={onViewDetail}
         onAddToCart={onAddToCart}
       />
 
@@ -55,6 +59,11 @@ const DecayCarousel: React.FC<DecayCarouselProps> = ({
         grabCursor={true}
         loop={false}
         modules={[Navigation]}
+        breakpoints={{
+          320: { slidesOffsetBefore: 0 }, // Mobile: không đẩy
+          768: { slidesOffsetBefore: 100 }, // Tablet: đẩy nhẹ
+          1024: { slidesOffsetBefore: 250 }, // Desktop: đẩy 250 như hiện tại
+        }}
         navigation={{
           prevEl: ".swiper-prev",
           nextEl: ".swiper-next",

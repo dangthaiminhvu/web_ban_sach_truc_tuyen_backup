@@ -1,3 +1,4 @@
+import type { Address } from "./Address";
 import type { Role } from "./Role";
 
 export interface Account {
@@ -10,7 +11,7 @@ export interface Account {
   dateOfBirth?: string;
   email?: string;
   phone?: string;
-  address?: string;
+  addresses?: Address[];
   gender?: "MALE" | "FEMALE" | "OTHER";
   avatarUrl?: string;
   isVerified?: boolean;

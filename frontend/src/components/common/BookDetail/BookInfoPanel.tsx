@@ -37,7 +37,11 @@ export default function BookInfoPanel({ book }: Props) {
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 3 }}>
         <Rating value={book.averageRating} readOnly precision={0.1} />
         <Typography variant="body1" color="text.secondary">
-          ({book.soldCount} lượt bán)
+          (
+          {book.soldCount !== undefined && book.soldCount !== null
+            ? book.soldCount
+            : 0}{" "}
+          lượt bán)
         </Typography>
       </Box>
 
@@ -49,10 +53,10 @@ export default function BookInfoPanel({ book }: Props) {
           fontWeight="bold"
           component="span"
         >
-          {book.price.toLocaleString()}đ
+          {book.price?.toLocaleString()}đ
         </Typography>
 
-        {book.oldPrice && (
+        {book.oldPrice ? (
           <Typography
             variant="h5"
             color="text.secondary"
@@ -61,16 +65,16 @@ export default function BookInfoPanel({ book }: Props) {
           >
             {book.oldPrice.toLocaleString()}đ
           </Typography>
-        )}
+        ) : null}
 
-        {book.discount && (
+        {book.discount ? (
           <Chip
             label={`Giảm ${book.discount}%`}
             color="error"
             size="medium"
             sx={{ ml: 2, fontWeight: "bold" }}
           />
-        )}
+        ) : null}
       </Box>
 
       {/* BOOK SPECS */}
@@ -105,8 +109,11 @@ export default function BookInfoPanel({ book }: Props) {
       </Box>
 
       {/* ADD TO CART */}
-     <AddToCartSection book={book} quantity={quantity} setQuantity={setQuantity} />
-
+      <AddToCartSection
+        book={book}
+        quantity={quantity}
+        setQuantity={setQuantity}
+      />
 
       {/* SERVICES */}
       <Box sx={{ color: "#555", fontSize: "0.95rem", lineHeight: 2, mt: 4 }}>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Box,
   Paper,
@@ -7,13 +7,35 @@ import {
   TextField,
   Button,
   InputAdornment,
+  CircularProgress,
+  Alert,
+  IconButton,
+  Tooltip,
+  Dialog, // <--- Thêm Dialog
+  DialogContent, // <--- Thêm DialogContent
+  DialogTitle, // <--- Thêm DialogTitle
 } from "@mui/material";
-import { ArrowDownIcon, ArrowUpIcon, Tag } from "lucide-react";
+import {
+  Tag,
+  QrCode,
+  Copy,
+  CheckCircle,
+  X as CloseIcon, // Icon đóng modal
+  ExternalLink, // Icon mở modal
+} from "lucide-react";
 import type { Order } from "../../../types/Order";
+import { paymentService } from "../../../services/paymentService";
+
+// Cấu hình tài khoản ngân hàng
+const BANK_INFO = {
+  BANK_ID: "TPB",
+  ACCOUNT_NO: "30102005789",
+  ACCOUNT_NAME: "DANG THAI MINH VU",
+  TEMPLATE: "compact",
+};
 
 interface OrderSummaryProps {
   order: Order;
-  deliveryMethod?: string; // Phương thức giao hàng để tính phí vận chuyển
   showVoucher?: boolean;
   showPlaceOrderButton?: boolean;
   onPlaceOrder?: () => void;
@@ -23,7 +45,6 @@ interface OrderSummaryProps {
 
 export default function OrderSummary({
   order,
-  deliveryMethod = "home",
   showVoucher = false,
   showPlaceOrderButton = false,
   onPlaceOrder,
@@ -32,58 +53,315 @@ export default function OrderSummary({
 }: OrderSummaryProps) {
   const [voucherCode, setVoucherCode] = useState("");
   const [showAllItems, setShowAllItems] = useState(false);
+  const [isCheckingPayment, setIsCheckingPayment] = useState(false);
+  const [openPaymentModal, setOpenPaymentModal] = useState(false);
 
-  // Tính tổng tiền hàng
-  const calculateSubtotal = (order: Order) => {
-    return order.orderDetails.reduce(
+  // --- LOGIC 1: Tính tiền ---
+  const subTotal =
+    order.subTotal ||
+    order.orderDetails.reduce(
       (sum, detail) => sum + detail.price * detail.quantity,
       0
     );
-  };
 
-  // Tính phí vận chuyển dựa trên phương thức giao hàng
-  const calculateShippingFee = (method: string): number => {
-    switch (method) {
-      case "home":
-        return 15000;
-      case "express":
-        return 30000;
-      case "store":
-        return 0;
-      default:
-        return 0;
-    }
-  };
-
+  // --- LOGIC 2: Voucher ---
   const handleApplyVoucher = () => {
     if (voucherCode.trim() && onVoucherApply) {
       onVoucherApply(voucherCode.trim());
     }
   };
 
+  // --- LOGIC 3: Polling kiểm tra thanh toán ---
+  useEffect(() => {
+    let intervalId: any;
+
+    const shouldCheckPayment =
+      order._id !== "temp" &&
+      order.status === "PENDING" &&
+      order.paymentMethod === "BANK_TRANSFER";
+
+    if (shouldCheckPayment) {
+      setIsCheckingPayment(true);
+      intervalId = setInterval(async () => {
+        try {
+          const res = await paymentService.checkPaymentStatus(order._id);
+          if (res.isPaid) {
+            clearInterval(intervalId);
+            setIsCheckingPayment(false);
+            setOpenPaymentModal(false); // Tự động đóng modal nếu đang mở
+            alert("Thanh toán thành công! Hệ thống đã xác nhận.");
+            window.location.reload();
+          }
+        } catch (error) {
+          console.error("Lỗi check thanh toán", error);
+        }
+      }, 3000);
+    }
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [order._id, order.status, order.paymentMethod]);
+
+  // --- LOGIC 4: QR Code ---
+  const transferContent = `DH${order._id}`;
+  const qrUrl = `https://img.vietqr.io/image/${BANK_INFO.BANK_ID}-${
+    BANK_INFO.ACCOUNT_NO
+  }-${BANK_INFO.TEMPLATE}.png?amount=${
+    order.totalAmount
+  }&addInfo=${transferContent}&accountName=${encodeURIComponent(
+    BANK_INFO.ACCOUNT_NAME
+  )}`;
+
+  const handleCopyContent = () => {
+    navigator.clipboard.writeText(transferContent);
+    // Có thể dùng Snackbar thay alert cho đẹp, nhưng alert tạm cũng được
+    alert("Đã sao chép nội dung chuyển khoản!");
+  };
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      {/* --- NÚT BẤM MỞ MODAL (Thay thế cho cái ảnh QR to đùng) --- */}
+      {order._id !== "temp" &&
+        order.status === "PENDING" &&
+        order.paymentMethod === "BANK_TRANSFER" && (
+          <Paper
+            elevation={0}
+            variant="outlined"
+            sx={{
+              p: 2,
+              borderRadius: "8px",
+              border: "1px dashed #1976d2",
+              bgcolor: "#f5f9ff",
+              textAlign: "center",
+            }}
+          >
+            <Typography variant="subtitle2" color="primary" gutterBottom>
+              Đơn hàng đang chờ thanh toán chuyển khoản
+            </Typography>
+            <Button
+              variant="contained"
+              color="primary"
+              fullWidth
+              startIcon={<QrCode size={18} />}
+              endIcon={<ExternalLink size={16} />}
+              onClick={() => setOpenPaymentModal(true)} // Mở Modal
+              sx={{
+                borderRadius: "8px",
+                textTransform: "none",
+                fontWeight: 600,
+              }}
+            >
+              Lấy mã QR thanh toán
+            </Button>
+          </Paper>
+        )}
+
+      {/* --- MODAL (DIALOG) HIỂN THỊ QR --- */}
+      <Dialog
+        open={openPaymentModal}
+        onClose={() => setOpenPaymentModal(false)}
+        maxWidth="sm" // Giới hạn chiều rộng modal
+        fullWidth
+      >
+        <DialogTitle
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <QrCode color="#1976d2" />
+            <Typography variant="h6" fontWeight={700} color="primary">
+              QUÉT MÃ VIETQR
+            </Typography>
+          </Box>
+          <IconButton onClick={() => setOpenPaymentModal(false)}>
+            <CloseIcon size={20} />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent dividers>
+          {/* Nội dung QR Code được di chuyển vào đây */}
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              py: 2,
+            }}
+          >
+            {/* Ảnh QR */}
+            <Box
+              component="img"
+              src={qrUrl}
+              alt="QR Payment"
+              sx={{
+                width: "100%",
+                maxWidth: "300px", // QR trong modal to rõ hơn
+                borderRadius: "8px",
+                boxShadow: 3,
+                mb: 3,
+              }}
+            />
+
+            {/* Thông báo trạng thái */}
+            <Alert severity="info" sx={{ width: "100%", mb: 3 }}>
+              <Typography variant="body2">
+                Vui lòng không tắt trình duyệt. Hệ thống sẽ{" "}
+                <b>tự động xác nhận</b> ngay khi tiền về (10-30s).
+              </Typography>
+              {isCheckingPayment && (
+                <Box
+                  sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1 }}
+                >
+                  <CircularProgress size={16} />
+                  <Typography variant="caption" sx={{ fontStyle: "italic" }}>
+                    Đang chờ tín hiệu từ ngân hàng...
+                  </Typography>
+                </Box>
+              )}
+            </Alert>
+
+            {/* Thông tin chuyển khoản thủ công */}
+            <Box
+              sx={{
+                width: "100%",
+                bgcolor: "#f8f9fa",
+                p: 2,
+                borderRadius: 2,
+                border: "1px solid #eee",
+              }}
+            >
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                align="center"
+                gutterBottom
+              >
+                Hoặc chuyển khoản thủ công theo nội dung:
+              </Typography>
+
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 1,
+                  mb: 1,
+                }}
+              >
+                <Typography variant="h5" fontWeight={700} color="success.main">
+                  {transferContent}
+                </Typography>
+                <Tooltip title="Sao chép">
+                  <IconButton onClick={handleCopyContent} color="primary">
+                    <Copy size={20} />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+
+              <Divider sx={{ my: 1 }} />
+
+              <Box
+                sx={{ display: "flex", justifyContent: "space-between", px: 2 }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  Số tiền:
+                </Typography>
+                <Typography variant="body2" fontWeight={600}>
+                  {order.totalAmount.toLocaleString()}đ
+                </Typography>
+              </Box>
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  px: 2,
+                  mt: 0.5,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  Chủ TK:
+                </Typography>
+                <Typography variant="body2" fontWeight={600}>
+                  {BANK_INFO.ACCOUNT_NAME}
+                </Typography>
+              </Box>
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  px: 2,
+                  mt: 0.5,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  Ngân hàng:
+                </Typography>
+                <Typography variant="body2" fontWeight={600}>
+                  {BANK_INFO.BANK_ID} - {BANK_INFO.ACCOUNT_NO}
+                </Typography>
+              </Box>
+            </Box>
+          </Box>
+        </DialogContent>
+      </Dialog>
+
+      {/* --- CÁC PHẦN CÒN LẠI (PAID, CART, VOUCHER, SUMMARY) GIỮ NGUYÊN --- */}
+
+      {/* PAID STATUS */}
+      {order.status === "PAID" && (
+        <Paper
+          sx={{
+            p: 3,
+            borderRadius: "8px",
+            bgcolor: "#e8f5e9",
+            border: "1px solid #4caf50",
+          }}
+        >
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 2,
+              justifyContent: "center",
+            }}
+          >
+            <CheckCircle size={32} color="#2e7d32" />
+            <Box>
+              <Typography
+                variant="h6"
+                sx={{ color: "#2e7d32", fontWeight: 600 }}
+              >
+                ĐÃ THANH TOÁN
+              </Typography>
+            </Box>
+          </Box>
+        </Paper>
+      )}
+
       {/* Giỏ hàng */}
       <Paper sx={{ p: 3, borderRadius: "8px" }}>
+        {/* ... (Giữ nguyên code hiển thị giỏ hàng) ... */}
         <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
           Giỏ hàng
         </Typography>
         <Divider sx={{ mb: 2 }} />
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-          {(showAllItems ? order.orderDetails : order.orderDetails.slice(0, 3)).map((detail, index) => (
+          {(showAllItems
+            ? order.orderDetails
+            : order.orderDetails.slice(0, 3)
+          ).map((detail, index) => (
             <Box
               key={detail._id || index}
-              sx={{
-                display: "flex",
-                gap: 2,
-                alignItems: "center",
-              }}
+              sx={{ display: "flex", gap: 2, alignItems: "center" }}
             >
               {detail.book?.coverImageUrl && (
                 <Box
                   component="img"
                   src={detail.book.coverImageUrl}
-                  alt={detail.book.title}
                   sx={{
                     width: 60,
                     height: 80,
@@ -93,62 +371,29 @@ export default function OrderSummary({
                 />
               )}
               <Box sx={{ flex: 1 }}>
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: 500, mb: 0.4 }}
-                >
-                  Sách: {detail.book?.title || "Sản phẩm"}
+                <Typography variant="body2" fontWeight={500}>
+                  {detail.book?.title || detail.productTitle}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Số lượng: x{detail.quantity}
+                  x{detail.quantity}
                 </Typography>
-                <Box sx={{ display: "flex", gap: 1, alignItems: "center", mt: 0.4 }}>
-                  {typeof detail.book?.oldPrice === "number" && detail.book.oldPrice > 0 && (
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      minWidth="6vh"
-                      sx={{ textDecoration: "line-through" }}
-                    >
-                      {detail.book.oldPrice.toLocaleString("vi-VN")}₫
-                    </Typography>
-                  )}
-                  <Typography
-                    variant="body2"
-                    sx={{ fontWeight: 600, color: "primary.main" }}
-                  >
-                    {detail.price.toLocaleString("vi-VN")}₫
-                  </Typography>
-                </Box>
+                <Typography variant="body2" fontWeight={600} color="primary">
+                  {detail.price.toLocaleString()}đ
+                </Typography>
               </Box>
             </Box>
           ))}
         </Box>
         {order.orderDetails.length > 3 && (
           <Box sx={{ mt: 1.5, textAlign: "center" }}>
-            <Button
-              variant="text"
-              size="small"
-              disableRipple // tắt hiệu ứng ripple khi click
-              onClick={() => setShowAllItems((prev) => !prev)}
-              sx={{
-                textTransform: "none",
-                p: 0,
-                minWidth: "auto",
-                "&:hover": {
-                  backgroundColor: "transparent",
-                  textDecoration: "underline",
-                }
-              }}
-            >
-              {showAllItems ? "Thu gọn" : "Xem thêm"} 
-              {showAllItems ? (<ArrowUpIcon size={12} style={{ marginLeft: 4 }} />) : (<ArrowDownIcon size={12} style={{ marginLeft: 4 }} />)}
+            <Button size="small" onClick={() => setShowAllItems(!showAllItems)}>
+              {showAllItems ? "Thu gọn" : "Xem thêm"}
             </Button>
           </Box>
         )}
       </Paper>
 
-      {/* Mã khuyến mãi */}
+      {/* Voucher */}
       {showVoucher && (
         <Paper sx={{ p: 3, borderRadius: "8px" }}>
           <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
@@ -170,23 +415,11 @@ export default function OrderSummary({
                   ),
                 },
               }}
-              sx={{
-                "& .MuiOutlinedInput-root": {
-                  borderRadius: "8px",
-                },
-              }}
             />
             <Button
               variant="contained"
               onClick={handleApplyVoucher}
-              sx={{
-                borderRadius: "8px",
-                textTransform: "none",
-                bgcolor: "primary.main",
-                "&:hover": {
-                  bgcolor: "primary.dark",
-                },
-              }}
+              sx={{ borderRadius: "8px", textTransform: "none" }}
             >
               Áp dụng
             </Button>
@@ -194,81 +427,62 @@ export default function OrderSummary({
         </Paper>
       )}
 
-      {/* Tóm tắt đơn hàng */}
+      {/* Tóm tắt tiền */}
       <Paper sx={{ p: 3, borderRadius: "8px" }}>
+        {/* ... (Giữ nguyên code tính tiền đã sửa ở bước trước) ... */}
         <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
           Tóm tắt đơn hàng
         </Typography>
         <Divider sx={{ mb: 2 }} />
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
+          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
             <Typography variant="body2" color="text.secondary">
               Tổng tiền hàng:
             </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {calculateSubtotal(order).toLocaleString("vi-VN")}₫
+            <Typography variant="body2" fontWeight={600}>
+              {subTotal.toLocaleString()}đ
             </Typography>
           </Box>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
+          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
             <Typography variant="body2" color="text.secondary">
               Phí vận chuyển:
             </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {calculateShippingFee(deliveryMethod).toLocaleString("vi-VN")}₫
+            <Typography variant="body2" fontWeight={600}>
+              {(order.shippingFee || 0).toLocaleString()}đ
             </Typography>
           </Box>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-            }}
-          >
-            <Typography variant="body1" sx={{ fontWeight: 600 }}>
+          {order.discountAmount > 0 && (
+            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+              <Typography variant="body2" color="success.main">
+                Giảm giá:
+              </Typography>
+              <Typography variant="body2" fontWeight={600} color="success.main">
+                -{order.discountAmount.toLocaleString()}đ
+              </Typography>
+            </Box>
+          )}
+          <Divider sx={{ my: 1 }} />
+          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+            <Typography variant="body1" fontWeight={600}>
               Tổng thanh toán:
             </Typography>
-            <Typography
-              variant="body1"
-              sx={{ fontWeight: 600, color: "primary.main" }}
-            >
-              {order.totalAmount.toLocaleString("vi-VN")}₫
+            <Typography variant="h6" fontWeight={700} color="primary">
+              {order.totalAmount.toLocaleString()}đ
             </Typography>
           </Box>
         </Box>
         {showPlaceOrderButton && (
-          <>
-            <Button
-              variant="contained"
-              fullWidth
-              onClick={onPlaceOrder}
-              disabled={isSubmitting || !onPlaceOrder}
-              sx={{
-                borderRadius: "8px",
-                textTransform: "none",
-                py: 1.5,
-                fontWeight: 600,
-                mt: 2,
-                bgcolor: "primary.main",
-                "&:hover": {
-                  bgcolor: "primary.dark",
-                },
-              }}
-            >
-              {isSubmitting ? "Đang xử lý..." : "Đặt hàng"}
-            </Button>
-          </>
+          <Button
+            variant="contained"
+            fullWidth
+            onClick={onPlaceOrder}
+            disabled={isSubmitting}
+            sx={{ mt: 2, py: 1.5, borderRadius: "8px" }}
+          >
+            {isSubmitting ? "Đang xử lý..." : "Đặt hàng"}
+          </Button>
         )}
       </Paper>
     </Box>
   );
 }
-

@@ -1,53 +1,58 @@
 import type { Account } from "./Account";
 import type { OrderDetail } from "./OrderDetail";
 import type { Voucher } from "./Voucher";
+import type { ShippingMethod } from "./ShippingMethod";
 
 export interface Order {
   _id: string;
   accountId: string | Account;
-  customer: {
-    id: string;
-    name: string;
-  };
+  receiverName: string;
+  receiverPhone: string;
+  shippingAddress: string;
   orderDate: string;
 
-  subTotal: number; // Tổng tiền hàng (trước khi giảm)
-  discountAmount: number; // Số tiền được giảm
-  totalAmount: number; // Tổng tiền thanh toán (subTotal - discountAmount)
+  subTotal: number; // Tổng tiền hàng
+  discountAmount: number; // Tiền giảm giá
 
-  // Backend lưu voucherId (ref tới bảng Voucher gốc)
+  shippingFee?: number;
+  shippingMethodId?: string | ShippingMethod;
+
+  totalAmount: number; // Tổng thanh toán cuối cùng
+
   voucherId?: string | Voucher;
+  note?: string;
 
   status: "PENDING" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELED";
-  shippingAddress: string;
-  paymentMethod: "CASH" | "CREDIT_CARD" | "BANK_TRANSFER";
+  paymentMethod: "CASH" | "BANK_TRANSFER";
 
-  isDeleted?: boolean; // Trạng thái xóa mềm
+  isDeleted?: boolean;
   deletedAt?: string;
-
   createdAt?: string;
   updatedAt?: string;
-
   orderDetails: OrderDetail[];
 }
 
-// Interface riêng cho dữ liệu gửi lên khi tạo đơn (Payload)
-// Vì khi tạo đơn ta gửi accountVoucherId (id trong ví) chứ không phải voucherId (id gốc)
+// Interface Payload gửi lên khi tạo đơn (Cập nhật để khớp Model backend)
 export interface CreateOrderPayload {
-  accountId?: string;
-  customer: {
-    id: string;
-    name: string;
-  };
+  accountId: string;
+
+  receiverName: string;
+  receiverPhone: string;
   shippingAddress: string;
+
   paymentMethod: string;
+
+  subTotal: number;
+  discountAmount: number;
+  totalAmount: number;
+  voucherId?: string | null;
+
   orderDetails: {
     bookId: string;
     quantity: number;
     price?: number;
   }[];
+
   status?: string;
-  fromCart?: boolean; // cái này là để biết admin hay là user đang tạo
-  // Quan trọng: ID của voucher trong ví người dùng (AccountVoucher)
-  accountVoucherId?: string | null;
+  fromCart?: boolean;
 }

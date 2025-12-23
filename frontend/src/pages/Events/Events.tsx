@@ -1,157 +1,111 @@
 import { useEffect, useState } from "react";
-import { Box, Typography, CircularProgress } from "@mui/material";
-import axios from "axios";
-import { format } from "date-fns";
-import { useNavigate, useLocation } from "react-router-dom";
-import PostGridSidebarLayout from "../../components/common/PostGridSidebarLayout";
-import PostCard from "../../components/common/PostCard/PostCard";
-import Pagination from "../../components/common/Pagination/Pagination";
+import { useLocation } from "react-router-dom"; 
+import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
+import logo from "../../assets/logo_trang.png";
 
-const API_BASE_URL = "http://localhost:5000/api"; 
-const PAGE_SIZE = 6; 
+import type { Post } from "../../types/Post";
+import type { Banner } from "../../types/Banner";
 
-interface PostData {
-  _id: string;
-  title: string;
-  slug: string;
-  content: string;
-  thumbnailUrl: string;
-  createdAt: string;
-  author?: {
-    username: string;
-    firstName?: string;
-    lastName?: string;
-  };
-}
+import { postService } from "../../services/postService";
+import { bannerService } from "../../services/bannerService";
 
-const Events = () => {
-  const navigate = useNavigate();
-  const location = useLocation(); 
+const PAGE_SIZE = 6;
 
-  const [posts, setPosts] = useState<PostData[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  
-  const [currentPage, setCurrentPage] = useState<number>(() => {
-    return location.state?.page || 1;
-  });
-  const [totalPages, setTotalPages] = useState<number>(1);
+export default function Events() {
+  const location = useLocation();
+  /* =======================
+    STATE
+  ======================= */
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [currentPage, setCurrentPage] = useState(location.state?.fromPage || 1);
+  const [totalPages, setTotalPages] = useState(1);
 
+  const [topBanner, setTopBanner] = useState<Banner | null>(null);
+  const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
+
+  /* =======================
+    FETCH POSTS
+  ======================= */
   const fetchEvents = async (page: number) => {
     try {
-      setLoading(true);
-      const response = await axios.get(`${API_BASE_URL}/posts`, {
-        params: {
-          type: "EVENTS",       
-          status: "PUBLISHED",  
-          sort: "-createdAt",   
-          page: page - 1,       
-          pageSize: PAGE_SIZE
-        }
+      const res = await postService.get(page - 1, PAGE_SIZE, {
+        type: "EVENTS",
+        status: "PUBLISHED",
       });
 
-      if (response.data && response.data.success) {
-        setPosts(response.data.data);
-        const totalCount = response.data.totalCount || 0;
-        setTotalPages(Math.ceil(totalCount / PAGE_SIZE));
-      } else {
-        setError("Không thể tải dữ liệu.");
+      if (res.success) {
+        setPosts(res.data);
+        setTotalPages(Math.ceil(res.totalCount / PAGE_SIZE));
       }
-    } catch (err) {
-      console.error("Error fetching events:", err);
-      setError("Lỗi kết nối đến máy chủ.");
-    } finally {
-      setLoading(false);
+    } catch (error) {
+      console.error("Error fetching events:", error);
     }
   };
 
+  /* =======================
+    FETCH BANNERS
+  ======================= */
+  const fetchBanners = async () => {
+    try {
+      const [topRes, middleRes] = await Promise.all([
+        bannerService.get(0, 1, {
+          position: "HOME_TOP",
+          isActive: true,
+        }),
+        bannerService.get(0, 3, {
+          position: "HOME_MIDDLE",
+          isActive: true,
+        }),
+      ]);
+
+      if (topRes.success && topRes.data.length > 0) {
+        setTopBanner(topRes.data[0]);
+      }
+
+      if (middleRes.success && middleRes.data.length > 0) {
+        setMiddleBanners(middleRes.data);
+      }
+    } catch (error) {
+      console.error("Error fetching banners:", error);
+    }
+  };
+
+  /* =======================
+    EFFECT
+  ======================= */
   useEffect(() => {
     fetchEvents(currentPage);
+    fetchBanners();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-  };
-
-  const getAuthorName = (author: PostData["author"]) => {
-    if (!author) return "Mùi Mực";
-    if (author.lastName && author.firstName) {
-      return `${author.lastName} ${author.firstName}`;
-    }
-    return author.username || "Admin";
-  };
-
-  const isSingleColumn = loading || !!error || posts.length === 0;
-
-  // --- HÀM XỬ LÝ CLICK ---
-  const handlePostClick = (slug: string) => {
-    if (slug) {
-      navigate(`/article/${slug}`, { 
-        state: { 
-          fromPage: currentPage,
-          source: "/events",
-          sourceLabel: "Sự kiện"
-        } 
-      });
-    }
-  };
-
+  /* =======================
+    RENDER
+  ======================= */
   return (
-    <Box sx={{ position: "relative", zIndex: 0 }}>
-      <PostGridSidebarLayout 
-        title="Sự kiện" 
-        breadcrumbItems={[{ label: "Sự kiện" }]}
-        pagination={
-          totalPages > 1 ? (
-            <Pagination 
-              currentPage={currentPage} 
-              totalPages={totalPages} 
-              onPageChange={handlePageChange} 
-            />
-          ) : null
-        }
-        singleColumn={isSingleColumn}
-      >
-        {loading && (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 5, width: "100%" }}>
-            <CircularProgress />
-          </Box>
-        )}
-
-        {!loading && error && (
-          <Typography color="error" align="center">{error}</Typography>
-        )}
-
-        {!loading && !error && posts.length === 0 && (
-          <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", width: "100%", minHeight: "200px" }}>
-              <Typography align="center" color="text.secondary">Hiện chưa có sự kiện nào.</Typography>
-          </Box>
-        )}
-
-        {!loading && posts.map((post) => (
-          <Box 
-            key={post._id}
-            onClick={() => handlePostClick(post.slug)} 
-            sx={{ 
-              cursor: "pointer",
-              transition: "transform 0.2s",
-              "&:hover": { transform: "translateY(-4px)" }
-            }}
-          >
-            <PostCard
-              imageUrl={post.thumbnailUrl || "https://via.placeholder.com/400x300.png?text=Su+Kien"}
-              title={post.title}
-              author={getAuthorName(post.author)}
-              date={post.createdAt ? format(new Date(post.createdAt), "dd/MM/yyyy") : ""}
-              content={post.content}
-              titleColor="#333"
-            />
-          </Box>
-        ))}
-      </PostGridSidebarLayout>
-    </Box>
+    <BlogCategoryPage
+      title="Sự kiện & Cuộc thi"
+      items={posts}
+      activeMenu="Sự kiện & Cuộc thi"
+      logoSrc={logo}
+      brandName="Mùi Mực"
+      followers="5K người đang theo dõi"
+      facebookUrl="#"
+      menuType="newsGroup"
+      topBanner={
+        topBanner?.imageUrl
+          ? { src: topBanner.imageUrl, alt: topBanner.title }
+          : undefined
+      }
+      sidebarBanners={middleBanners
+        .filter((b) => b.imageUrl)
+        .map((b) => ({
+          src: b.imageUrl!,
+          alt: b.title,
+        }))}
+      currentPage={currentPage}
+      totalPages={totalPages}
+      onPageChange={setCurrentPage}
+    />
   );
-};
-
-export default Events;
+}

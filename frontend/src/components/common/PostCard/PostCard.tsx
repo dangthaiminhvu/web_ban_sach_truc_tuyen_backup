@@ -8,6 +8,7 @@ import {
 } from "@mui/material";
 import HoverCardContainer from "../HoverCardContainer/HoverCardContainer";
 import { Calendar } from "lucide-react";
+import { Link } from "react-router-dom";
 
 /**
  * PostCard Component
@@ -52,6 +53,7 @@ import { Calendar } from "lucide-react";
  */
 
 interface PostCardProps {
+  slug?: string;
   imageUrl?: string;
   title?: string;
   author?: string;
@@ -71,6 +73,7 @@ interface PostCardProps {
 }
 
 const PostCard: React.FC<PostCardProps> = ({
+  slug,
   imageUrl = "https://via.placeholder.com/300x200?text=Default+Image",
   title = "(không có)",
   author = "(không có)",
@@ -114,119 +117,121 @@ const PostCard: React.FC<PostCardProps> = ({
       hoverDuration={hoverDuration}
       hoverEasing={hoverEasing}
     >
-      <Card
-        sx={{
-          width: "100%",
-          maxWidth: "100%",
-          borderRadius: 0,
-          boxShadow: "none",
-        }}
-      >
-        <CardContent
+      <Link to={`/article/${slug}`} style={{ textDecoration: "none" }}>
+        <Card
           sx={{
-            padding: "8px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
+            width: "100%",
+            maxWidth: "100%",
+            borderRadius: 0,
+            boxShadow: "none",
           }}
         >
-          <CardMedia
-            component="img"
-            image={imageUrl}
-            alt={title}
+          <CardContent
             sx={{
-              width: "100%",
-              height: "auto",
-              objectFit: "cover",
-              aspectRatio: "3/2",
-              backgroundColor: "#f0f0f0",
-            }}
-          />
-
-          <Typography
-            variant="h6"
-            sx={{
-              fontWeight: "bold",
-              lineHeight: 1.2,
-              minHeight: "calc(1.2em * 2)",
-              color: actualTitleColor,
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {title}
-          </Typography>
-
-          <Typography
-            variant="body2"
-            sx={{
-              fontStyle: "italic",
-              color: actualAuthorColor,
-              minHeight: "1.5em",
-              lineHeight: 1.5,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            Đăng bởi: {author}
-          </Typography>
-
-          <Box
-            sx={{
-              width: "100%",
-              height: "1px",
-              backgroundColor: actualDividerColor,
-              my: 1,
-            }}
-          />
-
-          <Box
-            sx={{
-              color: actualContentColor,
-              display: "-webkit-box",
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              lineHeight: 1.4,
-              minHeight: `calc(1.4em * 3)`,
-              "& *": {
-                fontSize: "0.95rem !important",
-                lineHeight: "1.4 !important",
-                color: actualContentColor + " !important",
-                fontWeight: "normal !important",
-                fontStyle: "normal !important",
-                textDecoration: "none !important",
-                textTransform: "none !important",
-                margin: 0,
-                padding: 0,
-              },
-              "& img": {
-                display: "none !important",
-              },
-            }}
-            dangerouslySetInnerHTML={{ __html: sanitizedContent }}
-          />
-
-          <Box
-            sx={{
+              padding: "8px",
               display: "flex",
-              alignItems: "center",
-              gap: "4px",
-              marginTop: "auto",
+              flexDirection: "column",
+              gap: "8px",
             }}
           >
-            <Calendar strokeWidth={1} size={16} color={actualDateColor} />
-            <Typography variant="caption" sx={{ color: actualDateColor }}>
-              {date}
+            <CardMedia
+              component="img"
+              image={imageUrl}
+              alt={title}
+              sx={{
+                width: "100%",
+                height: "auto",
+                objectFit: "cover",
+                aspectRatio: "3/2",
+                backgroundColor: "#f0f0f0",
+              }}
+            />
+
+            <Typography
+              variant="h6"
+              sx={{
+                fontWeight: "bold",
+                lineHeight: 1.2,
+                minHeight: "calc(1.2em * 2)",
+                color: actualTitleColor,
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {title}
             </Typography>
-          </Box>
-        </CardContent>
-      </Card>
+
+            <Typography
+              variant="body2"
+              sx={{
+                fontStyle: "italic",
+                color: actualAuthorColor,
+                minHeight: "1.5em",
+                lineHeight: 1.5,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              Đăng bởi: {author}
+            </Typography>
+
+            <Box
+              sx={{
+                width: "100%",
+                height: "1px",
+                backgroundColor: actualDividerColor,
+                my: 1,
+              }}
+            />
+
+            <Box
+              sx={{
+                color: actualContentColor,
+                display: "-webkit-box",
+                WebkitLineClamp: 3,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                lineHeight: 1.4,
+                minHeight: `calc(1.4em * 3)`,
+                "& *": {
+                  fontSize: "0.95rem !important",
+                  lineHeight: "1.4 !important",
+                  color: actualContentColor + " !important",
+                  fontWeight: "normal !important",
+                  fontStyle: "normal !important",
+                  textDecoration: "none !important",
+                  textTransform: "none !important",
+                  margin: 0,
+                  padding: 0,
+                },
+                "& img": {
+                  display: "none !important",
+                },
+              }}
+              dangerouslySetInnerHTML={{ __html: sanitizedContent }}
+            />
+
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: "4px",
+                marginTop: "auto",
+              }}
+            >
+              <Calendar strokeWidth={1} size={16} color={actualDateColor} />
+              <Typography variant="caption" sx={{ color: actualDateColor }}>
+                {date}
+              </Typography>
+            </Box>
+          </CardContent>
+        </Card>
+      </Link>
     </HoverCardContainer>
   );
 };

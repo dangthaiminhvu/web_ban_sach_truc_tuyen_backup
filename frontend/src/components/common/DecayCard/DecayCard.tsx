@@ -10,8 +10,8 @@ interface DecayCardProps {
 }
 
 const DecayCard: React.FC<DecayCardProps> = ({
-  width = 300,
-  height = 400,
+  width = 400,
+  height = 500,
   image = "https://picsum.photos/300/400?grayscale",
   children,
 }) => {
