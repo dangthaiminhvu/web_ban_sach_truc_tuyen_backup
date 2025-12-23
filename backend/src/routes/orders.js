@@ -930,6 +930,23 @@ router.put(
 
       await order.save({ session });
 
+      await session.commitTransaction();
+      session.endSession();
+
+      // PHÁT TÍN HIỆU REALTIME CHO DASHBOARD
+      if (global.io) {
+        global.io.emit("order_status_updated", {
+          orderId: order._id,
+          newStatus: newStatus,
+        });
+      }
+
+      res.json({
+        success: true,
+        message: `Đã cập nhật sang ${newStatus}`,
+        order,
+      });
+
       // Commit Transaction
       await session.commitTransaction();
       session.endSession();

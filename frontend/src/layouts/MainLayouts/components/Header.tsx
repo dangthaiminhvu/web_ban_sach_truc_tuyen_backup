@@ -760,8 +760,10 @@ export default function Header(): JSX.Element {
                 component={Link}
                 to="/coupons"
                 color="inherit"
+                endIcon={<ArrowDropDown />}
                 sx={navButtonSx}
                 onMouseEnter={(e) => handleOpenMenuHover(e, "coupons")}
+                onMouseLeave={() => handleCloseMenuDelayed()}
               >
                 Mã giảm giá
               </Button>

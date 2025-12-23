@@ -28,6 +28,14 @@ export interface TopProduct {
   soldCount: number;
 }
 
+export interface OrderStatusDistribution {
+  PENDING: number;
+  PAID: number;
+  SHIPPED: number;
+  COMPLETED: number;
+  CANCELED: number;
+}
+
 export const dashboardService = {
   /**
    * Lấy số liệu thống kê tổng quan (KPI)
@@ -87,25 +95,32 @@ export const dashboardService = {
   },
 
   /**
-   * Lấy top 5 sách bán chạy nhất
+   * Lấy phân bổ trạng thái đơn hàng cho biểu đồ tròn
    */
-  getTopProducts: async (): Promise<{
+  getOrderStatusDistribution: async (filter?: {
+    from?: string;
+    to?: string;
+  }): Promise<{
     success: boolean;
-    data: TopProduct[];
+    data: OrderStatusDistribution | null;
     message?: string;
   }> => {
     try {
-      const res = await AppConfig.api.get(
-        `${AppConfig.routes.dashboards}/top-products`
-      );
-
+      let url = `${AppConfig.routes.dashboards}/order-status-distribution`;
+      if (filter) {
+        const params = new URLSearchParams();
+        if (filter.from) params.append("from", filter.from);
+        if (filter.to) params.append("to", filter.to);
+        url += `?${params.toString()}`;
+      }
+      const res = await AppConfig.api.get(url);
       return {
         success: res.data?.success ?? true,
-        data: Array.isArray(res.data?.data) ? res.data.data : [],
+        data: res.data?.data || null,
         message: res.data?.message,
       };
     } catch (error: any) {
-      return { success: false, data: [], message: error.message };
+      return { success: false, data: null, message: error.message };
     }
   },
 };

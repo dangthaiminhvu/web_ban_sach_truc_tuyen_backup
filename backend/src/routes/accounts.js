@@ -9,7 +9,7 @@ const router = express.Router();
 
 /**
  * @route   GET /api/accounts
- * @desc    Lấy danh sách tất cả tài khoản
+ * @desc    Lấy danh sách tất cả tài khoản (Hỗ trợ tìm kiếm & lọc theo địa chỉ/SĐT mới)
  */
 router.get(
   "/",
@@ -35,20 +35,12 @@ router.get(
       const page = parseInt(req.query.page) || 0;
       const pageSize = parseInt(req.query.pageSize) || 10;
 
-      const lookupStages = [
-        {
-          $lookup: {
-            from: "roles",
-            localField: "role",
-            foreignField: "_id",
-            as: "role",
-          },
-        },
-        { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
-      ];
-
+      // 1. Khởi tạo matchStage và filters mảng
       const matchStage = {};
+      const filters = [];
 
+      // 2. Logic tìm kiếm tổng quát (Search bar)
+      // Tìm trong bảng Account và trong mảng addresses (sau khi lookup)
       if (search) {
         matchStage.$or = [
           { username: { $regex: search, $options: "i" } },
@@ -56,11 +48,13 @@ router.get(
           { firstName: { $regex: search, $options: "i" } },
           { lastName: { $regex: search, $options: "i" } },
           { phone: { $regex: search, $options: "i" } },
-          { address: { $regex: search, $options: "i" } }, // Note: Address thường không regex search tốt nếu data lớn, nhưng tạm ok
+          { "addresses.phone": { $regex: search, $options: "i" } },
+          { "addresses.address": { $regex: search, $options: "i" } },
+          { "addresses.recipientName": { $regex: search, $options: "i" } },
         ];
       }
 
-      const filters = [];
+      // 3. Logic lọc chi tiết (Filter Drawer)
       if (username)
         filters.push({ username: { $regex: username, $options: "i" } });
       if (email) filters.push({ email: { $regex: email, $options: "i" } });
@@ -68,18 +62,32 @@ router.get(
         filters.push({ firstName: { $regex: firstName, $options: "i" } });
       if (lastName)
         filters.push({ lastName: { $regex: lastName, $options: "i" } });
-      if (phone) filters.push({ phone: { $regex: phone, $options: "i" } });
+
+      // Lọc theo thông tin trong bảng địa chỉ
+      if (phone) {
+        filters.push({
+          $or: [
+            { phone: { $regex: phone, $options: "i" } }, // Khớp SĐT chính
+            { "addresses.phone": { $regex: phone, $options: "i" } }, // Hoặc khớp bất kỳ SĐT nhận hàng nào
+          ],
+        });
+      }
       if (address)
-        filters.push({ address: { $regex: address, $options: "i" } });
+        filters.push({
+          "addresses.address": { $regex: address, $options: "i" },
+        });
+
       if (gender) filters.push({ gender });
       if (isVerified !== undefined)
         filters.push({ isVerified: isVerified === "true" });
+
       if (dateOfBirthFrom || dateOfBirthTo) {
         const dobFilter = {};
         if (dateOfBirthFrom) dobFilter.$gte = new Date(dateOfBirthFrom);
         if (dateOfBirthTo) dobFilter.$lte = new Date(dateOfBirthTo);
         filters.push({ dateOfBirth: dobFilter });
       }
+
       if (roleName)
         filters.push({ "role.name": { $regex: roleName, $options: "i" } });
 
@@ -90,47 +98,68 @@ router.get(
         matchStage.status = { $ne: "DELETED" };
       }
 
+      // Gộp filters vào matchStage
       if (filters.length > 0) {
         if (matchStage.$or) {
           matchStage.$and = [{ $or: matchStage.$or }, ...filters];
           delete matchStage.$or;
         } else {
-          matchStage.$and = filters;
+          Object.assign(matchStage, { $and: filters });
         }
       }
 
-      // --- Aggregate query  ---
+      // 4. Thực thi Aggregate Pipeline
       const result = await Account.aggregate([
-        ...lookupStages,
+        // Lookup Role trước
+        {
+          $lookup: {
+            from: "roles",
+            localField: "role",
+            foreignField: "_id",
+            as: "role",
+          },
+        },
+        { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
+
+        // Lookup Address lên đầu để matchStage có thể lọc được SĐT/Địa chỉ
+        {
+          $lookup: {
+            from: "addresses",
+            localField: "_id",
+            foreignField: "accountId",
+            as: "addresses",
+          },
+        },
+
+        // Áp dụng bộ lọc
         { $match: matchStage },
         { $sort: { createdAt: -1 } },
+
+        // Phân trang và bổ sung thông tin voucher
         {
           $facet: {
             metadata: [{ $count: "total" }],
             data: [
               { $skip: page * pageSize },
               { $limit: pageSize },
-
               {
                 $lookup: {
                   from: "accountvouchers",
                   localField: "_id",
                   foreignField: "accountId",
-                  as: "vouchers_temp", // Lưu tạm vào field này
+                  as: "vouchers_temp",
                 },
               },
               {
                 $addFields: {
-                  // Đếm số phần tử trong mảng vouchers_temp
                   voucherCount: { $size: "$vouchers_temp" },
                 },
               },
-
               {
                 $project: {
-                  password: 0, // Ẩn mật khẩu
-                  vouchers_temp: 0, // Xóa mảng voucher tạm đi cho nhẹ response
-                  "role.permissions": 0, // ẩn permission cho gọn
+                  password: 0,
+                  vouchers_temp: 0,
+                  "role.permissions": 0,
                 },
               },
             ],
@@ -146,8 +175,6 @@ router.get(
         pageSize,
         total,
         totalPages: Math.ceil(total / pageSize),
-        // Vì ta đã project password: 0 ở trong pipeline rồi,
-        // nên result trả về đã sạch, không cần map xóa tay nữa
         data: result[0].data,
       });
     } catch (err) {
@@ -168,13 +195,12 @@ router.get("/list-filter", async (req, res) => {
 
 /**
  * @route   GET /api/accounts/trash/deleted
- * @desc    Lấy danh sách tài khoản đã bị xóa mềm (status = DELETED)
- * @access  Admin only
+ * @desc    Lấy danh sách tài khoản đã xóa (Hỗ trợ tìm kiếm & lọc địa chỉ/SĐT)
  */
 router.get(
   "/trash/deleted",
   verifyToken,
-  checkPermission("accounts", "read"),
+  checkPermission("accounts", "delete"),
   async (req, res) => {
     try {
       const {
@@ -192,34 +218,25 @@ router.get(
       const page = parseInt(req.query.page) || 0;
       const pageSize = parseInt(req.query.pageSize) || 10;
 
-      // 1. Lookup Role
-      const lookupStages = [
-        {
-          $lookup: {
-            from: "roles",
-            localField: "role",
-            foreignField: "_id",
-            as: "role",
-          },
-        },
-        { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
-      ];
-
-      // 2. Match Stage: BẮT BUỘC PHẢI LÀ STATUS 'DELETED'
+      // 1. Khởi tạo matchStage (Bắt buộc DELETED) và mảng filters
       const matchStage = { status: "DELETED" };
+      const filters = [];
 
-      // 3. Xử lý Search & Filter (Copy logic từ API get chính, nhưng bỏ phần filter status)
+      // 2. Logic tìm kiếm tổng quát (Search bar) - Quét cả bảng Account và mảng Addresses
       if (search) {
         matchStage.$or = [
           { username: { $regex: search, $options: "i" } },
           { email: { $regex: search, $options: "i" } },
           { firstName: { $regex: search, $options: "i" } },
           { lastName: { $regex: search, $options: "i" } },
-          { phone: { $regex: search, $options: "i" } },
+          { phone: { $regex: search, $options: "i" } }, // SĐT chính
+          { "addresses.phone": { $regex: search, $options: "i" } }, // SĐT nhận hàng
+          { "addresses.address": { $regex: search, $options: "i" } },
+          { "addresses.recipientName": { $regex: search, $options: "i" } },
         ];
       }
 
-      const filters = [];
+      // 3. Logic lọc chi tiết
       if (username)
         filters.push({ username: { $regex: username, $options: "i" } });
       if (email) filters.push({ email: { $regex: email, $options: "i" } });
@@ -227,14 +244,28 @@ router.get(
         filters.push({ firstName: { $regex: firstName, $options: "i" } });
       if (lastName)
         filters.push({ lastName: { $regex: lastName, $options: "i" } });
-      if (phone) filters.push({ phone: { $regex: phone, $options: "i" } });
+
+      // Lọc kép cho SĐT (Chính hoặc Phụ)
+      if (phone) {
+        filters.push({
+          $or: [
+            { phone: { $regex: phone, $options: "i" } },
+            { "addresses.phone": { $regex: phone, $options: "i" } },
+          ],
+        });
+      }
+
+      // Lọc địa chỉ
       if (address)
-        filters.push({ address: { $regex: address, $options: "i" } });
+        filters.push({
+          "addresses.address": { $regex: address, $options: "i" },
+        });
+
       if (gender) filters.push({ gender });
       if (roleName)
         filters.push({ "role.name": { $regex: roleName, $options: "i" } });
 
-      // Merge filters vào matchStage
+      // Gộp filters vào matchStage
       if (filters.length > 0) {
         if (matchStage.$or) {
           matchStage.$and = [{ $or: matchStage.$or }, ...filters];
@@ -244,15 +275,44 @@ router.get(
         }
       }
 
-      // 4. Query
+      // 4. Aggregate Query
       const result = await Account.aggregate([
-        ...lookupStages,
+        // Lookup Role
+        {
+          $lookup: {
+            from: "roles",
+            localField: "role",
+            foreignField: "_id",
+            as: "role",
+          },
+        },
+        { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
+
+        // Lookup Addresses (Phải đưa lên trước $match để lọc được SĐT/Địa chỉ)
+        {
+          $lookup: {
+            from: "addresses",
+            localField: "_id",
+            foreignField: "accountId",
+            as: "addresses",
+          },
+        },
+
         { $match: matchStage },
-        { $sort: { updatedAt: -1 } },
+        { $sort: { updatedAt: -1 } }, // Xóa gần nhất hiện lên đầu
         {
           $facet: {
             metadata: [{ $count: "total" }],
-            data: [{ $skip: page * pageSize }, { $limit: pageSize }],
+            data: [
+              { $skip: page * pageSize },
+              { $limit: pageSize },
+              {
+                $project: {
+                  password: 0, // Ẩn mật khẩu ngay trong query để nhẹ dữ liệu
+                  "role.permissions": 0,
+                },
+              },
+            ],
           },
         },
       ]);
@@ -262,10 +322,7 @@ router.get(
       res.status(200).json({
         success: true,
         totalCount: total,
-        data: result[0].data.map((a) => {
-          const { password, ...rest } = a;
-          return rest;
-        }),
+        data: result[0].data, // Data đã sạch nhờ $project ở trên
       });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });

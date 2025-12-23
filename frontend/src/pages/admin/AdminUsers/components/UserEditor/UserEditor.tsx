@@ -325,27 +325,45 @@ const UserEditor: React.FC = () => {
         throw new Error(userRes?.message || "Thao tác thất bại");
       }
 
-      // --- 3. XỬ LÝ CẤP VOUCHER (ĐÃ SỬA ĐỔI) ---
-      let voucherSuccessCount = 0;
+      // --- 3. XỬ LÝ CẤP VOUCHER---
       if (selectedVouchers.length > 0 && userId) {
-        // Dùng Promise.all để đảm bảo tất cả request chạy xong
         const results = await Promise.all(
-          selectedVouchers.map((voucher) =>
-            accountVoucherService.giveToUser(userId!, voucher._id)
+          selectedVouchers.map((v) =>
+            accountVoucherService.giveToUser(userId!, v._id)
           )
         );
 
-        // Đếm số lượng thành công (nếu service trả về success: true)
-        voucherSuccessCount = results.filter((r: any) => r.success).length;
-      }
+        const successCount = results.filter((r: any) => r.success).length;
+        const failCount = selectedVouchers.length - successCount;
 
-      notification.showModal(
-        "success",
-        "Thành công!",
-        isEditMode
-          ? `Cập nhật tài khoản thành công. Đã thêm ${voucherSuccessCount} voucher.`
-          : "Tạo tài khoản và cấp voucher thành công."
-      );
+        if (failCount > 0) {
+          notification.showModal(
+            "warning",
+            "Hoàn tất một phần",
+            `Đã lưu user. Cấp thành công ${successCount} voucher, thất bại ${failCount} (có thể do user đã sở hữu).`
+          );
+        } else {
+          notification.showModal(
+            "success",
+            "Thành công!",
+            isEditMode
+              ? `Cập nhật thành công và đã cấp thêm ${successCount} voucher.`
+              : "Tạo tài khoản và cấp voucher thành công."
+          );
+        }
+
+        // Reset ô nhập voucher về rỗng sau khi cấp thành công
+        setSelectedVouchers([]);
+      } else {
+        // Trường hợp không chọn voucher nào
+        notification.showModal(
+          "success",
+          "Thành công",
+          isEditMode
+            ? "Cập nhật tài khoản thành công"
+            : "Tạo tài khoản thành công"
+        );
+      }
 
       // --- 4. CẬP NHẬT LẠI GIAO DIỆN (QUAN TRỌNG) ---
 
@@ -601,20 +619,29 @@ const UserEditor: React.FC = () => {
                               key={item._id}
                               variant="outlined"
                               sx={{
-                                p: 1,
+                                p: 1.5,
                                 display: "flex",
                                 justifyContent: "space-between",
                                 alignItems: "center",
-                                bgcolor: item.isUsed ? "#f5f5f5" : "white",
+                                bgcolor: item.isUsedUp ? "#fdfdfd" : "#f0fff4", // Xanh nhạt cho cái chưa dùng
+                                borderColor: item.isUsedUp
+                                  ? "#e0e0e0"
+                                  : "#c6f6d5",
                                 transition: "0.2s",
-                                "&:hover": { bgcolor: "#f9f9f9" },
+                                "&:hover": {
+                                  boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
+                                },
                               }}
                             >
                               <Box sx={{ overflow: "hidden" }}>
                                 <Typography
                                   variant="body2"
                                   fontWeight="bold"
-                                  noWrap
+                                  color={
+                                    item.isUsedUp
+                                      ? "text.secondary"
+                                      : "success.dark"
+                                  }
                                 >
                                   {item.voucher?.code || "Mã lỗi"}
                                 </Typography>
@@ -626,17 +653,34 @@ const UserEditor: React.FC = () => {
                                 >
                                   {item.voucher?.name}
                                 </Typography>
-                                <Typography
-                                  variant="caption"
-                                  color={
-                                    item.isUsed
-                                      ? "text.disabled"
-                                      : "success.main"
-                                  }
-                                  fontWeight={500}
+                                <Box
+                                  display="flex"
+                                  alignItems="center"
+                                  mt={0.5}
                                 >
-                                  {item.isUsed ? "Đã dùng" : "Chưa dùng"}
-                                </Typography>
+                                  <Box
+                                    sx={{
+                                      width: 8,
+                                      height: 8,
+                                      borderRadius: "50%",
+                                      bgcolor: item.isUsedUp
+                                        ? "text.disabled"
+                                        : "success.main",
+                                      mr: 1,
+                                    }}
+                                  />
+                                  <Typography
+                                    variant="caption"
+                                    sx={{
+                                      fontWeight: 600,
+                                      color: item.isUsedUp
+                                        ? "text.disabled"
+                                        : "success.main",
+                                    }}
+                                  >
+                                    {item.isUsedUp ? "Đã dùng hết" : "Khả dụng"}
+                                  </Typography>
+                                </Box>
                               </Box>
                               <IconButton
                                 size="small"
@@ -645,7 +689,6 @@ const UserEditor: React.FC = () => {
                                   handleRemoveExistingVoucher(item._id)
                                 }
                                 disabled={loading}
-                                title="Thu hồi voucher"
                               >
                                 <Delete fontSize="small" />
                               </IconButton>

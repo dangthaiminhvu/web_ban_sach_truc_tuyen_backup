@@ -235,18 +235,22 @@ router.post(
         data: newAccountVoucher,
       });
 
-      // Log hành động Admin
-      await logService.info(
-        `Quản trị viên ${req.user.username} đã cấp voucher ${voucher.code} cho user ID ${userId}`,
-        req.user._id,
-        { targetUser: userId, voucherId: voucher._id }
-      );
+      try {
+        await logService.info(
+          `Quản trị viên ${req.user?.username || "Admin"} đã cấp voucher ${
+            voucher.code
+          } cho user ID ${userId}`,
+          req.user?._id,
+          { targetUser: userId, voucherId: voucher._id }
+        );
+      } catch (logErr) {
+        console.error("Lỗi LogService:", logErr.message);
+      }
     } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-      await logService.error(`Lỗi khi cấp voucher cho user`, req.user?._id, {
-        error: err.message,
-        body: req.body,
-      });
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, message: err.message });
+      }
+      console.error(`Lỗi hệ thống: ${err.message}`);
     }
   }
 );

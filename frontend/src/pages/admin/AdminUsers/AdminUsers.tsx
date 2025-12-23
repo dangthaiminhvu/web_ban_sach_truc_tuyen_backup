@@ -10,6 +10,7 @@ import {
   TextField,
   Drawer,
   Divider,
+  Tooltip,
 } from "@mui/material";
 import type { Account } from "../../../types/Account";
 import { accountService } from "../../../services/accountService";
@@ -35,6 +36,7 @@ import { roleService } from "../../../services/roleService";
 import { useNotification } from "../../../components/common/NotificationModal/NotificationProvider";
 import useDebounce from "../../../hooks/useDebounce";
 import { useNavigate } from "react-router-dom";
+
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -113,7 +115,6 @@ const AdminUsers: React.FC = () => {
         phone: debouncedPhone || undefined,
         address: debouncedAddress || undefined,
         roleName: debouncedRole || undefined,
-
         gender: genderFilter || undefined,
         status: statusFilter || undefined,
         isVerified:
@@ -239,14 +240,17 @@ const AdminUsers: React.FC = () => {
       filters.push({ key: "username", label: `User: ${usernameFilter}` });
     if (emailFilter)
       filters.push({ key: "email", label: `Email: ${emailFilter}` });
-    if (phoneFilter)
-      filters.push({ key: "phone", label: `Phone: ${phoneFilter}` });
     if (firstNameFilter)
       filters.push({ key: "firstName", label: `Tên: ${firstNameFilter}` });
     if (lastNameFilter)
       filters.push({ key: "lastName", label: `Họ: ${lastNameFilter}` });
+    if (phoneFilter)
+      filters.push({ key: "phone", label: `SĐT (Tất cả): ${phoneFilter}` });
     if (addressFilter)
-      filters.push({ key: "address", label: `Địa chỉ: ${addressFilter}` });
+      filters.push({
+        key: "address",
+        label: `Địa chỉ liên quan: ${addressFilter}`,
+      });
     if (genderFilter)
       filters.push({ key: "gender", label: `Giới tính: ${genderFilter}` });
     if (roleFilter)
@@ -335,8 +339,134 @@ const AdminUsers: React.FC = () => {
           `${params.row.firstName || ""} ${params.row.lastName || ""}`,
       },
       { id: "email", label: "Email", flex: 1 },
-      { id: "phone", label: "Số điện thoại", flex: 1 },
-      { id: "address", label: "Địa chỉ", flex: 1 },
+      {
+        id: "phone",
+        label: "Số điện thoại",
+        flex: 2,
+        renderCell: (params: any) => {
+          const mainPhone = params.row.phone; // SĐT tài khoản
+          const addresses = params.row.addresses || [];
+          const defaultAddr = addresses.find((a: any) => a.isDefault);
+          const shippingPhone = defaultAddr?.phone;
+
+          return (
+            <Box sx={{ display: "flex", flexDirection: "column", py: 1 }}>
+              {/* Hiển thị SĐT chính */}
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <Typography variant="body2" fontWeight={600}>
+                  {mainPhone || ""}
+                </Typography>
+                <Chip
+                  label="Chính"
+                  size="small"
+                  sx={{ height: 16, fontSize: "0.6rem", bgcolor: "grey.200" }}
+                />
+              </Box>
+
+              {/* Nếu có SĐT nhận hàng mặc định và nó KHÁC SĐT chính thì mới hiện thêm */}
+              {shippingPhone && shippingPhone !== mainPhone && (
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.5,
+                    mt: 0.5,
+                  }}
+                >
+                  <Typography variant="caption" color="text.secondary">
+                    {shippingPhone}
+                  </Typography>
+                  <Chip
+                    label="Giao hàng"
+                    color="success"
+                    variant="outlined"
+                    size="small"
+                    sx={{ height: 16, fontSize: "0.55rem" }}
+                  />
+                </Box>
+              )}
+            </Box>
+          );
+        },
+      },
+      {
+        id: "address",
+        label: "Địa chỉ (Mặc định)",
+        flex: 2,
+        renderCell: (params: any) => {
+          const addresses = params.row.addresses || [];
+
+          if (addresses.length === 0) {
+            return (
+              <Typography variant="caption" color="text.disabled">
+                Chưa có địa chỉ
+              </Typography>
+            );
+          }
+
+          const defaultAddr =
+            addresses.find((a: any) => a.isDefault) || addresses[0];
+
+          return (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Tooltip
+                arrow
+                title={
+                  <Box p={0.5}>
+                    <Typography
+                      variant="caption"
+                      fontWeight="bold"
+                      display="block"
+                      mb={0.5}
+                    >
+                      Tất cả địa chỉ ({addresses.length}):
+                    </Typography>
+                    {addresses.map((a: any, idx: number) => (
+                      <Typography
+                        key={a._id}
+                        variant="caption"
+                        display="block"
+                        sx={{
+                          borderBottom:
+                            idx !== addresses.length - 1
+                              ? "1px solid rgba(255,255,255,0.2)"
+                              : "none",
+                          py: 0.5,
+                        }}
+                      >
+                        - {a.address} ({a.phone}){" "}
+                        {a.isDefault ? "[Mặc định]" : ""}
+                      </Typography>
+                    ))}
+                  </Box>
+                }
+              >
+                <Typography
+                  variant="body2"
+                  noWrap
+                  sx={{ maxWidth: 250, cursor: "help" }}
+                >
+                  {defaultAddr.address}
+                </Typography>
+              </Tooltip>
+              {addresses.length > 1 && (
+                <Chip
+                  label={`+${addresses.length - 1}`}
+                  size="small"
+                  variant="outlined"
+                  sx={{
+                    height: 20,
+                    fontSize: "0.65rem",
+                    bgcolor: "primary.50",
+                    borderColor: "primary.200",
+                    color: "primary.700",
+                  }}
+                />
+              )}
+            </Box>
+          );
+        },
+      },
       {
         id: "gender",
         label: "Giới tính",

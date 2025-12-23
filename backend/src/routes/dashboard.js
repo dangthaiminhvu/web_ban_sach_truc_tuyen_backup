@@ -167,23 +167,56 @@ router.get(
 );
 
 /**
- * @route   GET /api/dashboard/top-products
- * @desc    Top 5 sách bán chạy nhất (Dựa trên soldCount có sẵn trong Book)
+ * @route   GET /api/dashboard/order-status-distribution
+ * @desc    Lấy phân bổ trạng thái đơn hàng cho biểu đồ tròn (Pie Chart)
+ * @access  Private
  */
 router.get(
-  "/top-products",
+  "/order-status-distribution",
   verifyToken,
   checkPermission("admin_panel", "read"),
   async (req, res) => {
     try {
-      // Vì bảng Book đã có field soldCount, query này cực nhanh
-      const topBooks = await Book.find({ soldCount: { $gt: 0 } }) // Chỉ lấy sách đã bán được
-        .sort({ soldCount: -1 }) // Giảm dần
-        .limit(5)
-        .select("title coverImageUrl soldCount price quantity") // Chỉ lấy field cần hiển thị
-        .lean();
+      const { from, to } = req.query;
 
-      res.json({ success: true, data: topBooks });
+      // Xây dựng bộ lọc thời gian
+      const matchStage = { isDeleted: { $ne: true } };
+
+      if (from || to) {
+        matchStage.createdAt = {};
+        if (from) matchStage.createdAt.$gte = new Date(from);
+        if (to) {
+          const toDate = new Date(to);
+          toDate.setHours(23, 59, 59, 999);
+          matchStage.createdAt.$lte = toDate;
+        }
+      }
+
+      const distribution = await Order.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
+      ]);
+
+      const formattedData = distribution.reduce((acc, curr) => {
+        acc[curr._id] = curr.count;
+        return acc;
+      }, {});
+
+      res.json({
+        success: true,
+        data: {
+          PENDING: formattedData.PENDING || 0,
+          PAID: formattedData.PAID || 0,
+          SHIPPED: formattedData.SHIPPED || 0,
+          COMPLETED: formattedData.COMPLETED || 0,
+          CANCELED: formattedData.CANCELED || 0,
+        },
+      });
     } catch (err) {
       res.status(500).json({ success: false, message: err.message });
     }
