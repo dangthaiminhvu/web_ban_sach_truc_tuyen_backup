@@ -167,23 +167,60 @@ const HomeActions: React.FC = () => {
         </CircleHoverButton>
 
         {/* Nút Giỏ hàng */}
-        <CircleHoverButton
-          component={Link}
-          to="/cart"
-          size={40}
-          sx={{
-            bgcolor: "background.paper",
-            boxShadow: 2,
-            transition: "all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
-            "&:hover": {
-              transform: "scale(1.1) rotate(360deg)",
-              bgcolor: "primary.main",
-              "& svg": { color: "#fff" },
-            },
-          }}
+        {/* Nút Giỏ hàng */}
+        <Tooltip
+          title="Giỏ hàng"
+          placement="left"
+          arrow
+          TransitionComponent={Zoom}
         >
-          <ShoppingCartCheckout sx={{ fontSize: 22 }} />
-        </CircleHoverButton>
+          <span style={{ display: "inline-block" }}>
+            <CircleHoverButton
+              component={Link}
+              to="/cart"
+              size={40}
+              sx={{
+                bgcolor: "background.paper",
+                boxShadow: 2,
+                position: "relative",
+                overflow: "visible",
+                // Đảm bảo có transition cho transform
+                transition:
+                  "transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.3s ease !important",
+                display: "flex !important",
+                justifyContent: "center",
+                alignItems: "center",
+
+                "&:hover": {
+                  // Ép thực hiện xoay và phóng to
+                  transform: "scale(1.1) rotate(360deg) !important",
+                  bgcolor: "primary.main",
+                  "& svg": {
+                    color: "#fff !important",
+                    transition: "color 0.3s ease",
+                  },
+
+                  // Vòng pulse
+                  "&::before": {
+                    content: '""',
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    height: "100%",
+                    borderRadius: "50%",
+                    border: "2px solid",
+                    borderColor: "primary.main",
+                    animation: `${pulseRing} 1s cubic-bezier(0.215, 0.61, 0.355, 1) infinite`,
+                    pointerEvents: "none", // Tránh việc vòng này cản trở click
+                  },
+                },
+              }}
+            >
+              <ShoppingCartCheckout sx={{ fontSize: 22 }} />
+            </CircleHoverButton>
+          </span>
+        </Tooltip>
 
         <Box
           sx={{ height: isOpen ? DISTANCE : 0, transition: "height 0.4s ease" }}
@@ -316,7 +353,7 @@ const HomeActions: React.FC = () => {
               bgcolor: "background.paper",
               boxShadow: 24,
               p: 4,
-              borderRadius: 4,
+              borderRadius: 1,
               textAlign: "center",
               outline: "none",
             }}
@@ -327,7 +364,7 @@ const HomeActions: React.FC = () => {
             <Box
               component="img"
               src={qrModal.image}
-              sx={{ width: "100%", borderRadius: 2, mb: 2 }}
+              sx={{ width: "100%", borderRadius: 1, mb: 2 }}
             />
             <Typography variant="body2" color="text.secondary">
               Sử dụng ứng dụng để quét mã.

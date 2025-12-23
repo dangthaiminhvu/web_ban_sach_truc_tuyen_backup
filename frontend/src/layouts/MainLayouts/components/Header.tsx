@@ -25,19 +25,37 @@ import {
   ArrowDropDown,
   KeyboardArrowRight,
   ShoppingCartCheckoutOutlined,
+  NotificationsActive,
 } from "@mui/icons-material";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef, type JSX } from "react";
 import Logo from "../../../components/common/Logo/Logo";
 import SearchBar from "../../../components/common/SearchBar/SearchBar";
 import { ShieldIcon } from "lucide-react";
-import { authService } from "../../../services/authService";
 import { usePermissions } from "../../../hooks/usePermissions";
 import {
   bookTypeService,
   type BookTypeTree,
 } from "../../../services/bookTypeService";
 import { useCart } from "../../../contexts/CartContext";
+
+import { keyframes } from "@mui/material";
+import { orderService } from "../../../services/orderService";
+import { toast } from "react-toastify";
+import { useSocket } from "../../../hooks/useSocket";
+import { playNotificationSound } from "../../../utils/audioPlayer";
+import socketService from "../../../services/socketService";
+
+const ringShake = keyframes`
+  0% { transform: rotate(0); }
+  10% { transform: rotate(15deg); }
+  20% { transform: rotate(-15deg); }
+  30% { transform: rotate(10deg); }
+  40% { transform: rotate(-10deg); }
+  50% { transform: rotate(5deg); }
+  60% { transform: rotate(-5deg); }
+  100% { transform: rotate(0); }
+`;
 
 function buildPaths(
   nodes: BookTypeTree[],
@@ -209,17 +227,137 @@ export default function Header(): JSX.Element {
   const [currentUser, setCurrentUser] = useState(
     storedUser ? JSON.parse(storedUser) : null
   );
+  const [pendingCount, setPendingCount] = useState<number>(0);
+
+  const [hasPendingOrder, setHasPendingOrder] = useState<boolean>(false);
   const [bookTypeTree, setBookTypeTree] = useState<BookTypeTree[]>([]);
   const { cartCount } = useCart();
 
   const { can } = usePermissions(currentUser);
+  const socket = useSocket();
 
   useEffect(() => {
-    authService
-      .getMe()
-      .then((data) => setCurrentUser(data))
-      .catch(() => setCurrentUser(null));
-  }, []);
+    const handleStorageChange = () => {
+      const userStr = localStorage.getItem("user");
+      if (userStr) {
+        const newUser = JSON.parse(userStr);
+        // Chỉ cập nhật nếu user thực sự khác đi
+        if (newUser._id !== currentUser?._id) {
+          setCurrentUser(newUser);
+        }
+      } else {
+        setCurrentUser(null);
+      }
+    };
+
+    // Lắng nghe sự kiện storage (dành cho các tab khác nhau)
+    window.addEventListener("storage", handleStorageChange);
+
+    // Ngoài ra, vì React Router không làm mới trang,
+    // ta nên kiểm tra lại user mỗi khi location thay đổi
+    handleStorageChange();
+
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, [location.pathname]);
+
+  const checkPendingOrders = async () => {
+    // 1. Kiểm tra nếu chưa có currentUser thì không gọi API
+    if (!currentUser || !currentUser.username) return 0;
+
+    try {
+      const res = await orderService.get(0, 1, {
+        status: "PENDING",
+        accountName: currentUser.username,
+      });
+
+      if (res.success) {
+        setHasPendingOrder(res.totalCount > 0);
+        setPendingCount(res.totalCount);
+        return res.totalCount;
+      }
+    } catch (error) {
+      console.error("Lỗi socket/order:", error);
+    }
+    return 0;
+  };
+
+  // Kích hoạt kiểm tra đơn hàng ngay khi người dùng vào trang
+  useEffect(() => {
+    if (currentUser) {
+      checkPendingOrders();
+    }
+  }, [currentUser]); // Chạy lại nếu User thay đổi
+
+  // Lắng nghe Real-time qua Socket và Thông báo hệ thống
+  useEffect(() => {
+    if (!socket) return;
+
+    // 1. Hàm xử lý khi trạng thái đơn hàng thay đổi
+    const handleUpdate = async (data: any) => {
+      // Chỉ xử lý nếu đơn hàng thuộc về user hiện tại
+      if (data.accountName === currentUser?.username) {
+        // Cập nhật lại số lượng để Badge và hiệu ứng rung xuất hiện ngay
+        await checkPendingOrders();
+
+        if (data.status === "PENDING") {
+          playNotificationSound();
+          toast.error("Đơn hàng của bạn đang chờ thanh toán!", {
+            position: "top-right",
+            onClick: () => {
+              window.location.href = "/orders";
+            },
+            icon: (
+              <NotificationsActive sx={{ color: theme.palette.error.main }} />
+            ),
+          });
+        }
+      }
+    };
+
+    // 2. Đăng ký nhận thông báo chung
+    const handleNotification = async (data: any) => {
+      playNotificationSound();
+      toast.info(data.message, {
+        position: "top-right",
+        autoClose: 5000,
+        theme: "light",
+        icon: <NotificationsActive sx={{ color: theme.palette.info.main }} />,
+        onClick: () => {
+          const targetPath = can("admin_panel", "read")
+            ? "/admin/orders"
+            : "/orders";
+          window.location.href = targetPath;
+        },
+      });
+      // Cập nhật lại badge khi có thông báo mới
+      await checkPendingOrders();
+    };
+
+    // Đăng ký listener
+    socket.on("order_status_updated", handleUpdate);
+    socketService.onNotification(handleNotification);
+
+    return () => {
+      socket.off("order_status_updated", handleUpdate);
+      if (typeof socketService.offNotification === "function") {
+        socketService.offNotification();
+      }
+    };
+    // QUAN TRỌNG: Phải có checkPendingOrders trong deps nếu nó dùng các biến bên ngoài
+  }, [socket, currentUser, theme, can]);
+
+  // Nhắc nhở định kỳ mỗi 5 phút (300,000 ms)
+  useEffect(() => {
+    let reminderInterval: number;
+    if (hasPendingOrder) {
+      reminderInterval = window.setInterval(() => {
+        toast.info("Nhắc nhở: Bạn vẫn còn đơn hàng chưa hoàn tất thanh toán.", {
+          position: "top-right",
+        });
+      }, 300000);
+    }
+    return () => clearInterval(reminderInterval);
+  }, [hasPendingOrder]);
 
   useEffect(() => {
     bookTypeService
@@ -298,7 +436,6 @@ export default function Header(): JSX.Element {
     }
   };
 
-  // New: reusable sx để tạo hiệu ứng hover "màu kéo từ dưới lên"
   const navButtonSx = {
     color: "white",
     position: "relative",
@@ -364,7 +501,11 @@ export default function Header(): JSX.Element {
                   sx={{ display: "flex", justifyContent: "center" }}
                 >
                   <Tooltip title="Admin / Manager">
-                    <IconButton color="primary" component={Link} to="/admin">
+                    <IconButton
+                      component={Link}
+                      to="/admin"
+                      sx={{ color: "primary.main" }}
+                    >
                       <ShieldIcon fontSize="medium" />
                     </IconButton>
                   </Tooltip>
@@ -376,33 +517,65 @@ export default function Header(): JSX.Element {
                 sx={{ display: "flex", justifyContent: "center" }}
               >
                 <IconButton color="inherit" component={Link} to="/orders">
-                  <Notifications />
+                  <Badge
+                    max={9}
+                    badgeContent={pendingCount > 0 ? pendingCount : null}
+                    variant={pendingCount > 0 ? "standard" : "dot"}
+                    color="error"
+                    invisible={!hasPendingOrder} // Chỉ hiện khi có đơn hàng Pending
+                    sx={{
+                      "& .MuiBadge-badge": {
+                        fontSize: "0.8rem",
+                        height: 18,
+                        minWidth: 18,
+                        padding: "0 2px",
+
+                        right: 2,
+                        top: 2,
+                      },
+                    }}
+                  >
+                    <Notifications
+                      sx={{
+                        // Rung liên tục nếu có đơn hàng Pending
+                        animation: hasPendingOrder
+                          ? `${ringShake} 0.6s ease-in-out infinite`
+                          : "none",
+                        // Màu sắc nổi bật hơn khi có thông báo
+                        color: hasPendingOrder
+                          ? theme.palette.primary.main
+                          : "inherit",
+                      }}
+                    />
+                  </Badge>
                 </IconButton>
               </Grid>
+
               {/* Giỏ hàng: Badge nhỏ + Căn giữa */}
               <Grid
                 size={0.5}
                 sx={{ display: "flex", justifyContent: "center" }}
               >
-                <IconButton color="inherit" component={Link} to="/cart">
+                <IconButton
+                  component={Link}
+                  to="/cart"
+                  sx={{ color: "primary.main" }}
+                >
                   <Badge
+                    max={9}
                     badgeContent={cartCount}
                     color="error"
-                    // showZero={true} // Bỏ dòng này đi để nếu = 0 thì nó tự ẩn cho gọn
                     sx={{
                       "& .MuiBadge-badge": {
-                        // 1. Chỉnh kích thước nhỏ lại
-                        fontSize: "0.8rem", // Cỡ chữ bé
-                        height: 18, // Chiều cao chấm đỏ
-                        minWidth: 18, // Chiều rộng tối thiểu
-                        padding: "0 2px", // Padding gọn lại
+                        fontSize: "0.8rem",
+                        height: 18,
+                        minWidth: 18,
+                        padding: "0 2px",
 
-                        // 2. Căn giữa bên trên (như yêu cầu cũ)
                         right: "50%",
                         top: -2,
                         transform: "translate(50%, -50%)",
 
-                        // 3. Viền trắng nhỏ xung quanh số cho nổi (tùy chọn)
                         border: `1px solid ${theme.palette.background.paper}`,
                       },
                     }}
@@ -428,15 +601,32 @@ export default function Header(): JSX.Element {
                 >
                   {currentUser ? (
                     <Avatar
-                      // SỬA LỖI: Đổi .avatar thành .avatarUrl (theo đúng dữ liệu bạn gửi)
                       src={currentUser.avatarUrl}
                       alt={currentUser.username}
-                      sx={{ width: 24, height: 24, fontSize: "0.8rem" }}
+                      sx={{
+                        width: 28, // Tăng nhẹ kích thước để nhìn rõ vòng
+                        height: 28,
+                        fontSize: "0.8rem",
+                        // TẠO VÒNG TRÒN Ở ĐÂY
+                        border: `2px solid ${theme.palette.primary.main}`,
+                        padding: "2px", // Tạo khoảng trống giữa vòng và ảnh (nếu muốn)
+                        bgcolor: "transparent",
+                      }}
                     >
                       {currentUser.username?.charAt(0).toUpperCase()}
                     </Avatar>
                   ) : (
-                    <AccountCircle />
+                    <AccountCircle
+                      sx={{
+                        fontSize: 28,
+                        color: theme.palette.primary.main,
+                        // Nếu icon AccountCircle thì thường không cần border vì nó là icon đặc
+                        // Nhưng nếu bạn muốn vòng bao quanh icon luôn:
+                        border: `2px solid ${theme.palette.primary.main}`,
+                        borderRadius: "50%",
+                        p: "1px",
+                      }}
+                    />
                   )}
 
                   {currentUser && (
@@ -445,11 +635,12 @@ export default function Header(): JSX.Element {
                       sx={{
                         fontSize: "0.65rem",
                         lineHeight: 1,
-                        fontWeight: 500,
+                        fontWeight: 600,
                         maxWidth: "80px",
                         whiteSpace: "nowrap",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
+                        color: theme.palette.primary.main,
                       }}
                     >
                       {currentUser.username}
@@ -461,6 +652,7 @@ export default function Header(): JSX.Element {
           </Toolbar>
         </Container>
       </AppBar>
+
       <AppBar
         position="sticky"
         elevation={0}
