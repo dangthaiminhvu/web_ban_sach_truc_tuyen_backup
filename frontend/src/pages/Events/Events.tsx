@@ -84,9 +84,9 @@ export default function Events() {
   ======================= */
   return (
     <BlogCategoryPage
-      title="Sự kiện"
+      title="Sự kiện & Cuộc thi"
       items={posts}
-      activeMenu="Sự kiện"
+      activeMenu="Sự kiện & Cuộc thi"
       logoSrc={logo}
       brandName="Mùi Mực"
       followers="5K người đang theo dõi"
