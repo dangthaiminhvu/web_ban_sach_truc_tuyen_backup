@@ -514,49 +514,50 @@ router.get("/by-type/:slug", async (req, res) => {
 });
 
 /**
- * @route   GET /api/books/by-parent-type/:parentSlug?limit=12
- * @desc    Lấy sách theo loại cha: tìm loại con rồi lấy sách có bookTypeId ∈ childTypeIds
+ * @route   GET /api/books/by-parent-type/:parentSlug
+ * @desc    Lấy sách theo loại: Nếu là cha thì lấy cả con, nếu là con thì lấy chính nó
  */
 router.get("/by-parent-type/:parentSlug", async (req, res) => {
   try {
-    const { parentSlug } = req.params; // Treat as slug
+    const { parentSlug } = req.params;
     const limit = Number(req.query.limit ?? 12);
 
-    const parentType = await BookType.findOne({ slug: parentSlug });
-    if (!parentType)
+    // 1. Tìm thể loại tương ứng với slug (có thể là cha hoặc con)
+    const targetType = await BookType.findOne({ slug: parentSlug });
+    if (!targetType)
       return res
         .status(404)
-        .json({ success: false, message: "Không tìm thấy loại cha" });
+        .json({ success: false, message: "Không tìm thấy loại sách" });
 
-    const childTypes = await BookType.find({ parent: parentType._id })
-      .select("_id name")
+    // 2. Tìm tất cả các loại con thuộc về loại này (nếu targetType là cha)
+    const childTypes = await BookType.find({ parent: targetType._id })
+      .select("_id")
       .lean();
-    const childTypeIds = childTypes.map((t) => t._id);
 
-    if (childTypeIds.length === 0) {
-      return res.status(200).json({
-        success: true,
-        message: "Không có loại con nào thuộc cha này",
-        data: [],
-      });
-    }
+    // 3. Tập hợp ID bao gồm CHÍNH NÓ và CÁC CON của nó
+    const allRelevantIds = [targetType._id, ...childTypes.map((t) => t._id)];
 
-    const books = await Book.find({ bookTypeId: { $in: childTypeIds } })
+    // 4. Tìm sách có bookTypeId nằm trong danh sách ID trên
+    const books = await Book.find({
+      bookTypeId: { $in: allRelevantIds },
+      isDeleted: false, // Đảm bảo không lấy sách trong thùng rác
+    })
       .sort({ createdAt: -1 })
       .limit(limit)
       .populate("authorId", "firstName lastName")
       .populate("publisherId", "name")
       .populate("bookTypeId", "name")
       .lean();
-    return res
-      .status(200)
-      .json({ success: true, count: books.length, data: books });
+
+    return res.status(200).json({
+      success: true,
+      count: books.length,
+      data: books,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
     await logService.error(
-      `Lỗi khi User ${req.user?.username ?? "Guest"} xem sách theo loại cha ${
-        req.params.parentTypeId
-      }`,
+      `Lỗi khi lấy sách theo slug loại: ${req.params.parentSlug}`,
       req.user?._id ?? null,
       { error: err.stack }
     );

@@ -6,14 +6,13 @@ import { bookTypeService } from "../../services/bookTypeService";
 import { bannerService } from "../../services/bannerService";
 
 import type { Book } from "../../types/Book";
-import type { BookType } from "../../types/BookType";
+import type { BookTypeTree } from "../../services/bookTypeService";
 import type { Banner } from "../../types/Banner";
 
-import ProductCarousel from "../../components/common/BookCarousel";
-import ProductShowcase from "../../components/common/BookShowcase/BookShowcase";
+import BookCarousel from "../../components/common/BookCarousel";
+import BookShowcase from "../../components/common/BookShowcase/BookShowcase";
 import BannerCarousel from "../../components/home/BannerCarousel/BannerCarousel";
 import PromoImage from "../../components/common/PromoImage/PromoImage";
-import PostCard from "../../components/common/PostCard/PostCard";
 
 import DefaultBanner from "../../assets/default_banner_image.jpg";
 import BannerSachMoi from "../../assets/BannerSachMoi.jpg";
@@ -24,6 +23,8 @@ import { useSplash } from "../../contexts/SplashContext";
 import BestSellerSection from "../../components/common/BestSellerSection/BestSellerSection";
 import HomeActions from "../../components/home/HomeActions/HomeActions";
 import NewBooksSection from "../../components/common/NewBooksSection/NewBooksSection";
+import ScrollReveal from "../../components/common/ScrollReveal/ScrollReveal";
+import HomePostsSection from "../../components/common/HomePostsSection/HomePostsSection";
 
 const Home = () => {
   const { setHomeLoaded } = useSplash();
@@ -33,17 +34,17 @@ const Home = () => {
 
   // State cho Showcase (Cột trái)
   const [categoryShowcase1, setCategoryShowcase1] = useState<{
-    type: BookType;
+    type: BookTypeTree;
     books: Book[];
   } | null>(null);
   const [categoryShowcase2, setCategoryShowcase2] = useState<{
-    type: BookType;
+    type: BookTypeTree;
     books: Book[];
   } | null>(null);
 
   // State cho Carousel (Cột phải)
   const [carouselGroups, setCarouselGroups] = useState<
-    { type: BookType; books: Book[] }[]
+    { type: BookTypeTree; books: Book[] }[]
   >([]);
 
   const [posts, setPosts] = useState<Post[]>([]);
@@ -84,28 +85,28 @@ const Home = () => {
 
           // Fetch bài viết
           postService
-            .get(0, 4, { type: "BOOK REVIEWS", status: "PUBLISHED" })
+            .get(0, 10, { type: "BOOK REVIEWS", status: "PUBLISHED" })
             .then((res) =>
               setPosts(res?.success && Array.isArray(res.data) ? res.data : [])
             ),
 
           // Fetch các nhóm danh mục (Showcase & Carousel)
-          bookTypeService.getParents().then(async (resTypesParents) => {
-            if (
-              resTypesParents?.success &&
-              Array.isArray(resTypesParents.data)
-            ) {
-              const parentTypes = resTypesParents.data.slice(0, 8);
+          bookTypeService.getTree().then(async (resTree) => {
+            if (resTree?.success && Array.isArray(resTree.data)) {
+              // Lấy 8 nhóm cha đầu tiên từ cây thư mục
+              const parentTypes = resTree.data.slice(0, 8);
+
               const groups = await Promise.all(
-                parentTypes.map(async (t: BookType) => {
+                parentTypes.map(async (t: BookTypeTree) => {
                   const res = await bookService.getByParentType(t.slug, 12);
                   return {
-                    type: t,
+                    type: t, // t ở đây bây giờ đã có sẵn t.children rồi
                     books:
                       res?.success && Array.isArray(res?.data) ? res.data : [],
                   };
                 })
               );
+
               const [firstGroup, secondGroup, ...restGroups] = groups;
               setCategoryShowcase1(firstGroup ?? null);
               setCategoryShowcase2(secondGroup ?? null);
@@ -148,7 +149,7 @@ const Home = () => {
 
   return (
     <>
-      {/* Banner TOP */}
+      {/* 1. Banner TOP (Thường cho hiện luôn, không cần cuộn mới hiện) */}
       <Container
         maxWidth="xl"
         sx={{
@@ -181,23 +182,27 @@ const Home = () => {
         </Box>
       </Container>
 
-      {/* Top bán chạy */}
-      <Box
-        sx={{
-          background: (theme) =>
-            `linear-gradient(to right, ${theme.palette.primary.main} 50%, white 50%)`,
-        }}
-      >
-        <BestSellerSection title="SÁCH BÁN CHẠY" books={booksTop} />
-      </Box>
+      {/* 2. Top bán chạy - Kéo xuống sẽ hiện lên */}
+      <ScrollReveal>
+        <Box
+          sx={{
+            background: (theme) =>
+              `linear-gradient(to right, ${theme.palette.primary.main} 50%, white 50%)`,
+          }}
+        >
+          <BestSellerSection title="SÁCH BÁN CHẠY" books={booksTop} />
+        </Box>
+      </ScrollReveal>
 
-      {/* Sách mới nhất */}
+      {/* 3. Sách mới nhất */}
       <Container maxWidth="lg" sx={{ mt: 3 }}>
-        <NewBooksSection
-          title="Những cuốn sách mới nhất"
-          imageUrl={BannerSachMoi}
-          books={booksNew}
-        />
+        <ScrollReveal>
+          <NewBooksSection
+            title="Những cuốn sách mới nhất"
+            imageUrl={BannerSachMoi}
+            books={booksNew}
+          />
+        </ScrollReveal>
       </Container>
 
       <Container maxWidth="lg" sx={{ py: 3 }}>
@@ -207,17 +212,21 @@ const Home = () => {
             <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
               {/* Showcase 1 */}
               {categoryShowcase1 && (
-                <ProductShowcase
-                  title={categoryShowcase1.type.name}
-                  books={categoryShowcase1.books}
-                />
+                <ScrollReveal>
+                  <BookShowcase
+                    type={categoryShowcase1.type}
+                    books={categoryShowcase1.books}
+                  />
+                </ScrollReveal>
               )}
               {/* Showcase 2 */}
               {categoryShowcase2 && (
-                <ProductShowcase
-                  title={categoryShowcase2.type.name}
-                  books={categoryShowcase2.books}
-                />
+                <ScrollReveal>
+                  <BookShowcase
+                    type={categoryShowcase2.type}
+                    books={categoryShowcase2.books}
+                  />
+                </ScrollReveal>
               )}
             </Box>
           </Grid>
@@ -225,70 +234,63 @@ const Home = () => {
           {/* --- CỘT PHẢI: LOGIC--- */}
           <Grid size={{ xs: 12, md: 9 }}>
             {/* 1. Ba ảnh đầu HOME_MIDDLE */}
-            <Grid container spacing={3}>
-              {middleBanners
-                .slice(0, 3)
-                .concat(Array(3).fill(null))
-                .slice(0, 3)
-                .map((b, idx) => (
-                  <Grid size={{ xs: 4, md: 4 }} key={"mid-top-" + idx}>
-                    <PromoImage
-                      src={b?.imageUrl || Logo1}
-                      alt={b?.title || `Promo Top ${idx + 1}`}
-                    />
-                  </Grid>
-                ))}
-            </Grid>
+            <ScrollReveal>
+              <Grid container spacing={3}>
+                {middleBanners
+                  .slice(0, 3)
+                  .concat(Array(3).fill(null))
+                  .slice(0, 3)
+                  .map((b, idx) => (
+                    <Grid size={{ xs: 4, md: 4 }} key={"mid-top-" + idx}>
+                      <PromoImage
+                        src={b?.imageUrl || Logo1}
+                        alt={b?.title || `Promo Top ${idx + 1}`}
+                      />
+                    </Grid>
+                  ))}
+              </Grid>
+            </ScrollReveal>
 
             {/* 2. Ba Carousel ĐẦU TIÊN (Nằm dưới banner trên) */}
             {firstCarouselGroup.map((g) => (
               <Box key={g.type._id} sx={{ mt: 3 }}>
-                <ProductCarousel title={g.type.name} books={g.books} />
+                <ScrollReveal>
+                  <BookCarousel type={g.type} books={g.books} />
+                </ScrollReveal>
               </Box>
             ))}
 
             {/* 3. Hai ảnh HOME_MIDDLE tiếp theo */}
-            <Grid container spacing={3} sx={{ mt: 3 }}>
-              {middleBanners
-                .slice(3, 5)
-                .concat(Array(2).fill(null))
-                .slice(0, 2)
-                .map((b, idx) => (
-                  <Grid size={{ xs: 6, md: 6 }} key={"mid-bottom-" + idx}>
-                    <PromoImage
-                      src={b?.imageUrl || Logo1}
-                      alt={b?.title || `Promo Bottom ${idx + 1}`}
-                    />
-                  </Grid>
-                ))}
-            </Grid>
+            <ScrollReveal>
+              <Grid container spacing={3} sx={{ mt: 3 }}>
+                {middleBanners
+                  .slice(3, 5)
+                  .concat(Array(2).fill(null))
+                  .slice(0, 2)
+                  .map((b, idx) => (
+                    <Grid size={{ xs: 6, md: 6 }} key={"mid-bottom-" + idx}>
+                      <PromoImage
+                        src={b?.imageUrl || Logo1}
+                        alt={b?.title || `Promo Bottom ${idx + 1}`}
+                      />
+                    </Grid>
+                  ))}
+              </Grid>
+            </ScrollReveal>
 
             {/* 4. Ba Carousel TIẾP THEO (Nằm dưới banner dưới) */}
             {secondCarouselGroup.map((g) => (
               <Box key={g.type._id} sx={{ mt: 3 }}>
-                <ProductCarousel title={g.type.name} books={g.books} />
+                <ScrollReveal>
+                  <BookCarousel type={g.type} books={g.books} />
+                </ScrollReveal>
               </Box>
             ))}
 
             {/* 5. POST CARD */}
-            <Grid container spacing={2} marginTop={4}>
-              {posts.map((p) => (
-                <Grid size={{ xs: 3 }} key={p._id}>
-                  <PostCard
-                    imageUrl={p.thumbnailUrl || Logo1}
-                    title={p.title}
-                    slug={p.slug}
-                    author={`${p.author.firstName} ${p.author.lastName}`}
-                    content={p.content || ""}
-                    date={new Date(p.createdAt ?? "").toLocaleDateString(
-                      "vi-VN"
-                    )}
-                  />
-                </Grid>
-              ))}
-            </Grid>
           </Grid>
         </Grid>
+        <HomePostsSection posts={posts} />
       </Container>
       <HomeActions />
     </>

@@ -123,6 +123,21 @@ const Footer = () => {
                 direction="row"
                 spacing={1}
                 alignItems="flex-start"
+                sx={{ mt: 1.5 }}
+              >
+                <Business fontSize="small" />
+                <Typography
+                  variant="body2"
+                  sx={{ fontSize: "0.85rem", lineHeight: 1.6 }}
+                >
+                  Văn phòng chính: {company?.storeAddress || "Đang cập nhật..."}
+                </Typography>
+              </Stack>
+
+              <Stack
+                direction="row"
+                spacing={1}
+                alignItems="flex-start"
                 sx={{ mt: 2 }}
               >
                 <AddBusiness fontSize="small" />

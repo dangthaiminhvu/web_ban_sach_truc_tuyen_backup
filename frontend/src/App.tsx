@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute.tsx";
 import MiniCartDrawer from "./components/common/MiniCartDrawer/MiniCartDrawer.tsx";
 
@@ -149,6 +149,7 @@ const App = () => {
 
   const isHomePage = location.pathname === "/";
   const shouldShowSplash = isHomePage && !homeLoaded;
+  const navigator = useNavigate();
 
   useEffect(() => {
     if (user && user._id) {
@@ -178,7 +179,7 @@ const App = () => {
         theme: "light",
         onClick: () => {
           console.log("Người dùng đã bấm vào thông báo đơn:", data.orderId);
-          window.location.href = "/admin/orders";
+          navigator("/admin/orders");
         },
       });
     });

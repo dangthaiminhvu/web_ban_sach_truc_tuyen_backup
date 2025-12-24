@@ -28,7 +28,7 @@ import {
   NotificationsActive,
   NotificationsNoneOutlined,
 } from "@mui/icons-material";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef, type JSX } from "react";
 import Logo from "../../../components/common/Logo/Logo";
 import SearchBar from "../../../components/common/SearchBar/SearchBar";
@@ -236,6 +236,7 @@ export default function Header(): JSX.Element {
 
   const { can } = usePermissions(currentUser);
   const socket = useSocket();
+  const navigator = useNavigate();
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -305,7 +306,7 @@ export default function Header(): JSX.Element {
           toast.error("Đơn hàng của bạn đang chờ thanh toán!", {
             position: "top-right",
             onClick: () => {
-              window.location.href = "/orders";
+              navigator("/order");
             },
             icon: (
               <NotificationsActive sx={{ color: theme.palette.error.main }} />
@@ -327,7 +328,7 @@ export default function Header(): JSX.Element {
           const targetPath = can("admin_panel", "read")
             ? "/admin/orders"
             : "/orders";
-          window.location.href = targetPath;
+          navigator(targetPath);
         },
       });
       // Cập nhật lại badge khi có thông báo mới

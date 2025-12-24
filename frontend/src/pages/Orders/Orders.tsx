@@ -28,7 +28,6 @@ export default function Orders() {
 
   // Lấy danh sách đơn hàng
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
     const fetchOrders = async () => {
       try {
         setLoading(true);
@@ -201,10 +200,21 @@ export default function Orders() {
             size={{ xs: 12, md: 4 }}
             sx={{
               position: { md: "sticky" },
-              top: { md: "20px" },
+              top: { md: "80px" }, // Đã tính cả Header phụ của bạn
               alignSelf: { md: "flex-start" },
-              maxHeight: { md: "100vh" },
-              height: { md: "fit-content" },
+
+              // GIẢI PHÁP TẠI ĐÂY:
+              // Tính toán chiều cao tối đa: 100% màn hình trừ đi khoảng cách top
+              maxHeight: { md: "calc(100vh - 100px)" },
+
+              // Cho phép cuộn dọc nếu nội dung Summary dài hơn chiều cao trên
+              overflowY: { md: "auto" },
+
+              // Ẩn thanh cuộn cho đẹp nhưng vẫn cuộn được (tùy chọn)
+              "&::-webkit-scrollbar": { display: "none" },
+              msOverflowStyle: "none",
+              scrollbarWidth: "none",
+
               zIndex: { md: 1 },
             }}
           >

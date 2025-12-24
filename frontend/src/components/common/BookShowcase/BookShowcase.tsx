@@ -1,22 +1,21 @@
 import React, { useState } from "react";
-import { Box, Typography, Grid, Button, IconButton } from "@mui/material";
+import { Box, Typography, Grid, IconButton } from "@mui/material";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import type { Book } from "../../../types/Book";
+import type { BookTypeTree } from "../../../services/bookTypeService";
 import BookCard from "../BookCard/BookCard";
+import ViewMoreButton from "../ViewMoreButton/ViewMoreButton";
 import theme from "../../../themes/theme";
 
 interface BookShowcaseProps {
-  title?: string;
+  type: BookTypeTree;
   books?: Book[];
-  onViewMore?: () => void;
 }
 
-const BookShowcase: React.FC<BookShowcaseProps> = ({
-  title = "SÁCH MỚI LÊN KỆ",
-  books = [],
-  onViewMore,
-}) => {
+const BookShowcase: React.FC<BookShowcaseProps> = ({ type, books = [] }) => {
+  const navigate = useNavigate();
   const [currentIndex, setCurrentIndex] = useState(0);
   const itemsPerPage = 3;
 
@@ -45,55 +44,45 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
         bgcolor={theme.palette.primary.main}
         sx={{
           display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          px: 2.5,
-          py: 0.5,
-          borderBottom: "1px solid rgba(0,0,0,0.08)",
+          flexDirection: "column",
+          px: 2,
         }}
       >
-        <Typography
-          variant="subtitle1"
-          fontWeight={700}
-          sx={{ fontSize: 16, color: "#fff" }}
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            width: "100%",
+          }}
         >
-          {title}
-        </Typography>
-
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-          <IconButton
-            size="small"
-            onClick={handlePrev}
-            disabled={currentIndex === 0}
-            sx={{
-              p: 0.5,
-              color: "#fff",
-              backgroundColor: "transparent",
-              "&:hover": {
-                backgroundColor: "transparent",
-                textDecoration: "underline",
-              },
-            }}
+          <Typography
+            variant="subtitle1"
+            fontWeight={700}
+            onClick={() => navigate(`/products/${type?.slug}`)}
+            sx={{ fontSize: 15, color: "#fff", cursor: "pointer" }}
           >
-            <ChevronLeft size={24} />
-          </IconButton>
+            {type?.name}
+          </Typography>
 
-          <IconButton
-            size="small"
-            onClick={handleNext}
-            disabled={currentIndex === maxIndex}
-            sx={{
-              p: 0.5,
-              color: "#fff",
-              backgroundColor: "transparent",
-              "&:hover": {
-                backgroundColor: "transparent",
-                textDecoration: "underline",
-              },
-            }}
-          >
-            <ChevronRight size={24} />
-          </IconButton>
+          <Box sx={{ color: "#fff", display: "flex" }}>
+            <IconButton
+              size="small"
+              color="inherit"
+              onClick={handlePrev}
+              disabled={currentIndex === 0}
+            >
+              <ChevronLeft />
+            </IconButton>
+            <IconButton
+              size="small"
+              color="inherit"
+              onClick={handleNext}
+              disabled={currentIndex === maxIndex}
+            >
+              <ChevronRight />
+            </IconButton>
+          </Box>
         </Box>
       </Box>
 
@@ -121,24 +110,8 @@ const BookShowcase: React.FC<BookShowcaseProps> = ({
         </Grid>
 
         {/* Nút Xem thêm */}
-        <Box textAlign="center" mt={2.5}>
-          <Button
-            variant="text"
-            size="small"
-            sx={{
-              color: "primary.main",
-              fontSize: 13,
-              fontWeight: 600,
-              textTransform: "none",
-              "&:hover": {
-                textDecoration: "underline",
-                backgroundColor: "transparent",
-              },
-            }}
-            onClick={onViewMore}
-          >
-            Xem thêm
-          </Button>
+        <Box sx={{ display: "flex", justifyContent: "center" }}>
+          <ViewMoreButton onClick={() => navigate(`/products/${type?.slug}`)} />
         </Box>
       </Box>
     </Box>

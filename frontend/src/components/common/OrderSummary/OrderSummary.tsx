@@ -11,17 +11,17 @@ import {
   Alert,
   IconButton,
   Tooltip,
-  Dialog, // <--- Thêm Dialog
-  DialogContent, // <--- Thêm DialogContent
-  DialogTitle, // <--- Thêm DialogTitle
+  Dialog,
+  DialogContent,
+  DialogTitle,
 } from "@mui/material";
 import {
   Tag,
   QrCode,
   Copy,
   CheckCircle,
-  X as CloseIcon, // Icon đóng modal
-  ExternalLink, // Icon mở modal
+  X as CloseIcon,
+  ExternalLink,
 } from "lucide-react";
 import type { Order } from "../../../types/Order";
 import { paymentService } from "../../../services/paymentService";
@@ -88,7 +88,7 @@ export default function OrderSummary({
           if (res.isPaid) {
             clearInterval(intervalId);
             setIsCheckingPayment(false);
-            setOpenPaymentModal(false); // Tự động đóng modal nếu đang mở
+            setOpenPaymentModal(false);
             alert("Thanh toán thành công! Hệ thống đã xác nhận.");
             window.location.reload();
           }
@@ -344,50 +344,99 @@ export default function OrderSummary({
 
       {/* Giỏ hàng */}
       <Paper sx={{ p: 3, borderRadius: "8px" }}>
-        {/* ... (Giữ nguyên code hiển thị giỏ hàng) ... */}
         <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
           Giỏ hàng
         </Typography>
         <Divider sx={{ mb: 2 }} />
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {(showAllItems
             ? order.orderDetails
             : order.orderDetails.slice(0, 3)
-          ).map((detail, index) => (
-            <Box
-              key={detail._id || index}
-              sx={{ display: "flex", gap: 2, alignItems: "center" }}
-            >
-              {detail.book?.coverImageUrl && (
-                <Box
-                  component="img"
-                  src={detail.book.coverImageUrl}
-                  sx={{
-                    width: 60,
-                    height: 80,
-                    objectFit: "cover",
-                    borderRadius: "4px",
-                  }}
-                />
-              )}
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="body2" fontWeight={500}>
-                  {detail.book?.title || detail.productTitle}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  x{detail.quantity}
-                </Typography>
-                <Typography variant="body2" fontWeight={600} color="primary">
-                  {detail.price.toLocaleString()}đ
-                </Typography>
+          ).map((detail, index) => {
+            // Tính toán giá trị hiển thị cho từng sản phẩm
+            const currentPrice = detail.price || 0;
+            const oldPrice = (detail as any).book.oldPrice || currentPrice;
+
+            return (
+              <Box
+                key={detail._id || index}
+                sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}
+              >
+                {detail.book?.coverImageUrl && (
+                  <Box
+                    component="img"
+                    src={detail.book.coverImageUrl}
+                    sx={{
+                      width: 60,
+                      height: 80,
+                      objectFit: "cover",
+                      borderRadius: "4px",
+                      border: "1px solid #eee",
+                    }}
+                  />
+                )}
+                <Box sx={{ flex: 1 }}>
+                  <Typography
+                    variant="body2"
+                    fontWeight={600}
+                    sx={{ lineHeight: 1.2, mb: 0.5 }}
+                  >
+                    {detail.book?.title || detail.productTitle}
+                  </Typography>
+
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    display="block"
+                  >
+                    Số lượng: x{detail.quantity}
+                  </Typography>
+
+                  {/* PHẦN HIỂN THỊ GIÁ SẢN PHẨM MỚI */}
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      mt: 0.5,
+                    }}
+                  >
+                    {/* Giá hiện tại (giá đã giảm) */}
+                    <Typography
+                      variant="body2"
+                      fontWeight={700}
+                      color="primary.main"
+                    >
+                      {currentPrice.toLocaleString("vi-VN")}₫
+                    </Typography>
+
+                    {/* Giá cũ (Gạch ngang) - Lấy từ detail.book.oldPrice */}
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        textDecoration: "line-through",
+                        color: "text.disabled",
+                        fontSize: "0.75rem",
+                      }}
+                    >
+                      {oldPrice.toLocaleString("vi-VN")}₫
+                    </Typography>
+                  </Box>
+                </Box>
               </Box>
-            </Box>
-          ))}
+            );
+          })}
         </Box>
         {order.orderDetails.length > 3 && (
           <Box sx={{ mt: 1.5, textAlign: "center" }}>
-            <Button size="small" onClick={() => setShowAllItems(!showAllItems)}>
-              {showAllItems ? "Thu gọn" : "Xem thêm"}
+            <Button
+              size="small"
+              onClick={() => setShowAllItems(!showAllItems)}
+              sx={{ textTransform: "none" }}
+            >
+              {showAllItems
+                ? "Thu gọn"
+                : `Xem thêm ${order.orderDetails.length - 3} sản phẩm`}
             </Button>
           </Box>
         )}
@@ -451,16 +500,6 @@ export default function OrderSummary({
               {(order.shippingFee || 0).toLocaleString()}đ
             </Typography>
           </Box>
-          {order.discountAmount > 0 && (
-            <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-              <Typography variant="body2" color="success.main">
-                Giảm giá:
-              </Typography>
-              <Typography variant="body2" fontWeight={600} color="success.main">
-                -{order.discountAmount.toLocaleString()}đ
-              </Typography>
-            </Box>
-          )}
           <Divider sx={{ my: 1 }} />
           <Box sx={{ display: "flex", justifyContent: "space-between" }}>
             <Typography variant="body1" fontWeight={600}>

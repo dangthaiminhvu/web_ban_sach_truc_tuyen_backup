@@ -2,6 +2,7 @@ import { Box, Paper, Typography, Chip, Button, Divider } from "@mui/material";
 import {
   CheckCircle2,
   DollarSign,
+  Package,
   MapPin,
   FileText,
   Truck,
@@ -78,6 +79,11 @@ export default function OrderInfo({
   isSelected = false,
   onClick,
 }: OrderInfoProps) {
+  const subTotal = order.subTotal || 0;
+  const discountAmount = order.discountAmount || 0;
+  const shippingFee = order.shippingFee || 0;
+  const totalAmount = order.totalAmount || 0;
+
   const statusColor = getOrderStatusColor(order.status);
   const paymentInfo = getPaymentMethodInfo(order.paymentMethod);
   const deliveryStatus = getDeliveryStatusInfo(order.status);
@@ -129,12 +135,14 @@ export default function OrderInfo({
         <Typography variant="caption" color="text.secondary">
           {order.createdAt
             ? formatTimeAgo(order.createdAt)
-            : formatTimeAgo(order.orderDate)}
+            : order.orderDate
+            ? formatTimeAgo(order.orderDate)
+            : "Vừa xong"}
         </Typography>
       </Box>
 
       <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-        #{order._id.slice(-6).toUpperCase()}
+        Đơn hàng #{order._id ? order._id.slice(-6).toUpperCase() : "N/A"}
       </Typography>
 
       <Divider sx={{ mb: 2 }} />
@@ -144,30 +152,41 @@ export default function OrderInfo({
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
           <DollarSign size={18} color="#4caf50" />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {order.totalAmount.toLocaleString("vi-VN")}₫
+            {paymentInfo.label}
           </Typography>
-          <Chip
-            label={
-              order.status === "PAID" || order.status === "COMPLETED"
-                ? "Đã trả"
-                : "Chưa trả"
-            }
-            size="small"
-            color={
-              order.status === "PAID" || order.status === "COMPLETED"
-                ? "success"
-                : "default"
-            }
-            variant="outlined"
-          />
         </Box>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ pl: 3.8, display: "block" }}
+        <Box
+          sx={{ pl: 3.8, display: "flex", flexDirection: "column", gap: 0.5 }}
         >
-          {paymentInfo.label}
-        </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Tổng đơn:{" "}
+            <span style={{ fontWeight: 600 }}>
+              {subTotal.toLocaleString("vi-VN")}₫
+            </span>
+          </Typography>
+          {discountAmount > 0 && (
+            <Typography variant="caption" color="text.secondary">
+              Giảm giá:{" "}
+              <span style={{ fontWeight: 600, color: "#4caf50" }}>
+                {discountAmount.toLocaleString("vi-VN")}₫
+              </span>
+            </Typography>
+          )}
+          {shippingFee > 0 && (
+            <Typography variant="caption" color="text.secondary">
+              Phí vận chuyển:{" "}
+              <span style={{ fontWeight: 600 }}>
+                {shippingFee.toLocaleString("vi-VN")}₫
+              </span>
+            </Typography>
+          )}
+          <Typography variant="body2" sx={{ fontWeight: 500, mt: 0.5 }}>
+            Cần thanh toán:{" "}
+            <span style={{ color: "#4caf50", fontWeight: 600 }}>
+              {totalAmount.toLocaleString("vi-VN")}₫
+            </span>
+          </Typography>
+        </Box>
       </Box>
 
       {/* 3. Vận chuyển */}
@@ -178,23 +197,36 @@ export default function OrderInfo({
             {shippingMethodName}
           </Typography>
         </Box>
-        {/* Nếu có phí ship thì hiện, không thì thôi */}
-        {order.shippingFee && order.shippingFee > 0 ? (
+        {shippingFee > 0 && (
           <Typography variant="caption" color="text.secondary" sx={{ pl: 3.8 }}>
-            Phí vận chuyển: {order.shippingFee.toLocaleString()}₫
+            Phí vận chuyển: {shippingFee.toLocaleString("vi-VN")}₫
           </Typography>
-        ) : null}
+        )}
       </Box>
 
-      {/* 4. Địa chỉ giao hàng (Đã sửa sạch logic customer cũ) */}
+      {/* 4. Tình trạng giao hàng */}
+      <Box sx={{ mb: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Package size={18} color={statusColor} />
+          <Chip
+            label={deliveryStatus.label}
+            color={deliveryStatus.color}
+            size="small"
+            variant="filled"
+            sx={{ minWidth: 150 }}
+          />
+        </Box>
+      </Box>
+
+      {/* 5. Địa chỉ giao hàng */}
       <Box sx={{ mb: 2 }}>
         <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
           <MapPin size={18} color="#757575" style={{ marginTop: 2 }} />
           <Box sx={{ flex: 1 }}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {order.receiverName}{" "}
+              {order.receiverName || "Khách hàng"}{" "}
               <span style={{ fontWeight: 400, color: "#757575" }}>
-                | {order.receiverPhone}
+                | {order.receiverPhone || "Không có SĐT"}
               </span>
             </Typography>
             <Typography
@@ -207,13 +239,13 @@ export default function OrderInfo({
                 overflow: "hidden",
               }}
             >
-              {order.shippingAddress}
+              {order.shippingAddress || "Chưa có địa chỉ"}
             </Typography>
           </Box>
         </Box>
       </Box>
 
-      {/* 5. Footer: Hóa đơn */}
+      {/* 6. Footer: Hóa đơn */}
       <Box
         sx={{
           mt: 2,
