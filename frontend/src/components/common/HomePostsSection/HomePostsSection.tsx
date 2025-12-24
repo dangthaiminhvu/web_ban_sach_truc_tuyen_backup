@@ -13,7 +13,7 @@ const HomePostsSection: React.FC<HomePostsSectionProps> = ({ posts }) => {
   if (posts.length === 0) return null;
 
   return (
-    <Box sx={{ mt: 6, mb: 4 }}>
+    <Box sx={{ mt: 2, mb: 4 }}>
       <ScrollReveal>
         <Box sx={{ mb: 3, display: "flex", alignItems: "center", gap: 2 }}>
           <Typography
@@ -21,7 +21,7 @@ const HomePostsSection: React.FC<HomePostsSectionProps> = ({ posts }) => {
             fontWeight={700}
             sx={{ textTransform: "uppercase", color: "primary.main" }}
           >
-            Tin tức & Đánh giá sách
+            Đánh giá sách hay
           </Typography>
           <Divider
             sx={{ flex: 1, bgcolor: "primary.main", height: 2, opacity: 0.3 }}
