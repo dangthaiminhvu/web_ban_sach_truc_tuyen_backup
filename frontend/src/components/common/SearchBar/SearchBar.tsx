@@ -42,8 +42,11 @@ const SearchBar = () => {
   const handleSearch = () => {
     const trimmedValue = searchValue.trim();
     if (trimmedValue) {
-      // Điều hướng về trang sản phẩm với tham số search
+      // Nếu có chữ: Tìm kiếm
       navigate(`/products?search=${encodeURIComponent(trimmedValue)}`);
+    } else {
+      // Nếu rỗng: Quay về trang danh sách mặc định
+      navigate(`/products`);
     }
   };
 

@@ -46,7 +46,8 @@ const filterTabs: FilterTabItem[] = [
 
 const ProductCategoryPage = () => {
   const { category, subCategory } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const sortBy = searchParams.get("sort_by") || "new";
 
   const [categoryInfo, setCategoryInfo] = useState<BookType | null>(null);
   const [subCategoryInfo, setSubCategoryInfo] = useState<BookType | null>(null);
@@ -55,13 +56,10 @@ const ProductCategoryPage = () => {
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
 
-  // Sync page and sort with URL
-  const currentPage = Number(searchParams.get("page") || "1");
-  const selectedFilter = searchParams.get("sort_by") || "new";
-  const searchTerm = searchParams.get("search") || "";
-
+  const [selectedFilter, setSelectedFilter] = useState<string>(sortBy);
   const [selectedPublishers, setSelectedPublishers] = useState<string[]>([]);
   const [selectedPriceRanges, setSelectedPriceRanges] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
   const booksPerPage = 20;
 
   // Fetch book type tree để lấy subcategories
@@ -79,15 +77,13 @@ const ProductCategoryPage = () => {
     fetchTree();
   }, []);
 
-  // Reset state khi category/subCategory thay đổi: clear books and reset page in URL
+  // Reset state khi category/subCategory thay đổi
   useEffect(() => {
+    // Reset books, pagination và loading khi chuyển category/subCategory
     setBooks([]);
+    setCurrentPage(1);
     setTotalCount(0);
     setLoading(true);
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set("page", "1");
-    setSearchParams(newSearchParams);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category, subCategory]);
 
   // Scroll to top
@@ -103,11 +99,8 @@ const ProductCategoryPage = () => {
       currentPage > calculatedTotalPages &&
       currentPage !== 1
     ) {
-      const newSearchParams = new URLSearchParams(searchParams);
-      newSearchParams.set("page", "1");
-      setSearchParams(newSearchParams);
+      setCurrentPage(1);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [totalCount, booksPerPage, currentPage]);
 
   // Fetch category info
@@ -149,17 +142,19 @@ const ProductCategoryPage = () => {
     fetchCategoryInfo();
   }, [category, subCategory]);
 
-  // Memoized helper: lấy tên category + tất cả con của nó (để gửi lên backend)
-  const memoBookTypeNames = useMemo(() => {
-    if (!category && !subCategory) return [];
-
+  // Helper function để tìm tất cả sách trong một category
+  const getAllBooksInCategory = (
+    categorySlug: string,
+    tree: any[]
+  ): string[] => {
     const names: string[] = [];
 
-    if (!category) return names;
-
+    // Tìm category trong tree
     const findCategory = (nodes: any[]): any => {
       for (const node of nodes) {
-        if (node.slug === category) return node;
+        if (node.slug === categorySlug) {
+          return node;
+        }
         if (node.children && node.children.length > 0) {
           const found = findCategory(node.children);
           if (found) return found;
@@ -171,25 +166,24 @@ const ProductCategoryPage = () => {
     const addChildren = (children: any[]) => {
       for (const child of children) {
         names.push(child.name);
-        if (child.children && child.children.length > 0)
+        if (child.children && child.children.length > 0) {
           addChildren(child.children);
+        }
       }
     };
-
-    const categoryNode = findCategory(bookTypeTree);
+    const categoryNode = findCategory(tree);
     if (categoryNode) {
+      // Thêm tên category cha
       names.push(categoryNode.name);
-      if (categoryNode.children && categoryNode.children.length > 0)
+
+      // Thêm tên tất cả subcategories
+      if (categoryNode.children && categoryNode.children.length > 0) {
         addChildren(categoryNode.children);
-    } else if (categoryInfo) {
-      names.push(categoryInfo.name);
+      }
     }
 
-    // Nếu có subCategory, chỉ lấy subCategory name
-    if (subCategory && subCategoryInfo) return [subCategoryInfo.name];
-
     return names;
-  }, [category, subCategory, bookTypeTree, categoryInfo, subCategoryInfo]);
+  };
 
   // Fetch books - chỉ chạy khi categoryInfo/subCategoryInfo đã được cập nhật đúng, tránh trường hợp fetch nhầm state cũ khi chuyển category nhanh
   useEffect(() => {
@@ -205,7 +199,6 @@ const ProductCategoryPage = () => {
   }, [
     category,
     subCategory,
-    searchTerm,
     selectedFilter,
     currentPage,
     selectedPublishers,
@@ -217,10 +210,15 @@ const ProductCategoryPage = () => {
 
   const fetchBooks = async () => {
     // Kiểm tra slug để đảm bảo không fetch với dữ liệu cũ khi chuyển category nhanh
-    if (category && categoryInfo?.slug !== category) return;
-    if (subCategory && subCategoryInfo?.slug !== subCategory) return;
+    if (category && categoryInfo?.slug !== category) {
+      return; // categoryInfo không khớp với category hiện tại
+    }
+    if (subCategory && subCategoryInfo?.slug !== subCategory) {
+      return; // subCategoryInfo không khớp với subCategory hiện tại
+    }
 
     setLoading(true);
+    // Reset books ngay lập tức để tránh hiển thị dữ liệu cũ
     setBooks([]);
     try {
       // Xác định sort
@@ -249,45 +247,98 @@ const ProductCategoryPage = () => {
           selectedPriceRanges.includes(r.id)
         );
         if (priceRange) {
-          if (priceRange.min > 0) priceFilters.minPrice = priceRange.min;
-          if (priceRange.max !== Infinity)
+          if (priceRange.min > 0) {
+            priceFilters.minPrice = priceRange.min;
+          }
+          if (priceRange.max !== Infinity) {
             priceFilters.maxPrice = priceRange.max;
+          }
         }
       }
 
-      // Dùng memoBookTypeNames (mảng tên) để gửi 1 request duy nhất
-      const bookTypeNames = memoBookTypeNames;
-      if (!bookTypeNames || bookTypeNames.length === 0) {
+      // Xác định bookTypeNames để filter
+      let bookTypeNames: string[] = [];
+
+      if (subCategoryInfo) {
+        // Nếu có subCategory, chỉ filter theo subCategory name
+        bookTypeNames = [subCategoryInfo.name];
+      } else if (categoryInfo && category) {
+        // Nếu chỉ có category (không có subCategory), lấy tất cả subcategories
+        bookTypeNames = getAllBooksInCategory(category, bookTypeTree);
+        // Nếu không tìm thấy trong tree, fallback về category name
+        if (bookTypeNames.length === 0) {
+          bookTypeNames = [categoryInfo.name];
+        }
+      }
+
+      // Nếu không có bookTypeNames, không fetch
+      if (bookTypeNames.length === 0) {
         setBooks([]);
         setTotalCount(0);
         setLoading(false);
         return;
       }
 
-      const filters = {
-        ...priceFilters,
-        bookTypeNames,
-        search: searchTerm,
-      };
+      // Fetch books cho từng bookTypeName và merge kết quả
+      const allBooksPromises = bookTypeNames.map(async (bookTypeName) => {
+        const filters = {
+          ...priceFilters,
+          bookTypeName,
+        };
 
-      if (memoBookTypeNames.length > 0) {
-        filters.bookTypeNames = memoBookTypeNames;
+        // Lấy tất cả sách (không pagination) để merge, sau đó sẽ paginate ở frontend
+        const response = await bookService.get(
+          0,
+          500, // Lấy nhiều để đảm bảo có đủ dữ liệu
+          filters,
+          sort
+        );
+
+        return response.success ? response.data : [];
+      });
+
+      const allBooksArrays = await Promise.all(allBooksPromises);
+
+      // Do một cuốn sách có thể có nhiều thể loại và khi call api có thể trả về nhiều lần sách đó,
+      // nên ta cần merge để loại bỏ duplicate (dựa trên _id)
+      const bookMap = new Map<string, Book>();
+      for (const booksArray of allBooksArrays) {
+        for (const book of booksArray) {
+          if (!bookMap.has(book._id)) {
+            bookMap.set(book._id, book);
+          }
+        }
       }
 
-      const response = await bookService.get(
-        Math.max(0, currentPage - 1),
-        booksPerPage,
-        filters,
-        sort
+      // Convert map thành array và sort lại
+      let mergedBooks = Array.from(bookMap.values());
+
+      // Sort lại theo sort criteria
+      const sortField = sort.startsWith("-") ? sort.substring(1) : sort;
+      const sortOrder = sort.startsWith("-") ? -1 : 1;
+      mergedBooks.sort((a, b) => {
+        const aVal = (a as any)[sortField] || 0;
+        const bVal = (b as any)[sortField] || 0;
+        return (aVal > bVal ? 1 : aVal < bVal ? -1 : 0) * sortOrder;
+      });
+
+      // Tính toán totalPages trước
+      const calculatedTotalPages = Math.ceil(mergedBooks.length / booksPerPage);
+
+      // Nếu trang hiện tại vượt quá tổng số trang, sử dụng trang 1
+      // (currentPage đã được reset về 1 khi category/subCategory thay đổi)
+      const pageToUse =
+        calculatedTotalPages > 0 && currentPage > calculatedTotalPages
+          ? 1
+          : currentPage;
+
+      setBooks(
+        mergedBooks.slice(
+          (pageToUse - 1) * booksPerPage,
+          pageToUse * booksPerPage
+        )
       );
-
-      if (response && response.success) {
-        setBooks(response.data || []);
-        setTotalCount(response.totalCount || 0);
-      } else {
-        setBooks([]);
-        setTotalCount(0);
-      }
+      setTotalCount(mergedBooks.length);
     } catch (error) {
       console.error("Lỗi khi fetch books:", error);
       setBooks([]);
@@ -330,10 +381,16 @@ const ProductCategoryPage = () => {
     _event: React.SyntheticEvent,
     newValue: string
   ) => {
+    setSelectedFilter(newValue);
+    setCurrentPage(1); // Reset về trang 1 khi đổi filter
+    // Update URL với sort_by param
     const newSearchParams = new URLSearchParams(searchParams);
     newSearchParams.set("sort_by", newValue);
-    newSearchParams.set("page", "1");
-    setSearchParams(newSearchParams);
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}?${newSearchParams.toString()}`
+    );
   };
 
   const handlePublisherChange = (publisherId: string) => {
@@ -342,9 +399,7 @@ const ProductCategoryPage = () => {
         ? prev.filter((id) => id !== publisherId)
         : [...prev, publisherId]
     );
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set("page", "1");
-    setSearchParams(newSearchParams);
+    setCurrentPage(1);
   };
 
   const handlePriceRangeChange = (rangeId: string) => {
@@ -353,9 +408,7 @@ const ProductCategoryPage = () => {
         ? prev.filter((id) => id !== rangeId)
         : [...prev, rangeId]
     );
-    const newSearchParams = new URLSearchParams(searchParams);
-    newSearchParams.set("page", "1");
-    setSearchParams(newSearchParams);
+    setCurrentPage(1);
   };
 
   // Nếu đang loading category info hoặc không có category
@@ -570,11 +623,7 @@ const ProductCategoryPage = () => {
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
-                onPageChange={(p: number) => {
-                  const newSearchParams = new URLSearchParams(searchParams);
-                  newSearchParams.set("page", String(p));
-                  setSearchParams(newSearchParams);
-                }}
+                onPageChange={setCurrentPage}
               />
             )}
           </Box>
