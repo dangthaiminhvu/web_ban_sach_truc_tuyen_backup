@@ -30,6 +30,7 @@ import type { ShippingMethod } from "../../types/ShippingMethod";
 import type { AccountVoucher } from "../../types/AccountVoucher";
 import { shippingMethodService } from "../../services/shippingMethodService";
 import { accountVoucherService } from "../../services/accountVoucherService";
+import type { Address } from "../../types/Address";
 
 export default function Checkout() {
   const navigate = useNavigate();
@@ -121,7 +122,7 @@ export default function Checkout() {
     const fetchDefaultAddress = async () => {
       if (!user) return;
       try {
-        const response = await addressService.getAll();
+        const response = await addressService.getAll({ accountId: user._id });
         if (response.success && response.data.length > 0) {
           const defaultAddress =
             response.data.find((addr) => addr.isDefault) || response.data[0];
@@ -149,7 +150,11 @@ export default function Checkout() {
               ""
           );
           setPhone(user.phone || "");
-          setStreetAddress(user.address || "");
+          setStreetAddress(
+            user.addresses
+              ?.find((i: Address) => i.isDefault)
+              ?.address.split(",")[0] || ""
+          );
         }
       } catch (err) {
         // Fallback user info nếu lỗi API

@@ -29,8 +29,7 @@ router.get(
 
       // Check quyền Admin để xem địa chỉ người khác
       const hasAdminAccess = req.user.role.permissions.some(
-        (p) =>
-          (p.resource === "accounts" || p.resource === "admin_panel") && p.read
+        (p) => p.resource === "admin_panel" && p.read
       );
 
       // Nếu là Admin và có gửi accountId -> Lọc theo user đó
@@ -45,7 +44,7 @@ router.get(
 
       // 2. Các Filter khác
       if (isDefault !== undefined) {
-        matchStage.isDefault = isDefault === "true";
+        matchStage.isDefault = isDefault;
       }
 
       if (search) {

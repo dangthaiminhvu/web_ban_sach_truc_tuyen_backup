@@ -13,7 +13,7 @@ const StatCards: React.FC<StatCardsProps> = ({ stats }) => {
       title: "Doanh thu hôm nay",
       value: stats?.revenueToday?.toLocaleString("vi-VN") + " đ" || "0 đ",
       icon: <DollarSign size={24} />,
-      color: "#10B981", // Green
+      color: "#10B981",
       bgColor: "#ECFDF5",
     },
     {
@@ -42,7 +42,6 @@ const StatCards: React.FC<StatCardsProps> = ({ stats }) => {
   return (
     <Grid container spacing={3}>
       {cards.map((item, index) => (
-        // UPDATE: Dùng size object thay cho item xs sm md
         <Grid key={index} size={{ xs: 12, sm: 6, md: 3 }}>
           <Paper
             elevation={0}

@@ -1,4 +1,3 @@
-// src/components/common/Blog/BlogCategoryPage.tsx
 import { Box, Typography, Grid } from "@mui/material";
 import { useNavigate, useLocation } from "react-router-dom";
 import BlogSidebarArea from "./BlogSidebarArea";
@@ -6,7 +5,7 @@ import BlogCardGrid from "./BlogCardGrid";
 import Pagination from "../Pagination/Pagination";
 import type { Post } from "../../../types/Post";
 
-type MenuType = "bookGroup" | "activityGroup" | "newsGroup" ;
+type MenuType = "bookGroup" | "activityGroup" | "newsGroup";
 
 type Props = {
   title: string;
@@ -69,7 +68,7 @@ export default function BlogCategoryPage({
             followers={followers}
             facebookUrl={facebookUrl}
             banners={sidebarBanners}
-            menuType={menuType} 
+            menuType={menuType}
           />
         </Grid>
 

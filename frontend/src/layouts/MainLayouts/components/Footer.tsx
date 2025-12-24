@@ -20,6 +20,8 @@ import { companyService } from "../../../services/companyService";
 import type { Company } from "../../../types/Company";
 import type { Branch } from "../../../types/Branch";
 import { branchService } from "../../../services/branchService";
+import { AddBusiness, Business } from "@mui/icons-material";
+import theme from "../../../themes/theme";
 
 <img
   src={thongBaoBoCongThuong}
@@ -36,7 +38,7 @@ const Footer = () => {
       try {
         const [compRes, branchRes] = await Promise.all([
           companyService.get(0, 1),
-          branchService.get(0, 5, { status: "ACTIVE" }),
+          branchService.get(0, 2, { status: "ACTIVE" }),
         ]);
         if (compRes.success && compRes.data.length > 0)
           setCompany(compRes.data[0]);
@@ -62,7 +64,7 @@ const Footer = () => {
             <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ textAlign: "center" }}>
               <LocalShippingIcon sx={{ fontSize: 40 }} />
               <Typography fontWeight="bold">MIỄN PHÍ VẬN CHUYỂN</Typography>
-              <Typography variant="body2">cho đơn hàng trên 0đ</Typography>
+              <Typography variant="body2">cho đơn hàng trên 500000đ</Typography>
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ textAlign: "center" }}>
               <AttachMoneyIcon sx={{ fontSize: 40 }} />
@@ -77,7 +79,9 @@ const Footer = () => {
             <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ textAlign: "center" }}>
               <PhoneIcon sx={{ fontSize: 40 }} />
               <Typography fontWeight="bold">HOTLINE</Typography>
-              <Typography variant="body2">0987654321 / 0868686868</Typography>
+              <Typography variant="body2">
+                {company?.mainPhone || "0987654321"}
+              </Typography>
             </Grid>
           </Grid>
         </Container>
@@ -111,7 +115,19 @@ const Footer = () => {
               >
                 <NumbersIcon fontSize="small" />
                 <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
-                  Mã số thuế: {company?.taxCode || "---"}
+                  Mã số thuế: {company?.taxCode || ""}
+                </Typography>
+              </Stack>
+
+              <Stack
+                direction="row"
+                spacing={1}
+                alignItems="flex-start"
+                sx={{ mt: 2 }}
+              >
+                <AddBusiness fontSize="small" />
+                <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
+                  Các chi nhánh:
                 </Typography>
               </Stack>
 
@@ -130,23 +146,41 @@ const Footer = () => {
                     sx={{
                       fontSize: "0.85rem",
                       fontWeight: 600,
-                      color: "#9cdcb2",
+                      color: theme.palette.green[200],
+                      mb: 0.5,
                     }}
                   >
                     {branch.name}
                   </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{ fontSize: "0.8rem", opacity: 0.8, mt: 0.5 }}
+
+                  {/* Dòng địa chỉ có Icon */}
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="flex-start"
+                    sx={{ mb: 0.5 }}
                   >
-                    {branch.address}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{ fontSize: "0.8rem", opacity: 0.8 }}
-                  >
-                    SĐT: {branch.phone}
-                  </Typography>
+                    <Business
+                      sx={{ fontSize: "0.9rem", mt: 0.3, opacity: 0.7 }}
+                    />
+                    <Typography
+                      variant="body2"
+                      sx={{ fontSize: "0.8rem", opacity: 0.8 }}
+                    >
+                      {branch.address}
+                    </Typography>
+                  </Stack>
+
+                  {/* Dòng số điện thoại có Icon */}
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <PhoneIcon sx={{ fontSize: "0.9rem", opacity: 0.7 }} />
+                    <Typography
+                      variant="body2"
+                      sx={{ fontSize: "0.8rem", opacity: 0.8 }}
+                    >
+                      {branch.phone}
+                    </Typography>
+                  </Stack>
                 </Box>
               ))}
 

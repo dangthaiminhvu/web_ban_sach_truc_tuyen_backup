@@ -1,6 +1,7 @@
 // src/components/common/Blog/BlogSidebarArea.tsx
 import { Box, Paper, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
+import logoTrang from "../../../assets/logo_xanh_dam.png"; // Ví dụ đường dẫn
 
 type Banner = {
   src: string;
@@ -23,9 +24,8 @@ type Props = {
 export default function BlogSidebarArea({
   activeItem,
   banners = [],
-  logoSrc,
   brandName = "Mùi Mực",
-  followers = "5K người đang theo dõi",
+  followers = "5K+ người đang theo dõi",
   facebookUrl = "#",
   menuType = "bookGroup",
 }: Props) {
@@ -64,7 +64,8 @@ export default function BlogSidebarArea({
 
   // Lọc banner trùng
   const uniqueBanners = banners.filter(
-    (banner, index, self) => index === self.findIndex((b) => b.src === banner.src)
+    (banner, index, self) =>
+      index === self.findIndex((b) => b.src === banner.src)
   );
 
   return (
@@ -128,11 +129,11 @@ export default function BlogSidebarArea({
         <Box sx={{ mb: 2 }}>
           <Box
             component="img"
-            src={logoSrc}
+            src={logoTrang}
             alt={brandName}
             sx={{
-              width: 70,
               height: 70,
+              width: "100%",
               objectFit: "contain",
               mx: "auto",
               bgcolor: "white",
@@ -150,7 +151,12 @@ export default function BlogSidebarArea({
           {followers}
         </Typography>
 
-        <a href={facebookUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+        <a
+          href={facebookUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ textDecoration: "none" }}
+        >
           <button
             style={{
               borderRadius: 0,
