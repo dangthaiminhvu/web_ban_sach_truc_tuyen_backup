@@ -120,9 +120,9 @@ export default function BookInfoPanel({ book }: Props) {
         <Typography fontWeight="bold" mb={1}>
           Dịch vụ & Khuyến mãi
         </Typography>
-        <Typography>• Đổi trả trong 7 ngày</Typography>
+        <Typography>• Đổi trả trong 10 ngày</Typography>
         <Typography>• Tặng bookmark xinh</Typography>
-        <Typography>• Freeship từ 300k</Typography>
+        <Typography>• Freeship từ 500k</Typography>
       </Box>
     </Box>
   );

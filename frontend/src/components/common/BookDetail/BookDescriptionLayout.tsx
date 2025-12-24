@@ -2,26 +2,35 @@
 
 import { Grid, Box } from "@mui/material";
 import BookDescriptionTab from "./BookDescriptionTab";
-import BookShowcase from "../BookShowcase/BookShowcase";
 import type { Book } from "../../../types/Book";
+import SimpleBookShowcase from "../SimpleBookShowcase/SimpleBookShowcase";
 
 type Props = {
   book: Book;
   bestSellingBooks?: Book[];
+  accountId?: string;
+
 };
 
 export default function BookDescriptionLayout({
   book,
   bestSellingBooks = [],
+  accountId
 }: Props) {
   return (
+
     <Box sx={{ mt: { xs: 4, md: 6 } }}>
+
       <Grid container spacing={{ xs: 3, md: 4 }} alignItems="flex-start">
         {/* =========================
             CỘT TRÁI: MÔ TẢ + BÌNH LUẬN
         ========================= */}
         <Grid size={{ xs: 12, md: 8 }}>
-          <BookDescriptionTab description={book.description ?? ""} />
+          <BookDescriptionTab
+            description={book.description ?? ""}
+            bookId={book._id}
+            accountId={accountId}
+          />
         </Grid>
 
         {/* =========================
@@ -37,10 +46,9 @@ export default function BookDescriptionLayout({
                 mx: "auto",
               }}
             >
-              <BookShowcase
+              <SimpleBookShowcase
                 title="SÁCH BÁN CHẠY"
                 books={bestSellingBooks}
-                onViewMore={() => console.log("Xem thêm sách bán chạy")}
               />
             </Box>
           )}

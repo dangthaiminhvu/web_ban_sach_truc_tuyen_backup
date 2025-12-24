@@ -1,14 +1,15 @@
-// src/pages/BookDetail/BookDetail.tsx
 import { Box, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
+import Breadcrumbs from "../../components/common/Breadcrumbs/Breadcrumbs";
 import BookDetailLayout from "../../components/common/BookDetail/BookDetailLayout";
 import BookDescriptionLayout from "../../components/common/BookDetail/BookDescriptionLayout";
 import BookCarouselNoTitle from "../../components/common/BookCarouselNoTitle/BookCarouselNoTitle";
 
 import { bookService } from "../../services/bookService";
 import type { Book } from "../../types/Book";
+import { useAuth } from "../../hooks/useAuth";
 
 type ApiBook = any;
 
@@ -19,7 +20,8 @@ export default function BookDetail() {
   const [relatedBooks, setRelatedBooks] = useState<Book[]>([]);
   const [bestSellingBooks, setBestSellingBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
-
+  const { user } = useAuth();
+  
   useEffect(() => {
     if (!id) return;
 
@@ -76,42 +78,51 @@ export default function BookDetail() {
 
           author: authorObj
             ? {
-                _id: authorObj._id,
-                firstName: authorObj.firstName,
-                lastName: authorObj.lastName,
-                fullName: `${authorObj.firstName} ${authorObj.lastName}`,
-              }
+              _id: authorObj._id,
+              firstName: authorObj.firstName,
+              lastName: authorObj.lastName,
+              fullName: `${authorObj.firstName} ${authorObj.lastName}`,
+            }
             : undefined,
 
           publisher: publisherObj
             ? {
-                _id: publisherObj._id,
-                name: publisherObj.name,
-              }
+              _id: publisherObj._id,
+              name: publisherObj.name,
+            }
             : undefined,
 
           bookType: bookTypeObj
             ? {
-                _id: bookTypeObj._id,
-                name: bookTypeObj.name,
-                slug: bookTypeObj.slug,
-              }
+              _id: bookTypeObj._id,
+              name: bookTypeObj.name,
+              slug: bookTypeObj.slug,
+            }
             : undefined,
         };
 
         setBook(mappedBook);
 
-        /* ===== SÁCH LIÊN QUAN ===== */
-        if (mappedBook.bookType?.slug) {
-          const relatedRes = await bookService.getByType(
-            mappedBook.bookType.slug,
-            "latest",
-            8
+        /* ===== SÁCH LIÊN QUAN (CÙNG THỂ LOẠI) ===== */
+        if (mappedBook.bookType?.name) {
+          const relatedRes = await bookService.get(
+            0,
+            8,
+            {
+              bookTypeName: mappedBook.bookType.name,
+            },
+            "-createdAt"
           );
 
-          setRelatedBooks(
-            relatedRes.data.filter((b: Book) => b._id !== mappedBook._id)
-          );
+          if (relatedRes?.success && Array.isArray(relatedRes.data)) {
+            setRelatedBooks(
+              relatedRes.data.filter(
+                (b: Book) => b._id !== mappedBook._id
+              )
+            );
+          } else {
+            setRelatedBooks([]);
+          }
         }
 
         /* ===== SÁCH BÁN CHẠY ===== */
@@ -142,12 +153,24 @@ export default function BookDetail() {
     );
   }
 
+  /* ===== BREADCRUMB ITEMS ===== */
+  const breadcrumbItems = [];
+
+  if (book.bookType) {
+    breadcrumbItems.push({
+      label: book.bookType.name,
+      to: `/books/type/${book.bookType.slug}`,
+    });
+  }
+
+  breadcrumbItems.push({ label: book.title });
+
   return (
+
     <Box sx={{ bgcolor: "#f8f9fa", minHeight: "100vh", py: { xs: 4, md: 6 } }}>
       <Box sx={{ maxWidth: 1200, mx: "auto", px: { xs: 2, md: 3 } }}>
-        <Typography variant="body2" color="text.secondary" mb={3}>
-          Trang chủ › TẤT CẢ SẢN PHẨM › {book.title}
-        </Typography>
+        {/* ===== BREADCRUMB ===== */}
+        <Breadcrumbs items={breadcrumbItems} sx={{ mb: 3 }} />
 
         <BookDetailLayout
           images={[book.coverImageUrl, ...(book.reviewImageUrls ?? [])]}
@@ -157,6 +180,7 @@ export default function BookDetail() {
         <BookDescriptionLayout
           book={book}
           bestSellingBooks={bestSellingBooks}
+          accountId={user?._id}
         />
 
         <Box sx={{ mt: 6, mb: 10 }}>

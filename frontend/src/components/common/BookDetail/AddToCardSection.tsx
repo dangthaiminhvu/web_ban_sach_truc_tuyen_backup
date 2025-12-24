@@ -1,7 +1,14 @@
-import { Box, IconButton, TextField, Button } from "@mui/material";
-import { Add, Remove, ShoppingCart } from "@mui/icons-material";
+import { useState } from "react";
+import {
+  Box,
+  IconButton,
+  InputBase,
+  Button,
+} from "@mui/material";
+import { Add, Remove } from "@mui/icons-material";
+import { toast } from "react-toastify";
 import { cartService } from "../../../services/cartService";
-import { useNavigate } from "react-router-dom";
+import { useCart } from "../../../contexts/CartContext";
 import type { Book } from "../../../types/Book";
 
 type Props = {
@@ -15,86 +22,100 @@ export default function AddToCartSection({
   quantity,
   setQuantity,
 }: Props) {
-  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const { refreshCart } = useCart();
 
   const handleAddToCart = async () => {
+    if (!book) return;
+
+    setLoading(true);
     try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        if (window.confirm("Bạn cần đăng nhập để mua hàng. Đăng nhập ngay?")) {
-          navigate("/login");
-        }
-        return;
-      }
-
+      // 1. Lấy cartId
       const cartId = await cartService.getMyCartId();
+
       if (!cartId) {
-        alert("Lỗi: Không tìm thấy giỏ hàng.");
+        toast.error("Vui lòng đăng nhập để thêm vào giỏ hàng!");
         return;
       }
 
-      const finalPrice = book.price || 0;
-
+      // 2. Gọi API thêm vào giỏ
       const result = await cartService.addItem({
         cartId,
         bookId: book._id,
         quantity,
-        price: finalPrice,
+        price: book.price || 0,
       });
 
       if (result.success) {
+        toast.success(
+          `Đã thêm ${quantity} cuốn "${book.title}" vào giỏ hàng!`,
+          {
+            position: "top-right",
+            autoClose: 3000,
+          }
+        );
       } else {
-        alert("❌ Lỗi: " + result.message);
+        toast.error(result.message || "Có lỗi khi thêm vào giỏ hàng.");
       }
     } catch (error) {
       console.error("Lỗi handleAddToCart:", error);
-      alert("Có lỗi xảy ra.");
+      toast.error("Đã có lỗi xảy ra. Vui lòng thử lại!");
+    } finally {
+      setLoading(false);
+      refreshCart();
     }
   };
 
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 12 }}>
-      {/* Bộ chọn số lượng */}
+    <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+      {/* Chọn số lượng */}
       <Box
         sx={{
           display: "flex",
           alignItems: "center",
           border: "1px solid #ddd",
           borderRadius: 1,
+          height: 40,
         }}
       >
-        <IconButton onClick={() => setQuantity(Math.max(1, quantity - 1))}>
-          <Remove />
-        </IconButton>
-        <TextField
-          value={quantity}
-          onChange={(e) =>
-            setQuantity(Math.max(1, parseInt(e.target.value) || 1))
-          }
+        <IconButton
           size="small"
-          sx={{ width: 60, "& input": { textAlign: "center" } }}
+          onClick={() => setQuantity(Math.max(1, quantity - 1))}
+        >
+          <Remove fontSize="small" />
+        </IconButton>
+
+        <InputBase
+          value={quantity}
+          readOnly
+          inputProps={{
+            style: { textAlign: "center", width: 40 },
+          }}
         />
-        <IconButton onClick={() => setQuantity(quantity + 1)}>
-          <Add />
+
+        <IconButton
+          size="small"
+          onClick={() => setQuantity(quantity + 1)}
+        >
+          <Add fontSize="small" />
         </IconButton>
       </Box>
 
       {/* Nút thêm vào giỏ */}
       <Button
         variant="contained"
-        startIcon={<ShoppingCart fontSize="small" />}
-        sx={{
-          bgcolor: "#27ae60",
-          fontSize: "0.9rem",
-          px: 12.0,
-          py: 1.2,
-          borderRadius: 2,
-          textTransform: "none",
-          "&:hover": { bgcolor: "#219653" },
-        }}
         onClick={handleAddToCart}
+        disabled={loading}
+        startIcon={loading ? null : <Add />}
+        sx={{
+          borderRadius: 1,
+          px: 3,
+          height: 40,
+          fontWeight: 700,
+          textTransform: "none",
+        }}
       >
-        Thêm vào giỏ
+        {loading ? "Đang xử lý..." : "Thêm vào giỏ"}
       </Button>
     </Box>
   );
