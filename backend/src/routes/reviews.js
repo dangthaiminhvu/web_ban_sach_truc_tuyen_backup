@@ -289,6 +289,32 @@ router.get(
 );
 
 /**
+ * @route   GET /api/reviews/book/:bookId
+ * @desc    Lấy danh sách đánh giá của một cuốn sách cụ thể
+ * @access  Public
+ */
+router.get("/book/:bookId", async (req, res) => {
+  try {
+    const { bookId } = req.params;
+
+    // Lấy tất cả review chưa bị xóa của sách này
+    const reviews = await Review.find({
+      bookId,
+      isDeleted: false,
+    })
+      .populate("accountId", "username firstName lastName avatarUrl") // Lấy thông tin người dùng để hiển thị
+      .sort({ createdAt: -1 }); // Mới nhất lên đầu
+
+    res.status(200).json({
+      success: true,
+      data: reviews,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/**
  * @route GET /api/reviews/:id
  * @desc Lấy chi tiết 1 đánh giá
  * @access Public

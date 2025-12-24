@@ -93,15 +93,14 @@ export const reviewService = {
   },
 
   // Lấy đánh giá theo sách
-  getByBook: async (bookId: string) => {
+  getByBook: async (
+    bookId: string
+  ): Promise<{ success: boolean; data: Review[] }> => {
     const res = await AppConfig.api.get(`${REVIEW_URL}/book/${bookId}`);
-    return res.data;
-  },
-
-  // Lấy đánh giá theo người dùng
-  getByAccount: async (accountId: string) => {
-    const res = await AppConfig.api.get(`${REVIEW_URL}/account/${accountId}`);
-    return res.data;
+    return {
+      success: res.data?.success ?? false,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+    };
   },
 
   // Tạo mới đánh giá
