@@ -19,6 +19,8 @@ import { useNavigate } from "react-router-dom";
 import type { Book } from "../../../../types/Book";
 import BookImageGallery from "../../BookDetail/BookImageGallery";
 import { toast } from "react-toastify";
+import { cartService } from "../../../../services/cartService";
+import { useCart } from "../../../../contexts/CartContext";
 
 interface BookQuickViewModalProps {
   open: boolean;
@@ -35,6 +37,8 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const navigate = useNavigate();
   const [quantity, setQuantity] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const { refreshCart } = useCart();
 
   // Reset số lượng mỗi khi mở modal
   useEffect(() => {
@@ -55,16 +59,46 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
     navigate(`/books/${book._id}`);
   };
 
-  const handleAddToCart = () => {
-    // Hiển thị thông báo đẹp mắt
-    toast.success(`Đã thêm ${quantity} cuốn "${book.title}" vào giỏ hàng!`, {
-      position: "top-right",
-      autoClose: 3000,
-    });
+  const handleAddToCart = async () => {
+    if (!book) return;
 
-    // Thực hiện các logic lưu giỏ hàng của bạn ở đây (nếu có)
+    setLoading(true);
+    try {
+      // 1. Lấy Cart ID của người dùng (từ service của bạn)
+      const cartId = await cartService.getMyCartId();
 
-    onClose();
+      if (!cartId) {
+        toast.error("Không thể xác định giỏ hàng. Vui lòng đăng nhập lại!");
+        return;
+      }
+
+      // 2. Gọi API thêm vào giỏ hàng
+      const result = await cartService.addItem({
+        cartId: cartId,
+        bookId: book._id,
+        quantity: quantity,
+        price: book.price || 0,
+      });
+
+      if (result.success) {
+        toast.success(
+          `Đã thêm ${quantity} cuốn "${book.title}" vào giỏ hàng!`,
+          {
+            position: "top-right",
+            autoClose: 3000,
+          }
+        );
+        onClose(); // Đóng modal sau khi thêm thành công
+      } else {
+        toast.error(result.message || "Có lỗi xảy ra khi thêm vào giỏ hàng.");
+      }
+    } catch (error) {
+      console.error("Lỗi add to cart:", error);
+      toast.error("Đã có lỗi xảy ra. Vui lòng thử lại!");
+    } finally {
+      setLoading(false);
+      refreshCart();
+    }
   };
 
   // Safe data
@@ -240,7 +274,8 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
                 <Button
                   variant="contained"
                   onClick={handleAddToCart}
-                  startIcon={<AddIcon />}
+                  disabled={loading}
+                  startIcon={loading ? null : <AddIcon />}
                   sx={{
                     borderRadius: "4px",
                     px: 3,
@@ -249,7 +284,7 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
                     fontWeight: 700,
                   }}
                 >
-                  Thêm vào giỏ
+                  {loading ? "Đang xử lý..." : "Thêm vào giỏ"}
                 </Button>
 
                 <Button
