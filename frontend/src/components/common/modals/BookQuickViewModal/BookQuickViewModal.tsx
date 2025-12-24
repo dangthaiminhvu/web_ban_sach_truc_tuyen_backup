@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   Dialog,
-  DialogTitle,
-  DialogContent,
   IconButton,
   Typography,
   Box,
@@ -20,6 +18,7 @@ import RemoveIcon from "@mui/icons-material/Remove";
 import { useNavigate } from "react-router-dom";
 import type { Book } from "../../../../types/Book";
 import BookImageGallery from "../../BookDetail/BookImageGallery";
+import { toast } from "react-toastify";
 
 interface BookQuickViewModalProps {
   open: boolean;
@@ -50,24 +49,21 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
     ...(book.reviewImageUrls ?? []),
   ].filter((img): img is string => !!img);
 
-  // Handle quantity
-  const handleQuantityChange = (type: "increase" | "decrease") => {
-    if (type === "decrease" && quantity > 1) {
-      setQuantity((prev) => prev - 1);
-    } else if (type === "increase") {
-      setQuantity((prev) => prev + 1);
-    }
-  };
-
   // Handle navigation
   const handleViewDetail = () => {
     onClose();
     navigate(`/books/${book._id}`);
   };
 
-  // Handle Add to cart
   const handleAddToCart = () => {
-    alert(`Đã thêm ${quantity} cuốn "${book.title}" vào giỏ hàng!`);
+    // Hiển thị thông báo đẹp mắt
+    toast.success(`Đã thêm ${quantity} cuốn "${book.title}" vào giỏ hàng!`, {
+      position: "top-right",
+      autoClose: 3000,
+    });
+
+    // Thực hiện các logic lưu giỏ hàng của bạn ở đây (nếu có)
+
     onClose();
   };
 
@@ -80,250 +76,188 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      maxWidth="lg"
+      maxWidth={isMobile ? "xs" : "md"}
       fullWidth
-      scroll="body"
       PaperProps={{
         sx: {
-          borderRadius: 1,
+          borderRadius: "8px",
           overflow: "hidden",
+          height: "auto",
+          maxHeight: "95vh",
         },
       }}
     >
-      {/* --- HEADER --- */}
-      <DialogTitle
+      {/* HEADER */}
+      <Box
         sx={{
           bgcolor: "primary.main",
           color: "white",
+          py: isMobile ? 1 : 1.5,
+          px: isMobile ? 2 : 3,
           display: "flex",
-          justifyContent: "center",
+          justifyContent: "space-between",
           alignItems: "center",
-          position: "relative",
-          py: 1.5,
-          typography: "h6",
-          textTransform: "uppercase",
-          fontWeight: "bold",
         }}
       >
-        THÔNG TIN SẢN PHẨM
-        <IconButton
-          aria-label="close"
-          onClick={onClose}
-          sx={{
-            position: "absolute",
-            right: 8,
-            top: "50%",
-            transform: "translateY(-50%)",
-            color: "white",
-            "&:hover": { bgcolor: "rgba(255,255,255,0.2)" },
-          }}
-        >
-          <CloseIcon />
+        <Typography variant="subtitle1" fontWeight={700}>
+          THÔNG TIN SẢN PHẨM
+        </Typography>
+        <IconButton onClick={onClose} size="small" sx={{ color: "white" }}>
+          <CloseIcon fontSize="small" />
         </IconButton>
-      </DialogTitle>
+      </Box>
 
-      {/* --- CONTENT --- */}
-      <DialogContent sx={{ p: 0 }}>
-        {/* Container Grid */}
+      {/* CONTENT */}
+      <Box sx={{ p: 0 }}>
         <Grid container>
-          {/* CỘT TRÁI: ẢNH */}
+          {/* CỘT TRÁI: ẢNH - Dùng size */}
           <Grid
             size={{ xs: 12, md: 5 }}
             sx={{
               p: 3,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
               borderRight: { md: "1px solid #eee" },
             }}
           >
-            <BookImageGallery images={allImages} />
+            <Box sx={{ width: "100%" }}>
+              <BookImageGallery images={allImages} />
+            </Box>
           </Grid>
 
-          {/* CỘT PHẢI: THÔNG TIN  */}
+          {/* CỘT PHẢI: THÔNG TIN - Dùng size */}
           <Grid
             size={{ xs: 12, md: 7 }}
             sx={{
               p: 3,
               display: "flex",
               flexDirection: "column",
-              height: "100%",
+              justifyContent: "center",
             }}
           >
-            {/* Tên sách */}
             <Typography
               variant="h5"
-              component="h2"
-              sx={{
-                fontWeight: 600,
-                mb: 2,
-                color: "#333",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
+              fontWeight={700}
+              sx={{ mb: 1.5, color: "#333", fontSize: "1.4rem" }}
             >
               {book.title}
             </Typography>
 
-            {/* Giá */}
-            <Box
-              sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2.5 }}
-            >
-              <Typography
-                variant="h4"
-                sx={{
-                  fontWeight: 700,
-                  color: "primary.main",
-                  lineHeight: 1,
-                }}
-              >
-                {book.price?.toLocaleString()}đ
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
+              <Typography variant="h5" fontWeight={700} color="primary.main">
+                {book.price?.toLocaleString()}₫
               </Typography>
-
               {(book.oldPrice ?? 0) > 0 && (
                 <Typography
-                  variant="h6"
-                  sx={{
-                    textDecoration: "line-through",
-                    color: "#999",
-                    fontWeight: 400,
-                  }}
+                  variant="body1"
+                  sx={{ textDecoration: "line-through", color: "#999" }}
                 >
-                  {book.oldPrice?.toLocaleString()}đ
+                  {book.oldPrice?.toLocaleString()}₫
                 </Typography>
               )}
-
-              {(book.discount ?? 0) > 0 && (
-                <Chip
-                  label={`-${book.discount}%`}
-                  color="error"
-                  size="small"
-                  sx={{ fontWeight: "bold", height: 24 }}
-                />
-              )}
+              <Chip
+                label={`-${book.discount}%`}
+                color="error"
+                size="small"
+                sx={{ fontWeight: "bold", height: 24 }}
+              />
             </Box>
 
-            {/* Mô tả */}
             <Typography
-              variant="body1"
+              variant="body2"
               sx={{
-                mb: 2.5,
-                color: "#555",
-                textAlign: "justify",
+                mb: 2,
+                color: "#666",
                 display: "-webkit-box",
-                WebkitLineClamp: 7,
+                WebkitLineClamp: 4,
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
-                textOverflow: "ellipsis",
                 lineHeight: 1.6,
               }}
             >
-              {book.description ||
-                "Chưa có mô tả cho sản phẩm này. Vui lòng xem chi tiết để biết thêm thông tin."}
+              {book.description || "Chưa có mô tả."}
             </Typography>
 
-            <Divider sx={{ my: 2 }} />
+            <Divider sx={{ mb: 2 }} />
 
-            {/* Thông tin bổ sung */}
-            <Box sx={{ mb: 2.5, "& > p": { mb: 0.8 } }}>
-              <Typography variant="body1">
+            <Box sx={{ mb: 2, "& p": { fontSize: "0.9rem", mb: 0.5 } }}>
+              <Typography>
                 <strong>Nhà cung cấp:</strong> {publisherName}
               </Typography>
-              <Typography variant="body1">
+              <Typography>
                 <strong>Mã sản phẩm:</strong> {productCode}
               </Typography>
             </Box>
 
-            {/* Chọn số lượng */}
-            <Box sx={{ mb: 3 }}>
-              <Typography sx={{ fontWeight: 600, mb: 1 }}>Số lượng</Typography>
+            {/* CHỌN SỐ LƯỢNG & NÚT BẤM */}
+            <Box sx={{ mt: 1 }}>
+              <Typography
+                variant="caption"
+                fontWeight={700}
+                sx={{ mb: 1, display: "block" }}
+              >
+                SỐ LƯỢNG
+              </Typography>
               <Box
                 sx={{
-                  display: "inline-flex",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 2,
                   alignItems: "center",
-                  border: "1px solid #ddd",
-                  borderRadius: 1,
                 }}
               >
-                <IconButton
-                  onClick={() => handleQuantityChange("decrease")}
-                  disabled={quantity <= 1}
-                  size="small"
-                  sx={{ p: 1 }}
-                >
-                  <RemoveIcon fontSize="small" />
-                </IconButton>
-                <InputBase
-                  value={quantity}
-                  readOnly
-                  inputProps={{
-                    style: { textAlign: "center", width: "50px" },
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    border: "1px solid #ddd",
+                    borderRadius: 1,
+                    height: 40,
                   }}
-                  sx={{ fontWeight: 500 }}
-                />
-                <IconButton
-                  onClick={() => handleQuantityChange("increase")}
-                  size="small"
-                  sx={{ p: 1 }}
                 >
-                  <AddIcon fontSize="small" />
-                </IconButton>
-              </Box>
-            </Box>
+                  <IconButton
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    size="small"
+                  >
+                    <RemoveIcon fontSize="small" />
+                  </IconButton>
+                  <InputBase
+                    value={quantity}
+                    readOnly
+                    inputProps={{
+                      style: { textAlign: "center", width: "40px" },
+                    }}
+                  />
+                  <IconButton
+                    onClick={() => setQuantity((q) => q + 1)}
+                    size="small"
+                  >
+                    <AddIcon fontSize="small" />
+                  </IconButton>
+                </Box>
 
-            {/* Nút hành động (Được đẩy xuống đáy) */}
-            <Box
-              sx={{
-                display: "flex",
-                gap: 2,
-                flexDirection: isMobile ? "column" : "row",
-                alignItems: "center",
-                marginTop: "auto", // [QUAN TRỌNG] Đẩy box này xuống cuối cùng
-              }}
-            >
-              {/* Nút THÊM VÀO GIỎ */}
-              <Button
-                variant="outlined"
-                onClick={handleAddToCart}
-                startIcon={<AddIcon />}
-                sx={{
-                  borderColor: "primary.main",
-                  color: "primary.main",
-                  borderRadius: "25px",
-                  padding: "10px 24px",
-                  textTransform: "uppercase",
-                  fontWeight: "bold",
-                  fontSize: "1rem",
-                  width: isMobile ? "100%" : "auto",
-                  transition: "all 0.3s ease",
-                  "&:hover": {
-                    borderColor: "primary.main",
-                    backgroundColor: "primary.main",
-                    color: "#fff",
-                  },
-                }}
-              >
-                Thêm vào giỏ
-              </Button>
-
-              <Box sx={{ display: "flex", alignItems: "center" }}>
-                <Typography variant="body1" sx={{ mr: 1, color: "#666" }}>
-                  hoặc
-                </Typography>
-                {/* Nút XEM CHI TIẾT */}
                 <Button
-                  variant="text"
+                  variant="contained"
+                  onClick={handleAddToCart}
+                  startIcon={<AddIcon />}
+                  sx={{
+                    borderRadius: "4px",
+                    px: 3,
+                    height: 40,
+                    textTransform: "none",
+                    fontWeight: 700,
+                  }}
+                >
+                  Thêm vào giỏ
+                </Button>
+
+                <Button
                   onClick={handleViewDetail}
                   sx={{
-                    color: "#d32f2f",
+                    color: "error.main",
                     fontWeight: 700,
                     textTransform: "none",
-                    fontSize: "1rem",
-                    padding: "6px 12px",
-                    "&:hover": {
-                      backgroundColor: "rgba(211, 47, 47, 0.04)",
-                      textDecoration: "underline",
-                    },
                   }}
                 >
                   Xem chi tiết
@@ -332,7 +266,7 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
             </Box>
           </Grid>
         </Grid>
-      </DialogContent>
+      </Box>
     </Dialog>
   );
 };
