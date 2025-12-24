@@ -29,12 +29,12 @@ const HomePostsSection: React.FC<HomePostsSectionProps> = ({ posts }) => {
         </Box>
       </ScrollReveal>
 
-      <Grid container spacing={2}>
+      <Grid container spacing={2} columns={5}>
+        {/* Set tổng số cột là 5 */}
         {posts.map((p) => (
-          // 12 cột / 5 cái = 2.4 mỗi cái
           <Grid
             key={p._id}
-            sx={{ width: "20%", flexBasis: "20%", maxWidth: "20%" }}
+            size={1} // Mỗi card chiếm 1 phần trong tổng số 5 phần
           >
             <ScrollReveal>
               {/* Bạn có thể thêm delay nhẹ cho từng cái nếu muốn, 
