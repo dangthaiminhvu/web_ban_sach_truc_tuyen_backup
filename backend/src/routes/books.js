@@ -20,7 +20,8 @@ router.get("/", async (req, res) => {
       search,
       authorName,
       publisherName,
-      bookTypeName,
+      bookTypeName, // backward-compatible single name
+      bookTypeNames, // NEW: accept array or comma-separated list
       bookCoverName,
       language,
       translator,
@@ -91,6 +92,38 @@ router.get("/", async (req, res) => {
     addRange("averageRating", minAverageRating, maxAverageRating);
     addRange("quantity", minQuantity, maxQuantity);
     addRange("soldCount", minSoldCount, maxSoldCount);
+
+    // --- OPTIMIZATION: If frontend supplies bookTypeNames (array or CSV),
+    // try to resolve them to BookType IDs and filter by bookTypeId early
+    if (bookTypeNames) {
+      const namesArray = Array.isArray(bookTypeNames)
+        ? bookTypeNames.map((n) => String(n).trim())
+        : String(bookTypeNames)
+            .split(",")
+            .map((n) => n.trim())
+            .filter(Boolean);
+
+      if (namesArray.length > 0) {
+        try {
+          const matchedTypes = await BookType.find({
+            name: { $in: namesArray },
+          })
+            .select("_id")
+            .lean();
+          const ids = matchedTypes.map((t) => t._id);
+          // If we found matching IDs, filter by bookTypeId to avoid heavy lookup-filter
+          if (ids.length > 0) {
+            preLookupFilters.push({ bookTypeId: { $in: ids } });
+          } else {
+            // No types matched - ensure empty result set
+            preLookupFilters.push({ _id: { $in: [] } });
+          }
+        } catch (e) {
+          // on error, skip optimization and let post-lookup filtering handle it
+          console.warn("Error resolving bookTypeNames to IDs:", e.message);
+        }
+      }
+    }
 
     const preMatch =
       preLookupFilters.length > 0 ? { $and: preLookupFilters } : {};

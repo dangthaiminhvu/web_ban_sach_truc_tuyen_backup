@@ -1,6 +1,8 @@
 import { styled, alpha } from "@mui/material/styles";
 import { InputBase } from "@mui/material";
 import { Search } from "@mui/icons-material";
+import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 
 const SearchBox = styled("div")(({ theme }) => ({
   position: "relative",
@@ -34,6 +36,23 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
 }));
 
 const SearchBar = () => {
+  const [searchValue, setSearchValue] = useState("");
+  const navigate = useNavigate();
+
+  const handleSearch = () => {
+    const trimmedValue = searchValue.trim();
+    if (trimmedValue) {
+      // Điều hướng về trang sản phẩm với tham số search
+      navigate(`/products?search=${encodeURIComponent(trimmedValue)}`);
+    }
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      handleSearch();
+    }
+  };
+
   return (
     <SearchBox>
       <SearchIconWrapper>
@@ -42,6 +61,9 @@ const SearchBar = () => {
       <StyledInputBase
         placeholder="Nhập từ khóa bạn muốn tìm..."
         sx={{ width: "100%" }}
+        value={searchValue} // Liên kết với state
+        onChange={(e) => setSearchValue(e.target.value)} // Cập nhật state khi gõ
+        onKeyDown={handleKeyDown} // Bắt sự kiện nhấn phím
       />
     </SearchBox>
   );
