@@ -15,13 +15,13 @@ type ApiBook = any;
 
 export default function BookDetail() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
 
   const [book, setBook] = useState<Book | null>(null);
   const [relatedBooks, setRelatedBooks] = useState<Book[]>([]);
   const [bestSellingBooks, setBestSellingBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
-  
+
   useEffect(() => {
     if (!id) return;
 
@@ -29,10 +29,11 @@ export default function BookDetail() {
       try {
         setLoading(true);
 
+        /* ================= FETCH BOOK ================= */
         const res = await bookService.getById(id);
         const raw: ApiBook = res.data;
 
-        /* ===== TÁCH BIẾN AN TOÀN ===== */
+        /* ===== SAFE OBJECT EXTRACT ===== */
         const authorObj =
           raw.authorId && typeof raw.authorId === "object"
             ? raw.authorId
@@ -48,7 +49,11 @@ export default function BookDetail() {
             ? raw.bookTypeId
             : null;
 
-        /* ===== MAP SANG BOOK ===== */
+        /* ===== LƯU RIÊNG NAME (DÙNG CHO RELATED) ===== */
+        const bookTypeName =
+          bookTypeObj && bookTypeObj.name ? bookTypeObj.name : null;
+
+        /* ================= MAP BOOK ================= */
         const mappedBook: Book = {
           _id: raw._id,
           title: raw.title,
@@ -78,39 +83,39 @@ export default function BookDetail() {
 
           author: authorObj
             ? {
-              _id: authorObj._id,
-              firstName: authorObj.firstName,
-              lastName: authorObj.lastName,
-              fullName: `${authorObj.firstName} ${authorObj.lastName}`,
-            }
+                _id: authorObj._id,
+                firstName: authorObj.firstName,
+                lastName: authorObj.lastName,
+                fullName: `${authorObj.firstName} ${authorObj.lastName}`,
+              }
             : undefined,
 
           publisher: publisherObj
             ? {
-              _id: publisherObj._id,
-              name: publisherObj.name,
-            }
+                _id: publisherObj._id,
+                name: publisherObj.name,
+              }
             : undefined,
 
-          bookType: bookTypeObj
-            ? {
-              _id: bookTypeObj._id,
-              name: bookTypeObj.name,
-              slug: bookTypeObj.slug,
-            }
-            : undefined,
+          /* ===== BOOK TYPE CHỈ TẠO KHI CÓ SLUG (CHO BREADCRUMB) ===== */
+          bookType:
+            bookTypeObj && bookTypeObj.slug
+              ? {
+                  _id: bookTypeObj._id,
+                  name: bookTypeObj.name,
+                  slug: bookTypeObj.slug,
+                }
+              : undefined,
         };
 
         setBook(mappedBook);
 
-        /* ===== SÁCH LIÊN QUAN (CÙNG THỂ LOẠI) ===== */
-        if (mappedBook.bookType?.name) {
+        /* ================= RELATED BOOKS ================= */
+        if (bookTypeName) {
           const relatedRes = await bookService.get(
             0,
             8,
-            {
-              bookTypeName: mappedBook.bookType.name,
-            },
+            { bookTypeName },
             "-createdAt"
           );
 
@@ -123,18 +128,27 @@ export default function BookDetail() {
           } else {
             setRelatedBooks([]);
           }
+        } else {
+          setRelatedBooks([]);
         }
 
-        /* ===== SÁCH BÁN CHẠY ===== */
+        /* ================= BEST SELLING ================= */
         const bestSellingRes = await bookService.get(0, 12, {
           minQuantity: 1,
         });
 
-        const sortedBestSelling = [...bestSellingRes.data]
-          .sort((a: Book, b: Book) => (b.soldCount ?? 0) - (a.soldCount ?? 0))
-          .slice(0, 12);
+        if (bestSellingRes?.success && Array.isArray(bestSellingRes.data)) {
+          const sorted = [...bestSellingRes.data]
+            .sort(
+              (a: Book, b: Book) =>
+                (b.soldCount ?? 0) - (a.soldCount ?? 0)
+            )
+            .slice(0, 12);
 
-        setBestSellingBooks(sortedBestSelling);
+          setBestSellingBooks(sorted);
+        } else {
+          setBestSellingBooks([]);
+        }
       } catch (error) {
         console.error("❌ Lỗi tải chi tiết sách:", error);
       } finally {
@@ -145,6 +159,7 @@ export default function BookDetail() {
     fetchData();
   }, [id]);
 
+  /* ================= LOADING ================= */
   if (loading || !book) {
     return (
       <Box sx={{ py: 10, textAlign: "center" }}>
@@ -153,23 +168,23 @@ export default function BookDetail() {
     );
   }
 
-  /* ===== BREADCRUMB ITEMS ===== */
-  const breadcrumbItems = [];
+  /* ================= BREADCRUMB ================= */
+  const breadcrumbItems: { label: string; to?: string }[] = [];
 
-  if (book.bookType) {
+  if (book.bookType?.slug) {
     breadcrumbItems.push({
       label: book.bookType.name,
-      to: `/books/type/${book.bookType.slug}`,
+      to: `/products/${book.bookType.slug}`,
     });
   }
 
   breadcrumbItems.push({ label: book.title });
 
+  /* ================= RENDER ================= */
   return (
-
     <Box sx={{ bgcolor: "#f8f9fa", minHeight: "100vh", py: { xs: 4, md: 6 } }}>
       <Box sx={{ maxWidth: 1200, mx: "auto", px: { xs: 2, md: 3 } }}>
-        {/* ===== BREADCRUMB ===== */}
+        {/* Breadcrumb */}
         <Breadcrumbs items={breadcrumbItems} sx={{ mb: 3 }} />
 
         <BookDetailLayout
@@ -183,9 +198,11 @@ export default function BookDetail() {
           accountId={user?._id}
         />
 
-        <Box sx={{ mt: 6, mb: 10 }}>
-          <BookCarouselNoTitle books={relatedBooks} />
-        </Box>
+        {relatedBooks.length > 0 && (
+          <Box sx={{ mt: 6, mb: 10 }}>
+            <BookCarouselNoTitle books={relatedBooks} />
+          </Box>
+        )}
       </Box>
     </Box>
   );
