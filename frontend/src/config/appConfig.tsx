@@ -2,7 +2,7 @@ import axios from "axios";
 import type { AxiosInstance } from "axios";
 
 export const AppConfig = {
-  base: "http://localhost:5000/api",
+  base: import.meta.env.VITE_API_BASE_URL,
 
   routes: {
     auth: "/auth",
@@ -37,8 +37,12 @@ export const AppConfig = {
 
   // Tạo instance axios dùng chung
   api: (() => {
+    // Ưu tiên lấy từ biến môi trường, nếu không có mới dùng localhost (để vẫn chạy được ở máy cá nhân)
+    const apiBaseUrl =
+      import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+
     const instance: AxiosInstance = axios.create({
-      baseURL: "http://localhost:5000/api",
+      baseURL: apiBaseUrl,
       headers: { "Content-Type": "application/json" },
     });
 
