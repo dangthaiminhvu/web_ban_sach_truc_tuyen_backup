@@ -209,19 +209,15 @@ const ProductCategoryPage = () => {
   ]);
 
   const fetchBooks = async () => {
-    // Kiểm tra slug để đảm bảo không fetch với dữ liệu cũ khi chuyển category nhanh
-    if (category && categoryInfo?.slug !== category) {
-      return; // categoryInfo không khớp với category hiện tại
-    }
-    if (subCategory && subCategoryInfo?.slug !== subCategory) {
-      return; // subCategoryInfo không khớp với subCategory hiện tại
-    }
+    // 1. Kiểm tra slug để đảm bảo dữ liệu đồng bộ
+    if (category && categoryInfo?.slug !== category) return;
+    if (subCategory && subCategoryInfo?.slug !== subCategory) return;
 
     setLoading(true);
-    // Reset books ngay lập tức để tránh hiển thị dữ liệu cũ
-    setBooks([]);
+    setBooks([]); // Clear dữ liệu cũ ngay lập tức
+
     try {
-      // Xác định sort
+      // 2. Xác định chuỗi Sort cho API
       let sort = "";
       switch (selectedFilter) {
         case "new":
@@ -240,38 +236,15 @@ const ProductCategoryPage = () => {
           sort = "-createdAt";
       }
 
-      // Filter theo price ranges
-      const priceFilters: any = {};
-      if (selectedPriceRanges.length > 0) {
-        const priceRange = priceRanges.find((r) =>
-          selectedPriceRanges.includes(r.id)
-        );
-        if (priceRange) {
-          if (priceRange.min > 0) {
-            priceFilters.minPrice = priceRange.min;
-          }
-          if (priceRange.max !== Infinity) {
-            priceFilters.maxPrice = priceRange.max;
-          }
-        }
-      }
-
-      // Xác định bookTypeNames để filter
+      // 3. Lấy danh sách tên các thể loại cần fetch
       let bookTypeNames: string[] = [];
-
       if (subCategoryInfo) {
-        // Nếu có subCategory, chỉ filter theo subCategory name
         bookTypeNames = [subCategoryInfo.name];
       } else if (categoryInfo && category) {
-        // Nếu chỉ có category (không có subCategory), lấy tất cả subcategories
         bookTypeNames = getAllBooksInCategory(category, bookTypeTree);
-        // Nếu không tìm thấy trong tree, fallback về category name
-        if (bookTypeNames.length === 0) {
-          bookTypeNames = [categoryInfo.name];
-        }
+        if (bookTypeNames.length === 0) bookTypeNames = [categoryInfo.name];
       }
 
-      // Nếu không có bookTypeNames, không fetch
       if (bookTypeNames.length === 0) {
         setBooks([]);
         setTotalCount(0);
@@ -279,28 +252,15 @@ const ProductCategoryPage = () => {
         return;
       }
 
-      // Fetch books cho từng bookTypeName và merge kết quả
+      // 4. Gọi API fetch sách (không truyền minPrice/maxPrice vào filters để lấy hết về lọc sau)
       const allBooksPromises = bookTypeNames.map(async (bookTypeName) => {
-        const filters = {
-          ...priceFilters,
-          bookTypeName,
-        };
-
-        // Lấy tất cả sách (không pagination) để merge, sau đó sẽ paginate ở frontend
-        const response = await bookService.get(
-          0,
-          500, // Lấy nhiều để đảm bảo có đủ dữ liệu
-          filters,
-          sort
-        );
-
+        const response = await bookService.get(0, 1000, { bookTypeName }, sort);
         return response.success ? response.data : [];
       });
 
       const allBooksArrays = await Promise.all(allBooksPromises);
 
-      // Do một cuốn sách có thể có nhiều thể loại và khi call api có thể trả về nhiều lần sách đó,
-      // nên ta cần merge để loại bỏ duplicate (dựa trên _id)
+      // 5. Merge và loại bỏ sách trùng lặp (Duplicate)
       const bookMap = new Map<string, Book>();
       for (const booksArray of allBooksArrays) {
         for (const book of booksArray) {
@@ -309,11 +269,24 @@ const ProductCategoryPage = () => {
           }
         }
       }
-
-      // Convert map thành array và sort lại
       let mergedBooks = Array.from(bookMap.values());
 
-      // Sort lại theo sort criteria
+      // 6. --- QUAN TRỌNG: Lọc theo nhiều khoảng giá đã chọn ---
+      if (selectedPriceRanges.length > 0) {
+        const activeRanges = priceRanges.filter((r) =>
+          selectedPriceRanges.includes(r.id)
+        );
+
+        mergedBooks = mergedBooks.filter((book) => {
+          // Kiểm tra xem giá sách có rơi vào BẤT KỲ khoảng nào đã chọn không
+          return activeRanges.some((range) => {
+            const price = book.price;
+            return price >= range.min && price <= range.max;
+          });
+        });
+      }
+
+      // 7. Sắp xếp lại danh sách sau khi đã merge và lọc
       const sortField = sort.startsWith("-") ? sort.substring(1) : sort;
       const sortOrder = sort.startsWith("-") ? -1 : 1;
       mergedBooks.sort((a, b) => {
@@ -322,13 +295,11 @@ const ProductCategoryPage = () => {
         return (aVal > bVal ? 1 : aVal < bVal ? -1 : 0) * sortOrder;
       });
 
-      // Tính toán totalPages trước
-      const calculatedTotalPages = Math.ceil(mergedBooks.length / booksPerPage);
-
-      // Nếu trang hiện tại vượt quá tổng số trang, sử dụng trang 1
-      // (currentPage đã được reset về 1 khi category/subCategory thay đổi)
+      // 8. Cập nhật State và Phân trang (Pagination)
+      const total = mergedBooks.length;
+      const calculatedTotalPages = Math.ceil(total / booksPerPage);
       const pageToUse =
-        calculatedTotalPages > 0 && currentPage > calculatedTotalPages
+        currentPage > calculatedTotalPages && calculatedTotalPages > 0
           ? 1
           : currentPage;
 
@@ -338,7 +309,7 @@ const ProductCategoryPage = () => {
           pageToUse * booksPerPage
         )
       );
-      setTotalCount(mergedBooks.length);
+      setTotalCount(total);
     } catch (error) {
       console.error("Lỗi khi fetch books:", error);
       setBooks([]);

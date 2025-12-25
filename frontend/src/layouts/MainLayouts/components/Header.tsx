@@ -18,7 +18,6 @@ import {
   Avatar,
   Badge,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import {
   Notifications,
   AccountCircle,
@@ -32,7 +31,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef, type JSX } from "react";
 import Logo from "../../../components/common/Logo/Logo";
 import SearchBar from "../../../components/common/SearchBar/SearchBar";
-import { ShieldIcon } from "lucide-react";
+import { MenuIcon, ShieldIcon } from "lucide-react";
 import { usePermissions } from "../../../hooks/usePermissions";
 import {
   bookTypeService,
@@ -438,39 +437,54 @@ export default function Header(): JSX.Element {
     }
   };
 
-  const navButtonSx = {
-    color: "white",
+  const getNavButtonSx = (isOpen: boolean) => ({
+    color: isOpen ? `${theme.palette.primary.main} !important` : "white",
     position: "relative",
-    overflow: "hidden",
     borderRadius: 0,
-    // đảm bảo nội dung nút luôn trên overlay
-    "& *": {
-      position: "relative",
-      zIndex: 1,
-    },
-    // overlay tăng dần từ đáy -> dùng height transition để chắc chắn xuất từ dưới lên
+    height: "100%",
+    padding: "12px 20px",
+    transition: "all 300ms ease",
+    textTransform: "none",
+    zIndex: 1,
+
     "&::before": {
       content: '""',
       position: "absolute",
       left: 0,
       right: 0,
       bottom: 0,
-      height: "0%",
-      bgcolor: alpha(theme.palette.primary.dark, 0.18),
-      zIndex: 0,
+      height: isOpen ? "100%" : "0%",
+      bgcolor: "#fcfcfc",
+      zIndex: -1,
       transition: "height 300ms cubic-bezier(0.2,0.8,0.2,1)",
-      borderRadius: 0,
-      pointerEvents: "none",
     },
-    "&:hover::before": {
-      height: "100%",
+
+    // Hiệu ứng xoay cho icon Menu ở đầu
+    "& .MuiButton-startIcon": {
+      transition: "transform 0.4s ease-in-out",
+      transform: isOpen ? "rotate(180deg)" : "rotate(-180deg)",
     },
-    // giữ màu chữ trắng khi hover
+
+    "& .MuiButton-label, & .MuiTypography-root, &": {
+      zIndex: 2,
+      display: "flex",
+      alignItems: "center",
+      gap: 1.5,
+      color: isOpen ? `${theme.palette.primary.main} !important` : "inherit",
+    },
+
     "&:hover": {
-      color: "white",
-      backgroundColor: "transparent", // đảm bảo không bị nền mặc định che
+      backgroundColor: "transparent !important",
+      color: `${theme.palette.primary.main} !important`,
+      "&::before": { height: "100%" },
+      "& *": {
+        color: `${theme.palette.primary.main} !important`,
+      },
     },
-  };
+  });
+
+  // Nút liên hệ dùng chung logic
+  const navButtonSx = getNavButtonSx(false);
 
   return (
     <>
@@ -672,7 +686,10 @@ export default function Header(): JSX.Element {
         <Box
           sx={{
             bgcolor: theme.palette.green[800],
-            py: 1,
+            p: 0, // Bỏ padding y để nút chạm mép trên/dưới
+            height: "48px", // Cố định chiều cao thanh menu
+            display: "flex",
+            alignItems: "stretch", // Ép các Button giãn hết chiều cao Box
             overflow: "visible",
           }}
         >
@@ -681,7 +698,8 @@ export default function Header(): JSX.Element {
             sx={{
               display: "flex",
               justifyContent: "center",
-              gap: 3,
+              gap: 0, // Giảm gap hoặc để 1-2 để các mảng trắng sát nhau hơn
+              height: "100%",
             }}
           >
             {/* Sản phẩm */}
@@ -690,10 +708,17 @@ export default function Header(): JSX.Element {
                 component={Link}
                 to="/products"
                 color="inherit"
+                // Thêm icon 3 gạch ở đầu, icon mũi tên vẫn ở cuối
+                startIcon={<MenuIcon />}
                 endIcon={<ArrowDropDown />}
                 onMouseEnter={(e) => handleOpenMenuHover(e, "products")}
                 onMouseLeave={() => handleCloseMenuDelayed()}
-                sx={navButtonSx}
+                sx={{
+                  ...getNavButtonSx(menuType === "products"),
+                  minWidth: "200px",
+                  paddingLeft: "30px",
+                  paddingRight: "30px",
+                }}
               >
                 Sản phẩm
               </Button>
@@ -707,7 +732,7 @@ export default function Header(): JSX.Element {
                 onClick={(e) => handleOpenMenu(e, "reviews")}
                 onMouseEnter={(e) => handleOpenMenuHover(e, "reviews")}
                 onMouseLeave={() => handleCloseMenuDelayed()}
-                sx={navButtonSx}
+                sx={getNavButtonSx(menuType === "reviews")}
               >
                 Điểm sách
               </Button>
@@ -721,7 +746,7 @@ export default function Header(): JSX.Element {
                 onClick={(e) => handleOpenMenu(e, "about")}
                 onMouseEnter={(e) => handleOpenMenuHover(e, "about")}
                 onMouseLeave={() => handleCloseMenuDelayed()}
-                sx={navButtonSx}
+                sx={getNavButtonSx(menuType === "about")}
               >
                 Về chúng tôi
               </Button>
@@ -735,7 +760,7 @@ export default function Header(): JSX.Element {
                 onClick={(e) => handleOpenMenu(e, "activities")}
                 onMouseEnter={(e) => handleOpenMenuHover(e, "activities")}
                 onMouseLeave={() => handleCloseMenuDelayed()}
-                sx={navButtonSx}
+                sx={getNavButtonSx(menuType === "activities")}
               >
                 Hoạt động
               </Button>
@@ -749,7 +774,7 @@ export default function Header(): JSX.Element {
                 onClick={(e) => handleOpenMenu(e, "news")}
                 onMouseEnter={(e) => handleOpenMenuHover(e, "news")}
                 onMouseLeave={() => handleCloseMenuDelayed()}
-                sx={navButtonSx}
+                sx={getNavButtonSx(menuType === "news")}
               >
                 Tin tức
               </Button>
@@ -762,9 +787,9 @@ export default function Header(): JSX.Element {
                 to="/coupons"
                 color="inherit"
                 endIcon={<ArrowDropDown />}
-                sx={navButtonSx}
                 onMouseEnter={(e) => handleOpenMenuHover(e, "coupons")}
                 onMouseLeave={() => handleCloseMenuDelayed()}
+                sx={getNavButtonSx(menuType === "coupons")}
               >
                 Mã giảm giá
               </Button>
@@ -809,12 +834,12 @@ export default function Header(): JSX.Element {
                 }}
                 onMouseLeave={() => handleCloseMenuDelayed()}
                 sx={{
-                  width: 200,
-                  minWidth: 200,
-                  maxWidth: 200,
+                  width: 230,
+                  minWidth: 230,
+                  maxWidth: 230,
                   boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
                   borderRadius: 0,
-                  mt: 1,
+                  mt: 0,
                   overflow: "hidden",
                   border: "none",
                   "& .MuiMenuItem-root": {

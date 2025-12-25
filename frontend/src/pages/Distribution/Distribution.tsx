@@ -139,7 +139,6 @@ const DistributionPage: React.FC = () => {
             <Table>
               <TableHead>
                 <TableRow sx={{ bgcolor: "grey.50" }}>
-                  {" "}
                   {/* Header nên có nền nhẹ để tách biệt */}
                   <TableCell
                     sx={{
