@@ -11,13 +11,17 @@ import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import SentimentSatisfiedIcon from "@mui/icons-material/SentimentSatisfied";
 import PhoneIcon from "@mui/icons-material/Phone";
-import BusinessIcon from "@mui/icons-material/Business";
 import NumbersIcon from "@mui/icons-material/Numbers";
-import StorefrontIcon from "@mui/icons-material/Storefront";
 import EmailIcon from "@mui/icons-material/Email";
-import ApartmentIcon from "@mui/icons-material/Apartment";
 import Logo from "../../../components/common/Logo/Logo";
 import thongBaoBoCongThuong from "../../../assets/da-thong-bao-bo-cong-thuong.png";
+import { useEffect, useState } from "react";
+import { companyService } from "../../../services/companyService";
+import type { Company } from "../../../types/Company";
+import type { Branch } from "../../../types/Branch";
+import { branchService } from "../../../services/branchService";
+import { AddBusiness, Business } from "@mui/icons-material";
+import theme from "../../../themes/theme";
 
 <img
   src={thongBaoBoCongThuong}
@@ -26,6 +30,26 @@ import thongBaoBoCongThuong from "../../../assets/da-thong-bao-bo-cong-thuong.pn
 />;
 
 const Footer = () => {
+  const [company, setCompany] = useState<Company | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
+
+  useEffect(() => {
+    const fetchFooterData = async () => {
+      try {
+        const [compRes, branchRes] = await Promise.all([
+          companyService.get(0, 1),
+          branchService.get(0, 2, { status: "ACTIVE" }),
+        ]);
+        if (compRes.success && compRes.data.length > 0)
+          setCompany(compRes.data[0]);
+        if (branchRes.success) setBranches(branchRes.data);
+      } catch (error) {
+        console.error("Lỗi Footer:", error);
+      }
+    };
+    fetchFooterData();
+  }, []);
+
   return (
     <>
       {/* --- Thanh icon phía trên --- */}
@@ -40,7 +64,7 @@ const Footer = () => {
             <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ textAlign: "center" }}>
               <LocalShippingIcon sx={{ fontSize: 40 }} />
               <Typography fontWeight="bold">MIỄN PHÍ VẬN CHUYỂN</Typography>
-              <Typography variant="body2">cho đơn hàng trên 0đ</Typography>
+              <Typography variant="body2">cho đơn hàng trên 500000đ</Typography>
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ textAlign: "center" }}>
               <AttachMoneyIcon sx={{ fontSize: 40 }} />
@@ -55,7 +79,9 @@ const Footer = () => {
             <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ textAlign: "center" }}>
               <PhoneIcon sx={{ fontSize: 40 }} />
               <Typography fontWeight="bold">HOTLINE</Typography>
-              <Typography variant="body2">0987654321 / 0868686868</Typography>
+              <Typography variant="body2">
+                {company?.mainPhone || "0987654321"}
+              </Typography>
             </Grid>
           </Grid>
         </Container>
@@ -71,9 +97,14 @@ const Footer = () => {
 
               <Typography
                 variant="body2"
-                sx={{ mt: 2, fontSize: "0.85rem", lineHeight: 1.8 }}
+                sx={{
+                  mt: 2,
+                  fontSize: "0.85rem",
+                  lineHeight: 1.8,
+                  fontWeight: "bold",
+                }}
               >
-                CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ MÙI MỰC
+                {company?.name || "CÔNG TY TNHH MÙI MỰC"}
               </Typography>
 
               <Stack
@@ -83,11 +114,8 @@ const Footer = () => {
                 sx={{ mt: 1.5 }}
               >
                 <NumbersIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  Mã số thuế: 01234567998
+                <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
+                  Mã số thuế: {company?.taxCode || ""}
                 </Typography>
               </Stack>
 
@@ -97,13 +125,12 @@ const Footer = () => {
                 alignItems="flex-start"
                 sx={{ mt: 1.5 }}
               >
-                <BusinessIcon fontSize="small" />
+                <Business fontSize="small" />
                 <Typography
                   variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
+                  sx={{ fontSize: "0.85rem", lineHeight: 1.6 }}
                 >
-                  Văn phòng: 55 Giải Phóng Đại học Xây Dựng, Hai Bà Trưng, Hà
-                  Nội.
+                  Văn phòng chính: {company?.storeAddress || "Đang cập nhật..."}
                 </Typography>
               </Stack>
 
@@ -111,76 +138,76 @@ const Footer = () => {
                 direction="row"
                 spacing={1}
                 alignItems="flex-start"
-                sx={{ mt: 1.5 }}
+                sx={{ mt: 2 }}
               >
-                <StorefrontIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  Cửa hàng: Gian hàng sách tại 55 Giải Phóng Đại học Xây Dựng,
-                  Đống Tâm, Hai Bà Trưng, Hà Nội, Việt Nam.
+                <AddBusiness fontSize="small" />
+                <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
+                  Các chi nhánh:
                 </Typography>
               </Stack>
+
+              {/* Hiển thị danh sách chi nhánh từ database */}
+              {branches.map((branch) => (
+                <Box
+                  key={branch._id}
+                  sx={{
+                    mt: 2,
+                    borderLeft: "2px solid rgba(255,255,255,0.1)",
+                    pl: 1.5,
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      fontSize: "0.85rem",
+                      fontWeight: 600,
+                      color: theme.palette.green[200],
+                      mb: 0.5,
+                    }}
+                  >
+                    {branch.name}
+                  </Typography>
+
+                  {/* Dòng địa chỉ có Icon */}
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="flex-start"
+                    sx={{ mb: 0.5 }}
+                  >
+                    <Business
+                      sx={{ fontSize: "0.9rem", mt: 0.3, opacity: 0.7 }}
+                    />
+                    <Typography
+                      variant="body2"
+                      sx={{ fontSize: "0.8rem", opacity: 0.8 }}
+                    >
+                      {branch.address}
+                    </Typography>
+                  </Stack>
+
+                  {/* Dòng số điện thoại có Icon */}
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <PhoneIcon sx={{ fontSize: "0.9rem", opacity: 0.7 }} />
+                    <Typography
+                      variant="body2"
+                      sx={{ fontSize: "0.8rem", opacity: 0.8 }}
+                    >
+                      {branch.phone}
+                    </Typography>
+                  </Stack>
+                </Box>
+              ))}
 
               <Stack
                 direction="row"
                 spacing={1}
                 alignItems="center"
-                sx={{ mt: 1.5 }}
-              >
-                <PhoneIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  0987654321 - 0868686868
-                </Typography>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                sx={{ mt: 1.5 }}
+                sx={{ mt: 2 }}
               >
                 <EmailIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  cskh.nhom2.PM1@gmail.com
-                </Typography>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="flex-start"
-                sx={{ mt: 1.5 }}
-              >
-                <ApartmentIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  Chi nhánh 2: Gian hàng sách tại abc xyz, Tân Phú, Thành phố Hồ
-                  Chí Minh, Việt Nam.
-                </Typography>
-              </Stack>
-
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                sx={{ mt: 1.5 }}
-              >
-                <PhoneIcon fontSize="small" />
-                <Typography
-                  variant="body2"
-                  sx={{ fontSize: "0.85rem", lineHeight: 1.8 }}
-                >
-                  0934875689
+                <Typography variant="body2" sx={{ fontSize: "0.85rem" }}>
+                  {company?.mainEmail || "cskh@gmail.com"}
                 </Typography>
               </Stack>
             </Grid>
@@ -363,7 +390,7 @@ const Footer = () => {
               </MuiLink>
               <MuiLink
                 component={Link}
-                to="/search-orders"
+                to="/orders"
                 color="inherit"
                 underline="hover"
                 display="block"

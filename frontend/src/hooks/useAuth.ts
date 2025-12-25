@@ -1,25 +1,17 @@
+// src/hooks/useAuth.ts
 import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import { AppConfig } from "../config/appConfig";
-
-interface User {
-  id: string;
-  username: string;
-  email: string;
-  role: string;
-  firstName?: string;
-  lastName?: string;
-  avatarUrl?: string;
-}
+import type { Account } from "../types/Account"; // dùng Account mới
 
 export function useAuth() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // ✅ Lấy token từ localStorage
+  // Lấy token từ localStorage
   const token = localStorage.getItem("token");
 
-  // ✅ Gọi API /me để lấy thông tin người dùng
+  // Lấy thông tin người dùng
   const fetchUser = useCallback(async () => {
     if (!token) {
       setLoading(false);
@@ -27,9 +19,12 @@ export function useAuth() {
     }
 
     try {
-      const res = await axios.get(`${AppConfig.base}${AppConfig.authUrl}/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await axios.get(
+        `${AppConfig.base}${AppConfig.routes.auth}/me`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
       setUser(res.data);
     } catch (err) {
       console.error("❌ Lỗi khi lấy thông tin user:", err);
@@ -44,11 +39,11 @@ export function useAuth() {
     fetchUser();
   }, [fetchUser]);
 
-  // ✅ Đăng nhập
+  // Đăng nhập
   const login = async (username: string, password: string) => {
     try {
       const res = await axios.post(
-        `${AppConfig.base}${AppConfig.authUrl}/login`,
+        `${AppConfig.base}${AppConfig.routes.auth}/login`,
         {
           username,
           password,
@@ -56,7 +51,7 @@ export function useAuth() {
       );
 
       localStorage.setItem("token", res.data.token);
-      setUser(res.data.user);
+      setUser(res.data.user); // phải là Account có role + permissions
       return { success: true, user: res.data.user };
     } catch (err: any) {
       return {
@@ -66,7 +61,7 @@ export function useAuth() {
     }
   };
 
-  // ✅ Đăng xuất
+  // Đăng xuất
   const logout = () => {
     localStorage.removeItem("token");
     setUser(null);

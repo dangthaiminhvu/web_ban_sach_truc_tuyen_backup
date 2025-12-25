@@ -17,13 +17,13 @@ import {
   FileText,
   ShoppingCart,
   Wallet,
-  BarChart3,
   Settings,
   FileArchive,
   ChevronDown,
   ChevronUp,
   Building2,
   LogOut,
+  TicketCheckIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -52,11 +52,16 @@ const menuItems = [
     path: "/admin/posts",
   },
   {
+    label: "Banner",
+    icon: <TicketCheckIcon size={20} />,
+    path: "/admin/banners",
+  },
+  {
     label: "Giao dịch",
     icon: <Wallet size={20} />,
     children: [
       { label: "Thanh toán", path: "/admin/payments" },
-      { label: "Khuyến mãi", path: "/admin/promotions" },
+      { label: "Khuyến mãi", path: "/admin/vouchers" },
     ],
   },
   {
@@ -74,15 +79,10 @@ const menuItems = [
     path: "/admin/orders",
   },
   {
-    label: "Thống kê",
-    icon: <BarChart3 size={20} />,
-    path: "/admin/reports",
-  },
-  {
     label: "Hệ thống",
     icon: <Settings size={20} />,
     children: [
-      { label: "Phân quyền", path: "/admin/permissions" },
+      { label: "Phân quyền", path: "/admin/roles" },
       { label: "Nhật ký", path: "/admin/logs" },
     ],
   },

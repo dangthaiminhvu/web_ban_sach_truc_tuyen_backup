@@ -4,8 +4,8 @@ export interface Company {
   taxCode?: string;
   description?: string;
   storeAddress?: string;
-  mainPhone?: string;
-  mainEmail?: string;
+  mainPhone: string;
+  mainEmail: string;
   status: "ACTIVE" | "INACTIVE";
   createdAt?: string;
   updatedAt?: string;

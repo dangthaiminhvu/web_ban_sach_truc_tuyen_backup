@@ -1,0 +1,38 @@
+.swiper-slide {
+  width: 100px; /* Kích thước khi chưa active */
+  transition: transform 0.35s ease, opacity 0.35s ease, width 0.35s ease;
+  opacity: 0.1;
+  transform: scale(0.85); /* Chỉ thu nhỏ */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  /* Quan trọng: giữ z-index thấp để card active đè lên */
+  z-index: 1;
+}
+
+.swiper-slide-active {
+  width: 400px; /* Kích thước khi active */
+  opacity: 1;
+  z-index: 10; /* Đưa lên trên cùng */
+  transform: scale(1);
+}
+
+.mySwiper .swiper-slide {
+  height: 100% !important;
+  overflow-x: visible !important;
+}
+
+.card-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.swiper-slide img {
+  max-height: 100%;
+  width: 100%;
+  object-fit: contain;
+  display: block;
+}

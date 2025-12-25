@@ -1,3 +1,8 @@
+import type { Author } from "./Author";
+import type { BookCover } from "./BookCover";
+import type { BookType } from "./BookType";
+import type { Publisher } from "./Publisher";
+
 export interface Book {
   _id: string;
   title: string;
@@ -10,28 +15,24 @@ export interface Book {
   size: string;
   pageNumber: number;
   weight: number;
-  bookCover: "Hardcover" | "Paperback" | string;
+  bookCoverId: string;
   coverImageUrl: string;
   reviewImageUrls?: string[];
   averageRating: number;
-  tag?: string;
+  tags?: string[];
   quantity: number;
+  soldCount?: number;
 
   price: number; // Giá hiện tại
   oldPrice?: number; // Giá gốc (nếu có)
   discount?: number; // Phần trăm giảm giá (nếu có)
 
   // Quan hệ mở rộng (nếu cần)
-  bookType?: {
-    id: string;
-    name: string;
-  };
-  publisher?: {
-    id: string;
-    name: string;
-  };
-  author?: {
-    id: string;
-    name: string;
-  };
+  bookType?: BookType;
+  publisher?: Publisher;
+  author?: Author;
+  bookCover?: BookCover;
+
+  isDeleted?: boolean;
+  deletedAt?: string;
 }

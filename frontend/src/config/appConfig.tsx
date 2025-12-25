@@ -1,4 +1,3 @@
-// 📁 src/config/appConfig.ts
 import axios from "axios";
 import type { AxiosInstance } from "axios";
 
@@ -13,7 +12,9 @@ export const AppConfig = {
     publishers: "/publishers",
     bookTypes: "/book-types",
     carts: "/carts",
+    cartItems: "/cart-items",
     orders: "/orders",
+    orderDetails: "/order-details",
     banners: "/banners",
     vouchers: "/vouchers",
     posts: "/posts",
@@ -22,9 +23,19 @@ export const AppConfig = {
     branches: "/branches",
     distributors: "/distributors",
     review: "/reviews",
+    voucher: "/vouchers",
+    roles: "/roles",
+    banner: "/banners",
+    bookCovers: "/book-covers",
+    dashboards: "/dashboards",
+    accountVouchers: "account-vouchers",
+    logs: "/logs",
+    addresses: "/addresses",
+    payment: "/payments",
+    shippingMethods: "/shipping-methods",
   },
 
-  // 🛠️ Tạo instance axios dùng chung
+  // Tạo instance axios dùng chung
   api: (() => {
     const instance: AxiosInstance = axios.create({
       baseURL: "http://localhost:5000/api",

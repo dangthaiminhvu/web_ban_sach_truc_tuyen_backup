@@ -1,6 +1,9 @@
+import type { Company } from "./Company";
+
 export interface Distributor {
   _id: string;
-  companyId?: { _id: string; name: string };
+  companyId: string;
+  company: Company;
   name: string;
   address?: string;
   phone?: string;

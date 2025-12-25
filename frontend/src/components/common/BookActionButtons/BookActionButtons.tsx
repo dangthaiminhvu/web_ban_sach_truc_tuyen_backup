@@ -1,6 +1,18 @@
 import React from "react";
-import { Box, IconButton } from "@mui/material";
-import { Search, Eye, ShoppingCart } from "lucide-react";
+import { Box, IconButton, Tooltip, keyframes } from "@mui/material"; // Import thêm keyframes
+import { ZoomIn } from "lucide-react";
+import { ShoppingCartCheckout, Visibility } from "@mui/icons-material";
+
+const pulseRing = keyframes`
+  0% {
+    transform: scale(0.8);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+`;
 
 interface BookActionButtonsProps {
   onViewDetail?: () => void;
@@ -10,9 +22,9 @@ interface BookActionButtonsProps {
 }
 
 const icons = [
-  { Icon: Search, key: "search" },
-  { Icon: Eye, key: "view" },
-  { Icon: ShoppingCart, key: "cart" },
+  { Icon: ZoomIn, key: "search" },
+  { Icon: Visibility, key: "view" },
+  { Icon: ShoppingCartCheckout, key: "cart" },
 ];
 
 const BookActionButtons: React.FC<BookActionButtonsProps> = ({
@@ -22,53 +34,88 @@ const BookActionButtons: React.FC<BookActionButtonsProps> = ({
   className,
 }) => {
   const handlers = {
-    search: onViewDetail,
-    view: onPreview,
+    search: onPreview,
+    view: onViewDetail,
     cart: onAddToCart,
   };
 
   return (
     <Box
+      className={`product-action-buttons ${className || ""}`}
       sx={{
-        position: "absolute",
-        bottom: 0,
-        left: "50%",
-        transform: "translate(-50%, 100%)",
         display: "flex",
         gap: 1.5,
+        justifyContent: "center",
         opacity: 0,
-        transformOrigin: "bottom",
-        transition: "opacity 0.3s ease, transform 0.3s ease",
+        transition: "all 0.3s ease",
+        transform: "translateY(20px)",
         "&.show": {
           opacity: 1,
-          transform: "translate(-50%, 0)",
+          transform: "translateY(0)",
         },
       }}
-      className={`product-action-buttons ${className || ""}`}
     >
       {icons.map(({ Icon, key }) => (
-        <IconButton
+        <Tooltip
           key={key}
-          onClick={handlers[key as keyof typeof handlers]}
-          sx={{
-            width: 38,
-            height: 38,
-            backgroundColor: "#fff",
-            border: "1px solid rgba(0,0,0,0.1)",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
-            "& svg": { width: 20, height: 20, color: "#222" },
-            transition: "all 0.75s ease",
-            "&:hover": {
-              backgroundColor: "#1976d2",
-              "& svg": { color: "#fff" },
-              transform: "scale(1.1) rotate(360deg)",
-              boxShadow: "0 0 12px rgba(25,118,210,0.4)",
-              animation: "pulseRing 0.8s ease-out",
+          title={
+            key === "search"
+              ? "Xem nhanh"
+              : key === "view"
+              ? "Chi tiết"
+              : "Thêm vào giỏ"
+          }
+          placement="top"
+          slotProps={{
+            popper: {
+              sx: {
+                "& .MuiTooltip-tooltip": {
+                  marginBottom: "-4px",
+                },
+              },
             },
           }}
         >
-          <Icon />
-        </IconButton>
+          <IconButton
+            onClick={handlers[key as keyof typeof handlers]}
+            sx={{
+              width: 38,
+              height: 38,
+              backgroundColor: "#fff",
+              border: "1px solid rgba(0,0,0,0.1)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
+              "& svg": { width: 20, height: 20, color: "#222" },
+
+              // Transition mượt mà
+              transition: "all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
+              position: "relative",
+              overflow: "visible",
+              "&:hover": {
+                backgroundColor: "primary.main",
+                "& svg": { color: "#fff" },
+
+                transform: "scale(1.1) rotate(360deg)",
+
+                boxShadow: "0 0 12px rgba(25,118,210,0.4)",
+
+                "&::before": {
+                  content: '""',
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: "50%",
+                  border: "2px solid",
+                  borderColor: "primary.main",
+                  animation: `${pulseRing} 1s cubic-bezier(0.215, 0.61, 0.355, 1) infinite`,
+                },
+              },
+            }}
+          >
+            <Icon />
+          </IconButton>
+        </Tooltip>
       ))}
     </Box>
   );

@@ -13,8 +13,17 @@ const BannerSchema = new mongoose.Schema(
     startDate: Date,
     endDate: Date,
     isActive: { type: Boolean, default: true },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+BannerSchema.pre(/^find/, function (next) {
+  if (this.getFilter().isDeleted === undefined) {
+    this.where({ isDeleted: false });
+  }
+  next();
+});
 
 export default mongoose.model("Banner", BannerSchema);

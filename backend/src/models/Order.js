@@ -7,8 +7,22 @@ const OrderSchema = new mongoose.Schema(
       ref: "Account",
       required: true,
     },
+
     orderDate: { type: Date, default: Date.now },
-    totalAmount: { type: Number, required: true },
+
+    subTotal: { type: Number, required: true }, // Tổng tiền hàng (chưa trừ voucher)
+    discountAmount: { type: Number, default: 0 }, // Số tiền được giảm
+    voucherId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Voucher",
+      default: null,
+    }, // Voucher đã dùng
+
+    receiverName: { type: String }, // Tên người nhận hàng
+    receiverPhone: { type: String }, // SĐT người nhận hàng
+
+    totalAmount: { type: Number, required: true }, // Tổng tiền THANH TOÁN (sau khi trừ voucher)
+
     status: {
       type: String,
       enum: ["PENDING", "PAID", "SHIPPED", "COMPLETED", "CANCELED"],
@@ -17,11 +31,27 @@ const OrderSchema = new mongoose.Schema(
     shippingAddress: String,
     paymentMethod: {
       type: String,
-      enum: ["CASH", "CREDIT_CARD", "BANK_TRANSFER"],
+      enum: ["CASH", "BANK_TRANSFER"],
       default: "CASH",
     },
+    shippingMethodId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ShippingMethod",
+    },
+
+    note: { type: String },
+    shippingFee: { type: Number, default: 0 },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+OrderSchema.pre(/^find/, function (next) {
+  if (this.getFilter().isDeleted === undefined) {
+    this.where({ isDeleted: false });
+  }
+  next();
+});
 
 export default mongoose.model("Order", OrderSchema);

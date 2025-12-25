@@ -1,3 +1,4 @@
+// middlewares/verifyToken.js
 import jwt from "jsonwebtoken";
 import Account from "../models/Account.js";
 
@@ -7,21 +8,23 @@ const verifyToken = async (req, res, next) => {
   const authHeader = req.headers["authorization"];
   const token = authHeader?.split(" ")[1]; // "Bearer <token>"
 
-  if (!token) {
-    return res.status(401).json({ error: "Không có token" });
-  }
+  if (!token) return res.status(401).json({ error: "Không có token" });
 
   try {
     const decoded = jwt.verify(token, SECRET);
 
-    // Lấy thông tin user từ DB
-    const account = await Account.findById(decoded.userId).select("-password");
+    // Populate role để có permissions
+    const account = await Account.findById(decoded.userId)
+      .select("-password")
+      .populate("role"); // role bây giờ là object Role với permissions
 
-    if (!account) {
+    if (!account)
       return res.status(401).json({ error: "Người dùng không tồn tại" });
-    }
 
-    req.user = account; // Lưu thông tin người dùng vào request
+    if (account.status !== "ACTIVE") {
+      return res.status(403).json({ error: "Tài khoản đã bị khóa hoặc xóa" });
+    }
+    req.user = account;
     next();
   } catch (err) {
     console.error("❌ verifyToken error:", err);

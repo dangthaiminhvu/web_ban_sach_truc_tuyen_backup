@@ -17,13 +17,11 @@ const PromoImage: React.FC<PromoImageProps> = ({
       <Box
         sx={{
           position: "relative",
+          width: "100%",
+          aspectRatio: "1 / 1",
           overflow: "hidden",
-          display: "inline-block", // Để fit với img
-          width: "100%", // Giả sử chiếm hết width container, có thể chỉnh
-          "&:hover .overlay": {
-            opacity: 0.2, // Che trắng mờ khi hover
-          },
-          pb: 1.5,
+          borderRadius: 0,
+          "&:hover .overlay": { opacity: 0.2 },
         }}
       >
         <Box
@@ -34,6 +32,8 @@ const PromoImage: React.FC<PromoImageProps> = ({
             width: "100%",
             height: "auto",
             display: "block",
+            objectFit: "cover",
+            objectPosition: "50% 50%",
           }}
         />
         <Box

@@ -29,7 +29,7 @@ const Login: React.FC = () => {
 
     try {
       const res = await authService.login(form);
-      console.log("✅ Login success:", res);
+      console.log("Login success:", res);
       navigate("/"); // về trang chủ sau khi đăng nhập
     } catch (err: any) {
       console.error("❌ Login error:", err);
