@@ -1,10 +1,5 @@
 import { useState } from "react";
-import {
-  Box,
-  IconButton,
-  InputBase,
-  Button,
-} from "@mui/material";
+import { Box, IconButton, InputBase, Button } from "@mui/material";
 import { Add, Remove } from "@mui/icons-material";
 import { toast } from "react-toastify";
 import { cartService } from "../../../services/cartService";
@@ -27,20 +22,10 @@ export default function AddToCartSection({
 
   const handleAddToCart = async () => {
     if (!book) return;
-
     setLoading(true);
     try {
-      // 1. Lấy cartId
-      const cartId = await cartService.getMyCartId();
-
-      if (!cartId) {
-        toast.error("Vui lòng đăng nhập để thêm vào giỏ hàng!");
-        return;
-      }
-
       // 2. Gọi API thêm vào giỏ
       const result = await cartService.addItem({
-        cartId,
         bookId: book._id,
         quantity,
         price: book.price || 0,
@@ -93,10 +78,7 @@ export default function AddToCartSection({
           }}
         />
 
-        <IconButton
-          size="small"
-          onClick={() => setQuantity(quantity + 1)}
-        >
+        <IconButton size="small" onClick={() => setQuantity(quantity + 1)}>
           <Add fontSize="small" />
         </IconButton>
       </Box>

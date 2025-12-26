@@ -61,20 +61,12 @@ const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
 
   const handleAddToCart = async () => {
     if (!book) return;
+    if (loading) return;
 
     setLoading(true);
     try {
-      // 1. Lấy Cart ID của người dùng (từ service của bạn)
-      const cartId = await cartService.getMyCartId();
-
-      if (!cartId) {
-        toast.error("Không thể xác định giỏ hàng. Vui lòng đăng nhập lại!");
-        return;
-      }
-
       // 2. Gọi API thêm vào giỏ hàng
       const result = await cartService.addItem({
-        cartId: cartId,
         bookId: book._id,
         quantity: quantity,
         price: book.price || 0,

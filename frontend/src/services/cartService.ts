@@ -66,7 +66,6 @@ export const cartService = {
   },
 
   addItem: async (data: {
-    cartId: string;
     bookId: string;
     quantity: number;
     price: number;

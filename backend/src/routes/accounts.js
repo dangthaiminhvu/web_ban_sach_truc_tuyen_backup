@@ -367,6 +367,7 @@ router.get("/:id", verifyToken, async (req, res) => {
     );
   }
 });
+
 /**
  * @route   POST /api/accounts
  * @desc    Tạo tài khoản mới (và tạo cart gắn với user)
@@ -378,15 +379,33 @@ router.post(
   checkPermission("accounts", "create"),
   async (req, res) => {
     try {
-      const { username, password, email, role } = req.body;
+      const { username, password, email } = req.body;
+      let roleId = req.body.role;
+
       if (!username || !password || !email) {
         return res
           .status(400)
           .json({ success: false, message: "Thiếu thông tin bắt buộc" });
       }
 
-      // tạo account mới
-      const newAccount = new Account(req.body);
+      // Kiểm tra nếu không có roleId truyền lên
+      if (!roleId) {
+        const userRole = await mongoose.model("Role").findOne({ name: "USER" });
+        if (userRole) {
+          roleId = userRole._id;
+        } else {
+          return res.status(500).json({
+            success: false,
+            message: "Hệ systems chưa cấu hình Role mặc định (USER)",
+          });
+        }
+      }
+
+      // Cập nhật lại role vào data trước khi đưa vào Model
+      const accountData = { ...req.body, role: roleId };
+
+      // Tạo account mới
+      const newAccount = new Account(accountData);
       await newAccount.save();
 
       // --- TẠO CART NGAY SAU KHI TẠO ACCOUNT ---
@@ -405,9 +424,7 @@ router.post(
       await logService.info(
         `User ${req.user.username} tạo account ${newAccount.username} (và cart)`,
         req.user._id,
-        {
-          accountId: newAccount._id,
-        }
+        { accountId: newAccount._id }
       );
     } catch (err) {
       res.status(400).json({
@@ -418,9 +435,7 @@ router.post(
       await logService.error(
         `Lỗi khi User ${req.user.username} tạo account`,
         req.user?._id,
-        {
-          error: err.stack,
-        }
+        { error: err.stack }
       );
     }
   }

@@ -238,7 +238,7 @@ const Footer = () => {
               </MuiLink>
               <MuiLink
                 component={Link}
-                to="/articles"
+                to="/review-books"
                 color="inherit"
                 underline="hover"
                 display="block"

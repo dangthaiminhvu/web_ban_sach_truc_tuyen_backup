@@ -28,6 +28,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
   const { refreshCart, setCartOpen } = useCart();
 
   const [quickViewOpen, setQuickViewOpen] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
 
   const DESCRIPTION_LINES = 10;
   const DESCRIPTION_LINE_HEIGHT = 1.6;
@@ -49,6 +50,8 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
 
   const handleAddToCart = async () => {
     if (!activeBook) return;
+    if (isAdding) return;
+    setIsAdding(true);
 
     try {
       const token = localStorage.getItem("token");
@@ -59,16 +62,9 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
         return;
       }
 
-      const cartId = await cartService.getMyCartId();
-      if (!cartId) {
-        alert("Lỗi: Không tìm thấy giỏ hàng.");
-        return;
-      }
-
       const finalPrice = activeBook.price || 0;
 
       const result = await cartService.addItem({
-        cartId,
         bookId: activeBook._id,
         quantity: 1,
         price: finalPrice,
@@ -85,6 +81,8 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
     } catch (err) {
       console.error(err);
       alert("Có lỗi xảy ra khi thêm vào giỏ hàng.");
+    } finally {
+      setIsAdding(false);
     }
   };
 

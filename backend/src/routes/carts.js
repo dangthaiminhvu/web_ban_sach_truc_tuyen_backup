@@ -392,24 +392,6 @@ router.delete(
   }
 );
 
-router.post("/", verifyToken, async (req, res) => {
-  try {
-    const existingCart = await Cart.findOne({ accountId: req.user._id });
-    if (existingCart) {
-      return res
-        .status(200)
-        .json({ success: true, message: "Đã có giỏ", data: existingCart });
-    }
-    const newCart = new Cart({ accountId: req.user._id });
-    await newCart.save();
-    res
-      .status(201)
-      .json({ success: true, message: "Tạo giỏ thành công", data: newCart });
-  } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
-
 router.put(
   "/:id",
   verifyToken,

@@ -17,8 +17,12 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
   const { refreshCart, setCartOpen } = useCart();
   const navigate = useNavigate();
 
+  const [isAdding, setIsAdding] = useState(false);
+
   // --- Logic thêm giỏ hàng (Giữ nguyên) ---
   const handleAddToCart = async () => {
+    if (isAdding) return;
+    setIsAdding(true);
     try {
       const token = localStorage.getItem("token");
       if (!token) {
@@ -28,16 +32,8 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
         return;
       }
 
-      const cartId = await cartService.getMyCartId();
-      if (!cartId) {
-        // Có thể dùng thông báo nhẹ nhàng hơn alert nếu bạn muốn
-        alert("Lỗi: Không tìm thấy giỏ hàng.");
-        return;
-      }
-
       const finalPrice = book.price || 0;
       const result = await cartService.addItem({
-        cartId: cartId,
         bookId: book._id,
         quantity: 1,
         price: finalPrice,
@@ -54,6 +50,8 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
     } catch (error: any) {
       console.error("Lỗi handleAddToCart:", error);
       alert("Có lỗi xảy ra.");
+    } finally {
+      setIsAdding(false);
     }
   };
 

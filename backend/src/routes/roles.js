@@ -301,16 +301,16 @@ router.delete("/:id", ...adminOnly, async (req, res) => {
         .json({ success: false, message: "Role không tồn tại" });
     }
 
-    // === 2. CHỐT CHẶN BẢO VỆ ADMIN  ===
-    if (roleToDelete.name === "ADMIN") {
+    // === 2. CHỐT CHẶN BẢO VỆ ROLE HỆ THỐNG  ===
+    const protectedRoles = ["ADMIN", "USER"];
+    if (protectedRoles.includes(roleToDelete.name.toUpperCase())) {
       return res.status(400).json({
         success: false,
-        message: "Không thể xóa Role ADMIN hệ thống!",
+        message: `Không thể xóa Role ${roleToDelete.name} của hệ thống!`,
       });
     }
 
     // 3. Thực hiện xóa mềm
-    // (Lưu ý: không cần findByIdAndUpdate nữa vì đã find ở bước 1 rồi)
     roleToDelete.isDeleted = true;
     roleToDelete.deletedAt = new Date();
     await roleToDelete.save();
