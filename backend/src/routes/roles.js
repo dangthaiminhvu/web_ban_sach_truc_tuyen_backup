@@ -226,20 +226,44 @@ router.post("/", ...adminOnly, async (req, res) => {
  */
 router.put("/:id", ...adminOnly, async (req, res) => {
   try {
+    // 1. Tìm role hiện tại trong DB trước
+    const roleToUpdate = await Role.findById(req.params.id);
+
+    if (!roleToUpdate) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Role không tồn tại" });
+    }
+
+    // === 2. CHỐT CHẶN BẢO VỆ TÊN ROLE HỆ THỐNG ===
+    const protectedRoles = ["ADMIN", "USER"];
+
+    // Nếu role hiện tại là role hệ thống VÀ người dùng đang định đổi tên (req.body.name có giá trị)
+    if (
+      protectedRoles.includes(roleToUpdate.name.toUpperCase()) &&
+      req.body.name
+    ) {
+      // Nếu tên mới khác với tên cũ (không tính hoa thường) thì chặn lại
+      if (req.body.name.toUpperCase() !== roleToUpdate.name.toUpperCase()) {
+        return res.status(400).json({
+          success: false,
+          message: `Không được phép đổi tên của Role hệ thống (${roleToUpdate.name})!`,
+        });
+      }
+    }
+
+    // 3. Nếu vượt qua kiểm tra hoặc không phải role hệ thống, tiến hành cập nhật
     const updatedRole = await Role.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true,
     });
-    if (!updatedRole)
-      return res
-        .status(404)
-        .json({ success: false, message: "Role không tồn tại" });
 
     res.status(200).json({
       success: true,
       message: "Cập nhật thành công",
       data: updatedRole,
     });
+
     await logService.info(
       `User ${req.user.username} cập nhật role ${req.params.id}`,
       req.user._id,

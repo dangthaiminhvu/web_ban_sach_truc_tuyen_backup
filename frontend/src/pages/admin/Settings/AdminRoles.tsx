@@ -128,6 +128,7 @@ const Roles: React.FC = () => {
     if (!window.confirm("Bạn có chắc muốn xóa các Role đã chọn?")) return;
     try {
       await Promise.all(selectedIds.map((id) => roleService.delete(id)));
+
       fetchRoles();
       setSelectedIds([]);
       notification.showModal(
@@ -136,7 +137,8 @@ const Roles: React.FC = () => {
         `Đã xóa ${selectedIds.length} Role.`
       );
     } catch (err: any) {
-      notification.showModal("error", "Lỗi!", "Không thể xóa Role.");
+      const errorMsg = err.response?.data?.message || "Không thể xóa Role.";
+      notification.showModal("error", "Lỗi!", errorMsg);
     }
   };
 
@@ -211,7 +213,8 @@ const Roles: React.FC = () => {
       setOpenModal(false);
       fetchRoles();
     } catch (err: any) {
-      notification.showModal("error", "Lỗi!", "Lỗi lưu vai trò.");
+      const errorMsg = err.response?.data?.message || "Lỗi lưu vai trò.";
+      notification.showModal("error", "Thành công thất bại!", errorMsg);
     } finally {
       setLoading(false);
     }
