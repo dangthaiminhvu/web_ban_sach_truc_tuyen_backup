@@ -26,6 +26,7 @@ import {
   ShoppingCartCheckoutOutlined,
   NotificationsActive,
   NotificationsNoneOutlined,
+  DisabledByDefault,
 } from "@mui/icons-material";
 import { Link, useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef, type JSX } from "react";
@@ -159,9 +160,9 @@ function SubMenu({
             onMouseEnter={onClearTimer}
             onMouseLeave={onClose}
             sx={{
-              width: 200,
-              minWidth: 200,
-              maxWidth: 200,
+              width: 210,
+              minWidth: 210,
+              maxWidth: 210,
               boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
               borderRadius: 0,
               overflow: "hidden",
@@ -220,6 +221,12 @@ export default function Header(): JSX.Element {
   const theme = useTheme();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [menuType, setMenuType] = useState<MenuType>(null);
+
+  const [productAnchorEl, setProductAnchorEl] = useState<HTMLElement | null>(
+    null
+  );
+  const [isProductPinned, setIsProductPinned] = useState(false);
+
   const [buttonsVisible, setButtonsVisible] = useState<boolean[]>(
     new Array(7).fill(false)
   );
@@ -236,6 +243,71 @@ export default function Header(): JSX.Element {
   const { can } = usePermissions(currentUser);
   const socket = useSocket();
   const navigator = useNavigate();
+
+  const [_isMenuPinned, setIsMenuPinned] = useState(false);
+
+  const closeTimer = useRef<number | null>(null);
+
+  // Giảm delay xuống mức tối thiểu để cảm giác mượt mà
+  const QUICK_DELAY = 80;
+
+  const handleOpenMenuHover = (
+    event: React.MouseEvent<HTMLElement>,
+    type: MenuType
+  ) => {
+    // Nếu đang ghim Sản phẩm, không cho phép các menu hover khác hiện lên
+    if (isProductPinned) return;
+
+    handleClearTimer();
+
+    if (type === "products") {
+      // Đóng menu hover chung ngay lập tức để ưu tiên Sản phẩm
+      setAnchorEl(null);
+      setMenuType(null);
+      setProductAnchorEl(event.currentTarget);
+    } else {
+      // Đóng menu Sản phẩm ngay lập tức khi di chuyển sang mục khác
+      setProductAnchorEl(null);
+      setAnchorEl(event.currentTarget);
+      setMenuType(type);
+    }
+  };
+
+  const handleCloseMenuDelayed = (delay = QUICK_DELAY) => {
+    if (isProductPinned) return;
+
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+
+    closeTimer.current = window.setTimeout(() => {
+      setProductAnchorEl(null);
+      setAnchorEl(null);
+      setMenuType(null);
+      closeTimer.current = null;
+    }, delay);
+  };
+
+  const handleToggleProductMenu = (event: React.MouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    handleClearTimer();
+
+    if (isProductPinned) {
+      setIsProductPinned(false);
+      setProductAnchorEl(null);
+    } else {
+      setIsProductPinned(true);
+      setProductAnchorEl(event.currentTarget);
+      // Khi ghim Sản phẩm, dọn dẹp tất cả các menu hover khác ngay lập tức
+      setAnchorEl(null);
+      setMenuType(null);
+    }
+  };
+
+  const handleClearTimer = () => {
+    if (closeTimer.current) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -389,8 +461,6 @@ export default function Header(): JSX.Element {
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, []);
 
-  const closeTimer = useRef<number | null>(null);
-
   const handleOpenMenu = (
     event: React.MouseEvent<HTMLElement>,
     type: MenuType
@@ -403,38 +473,11 @@ export default function Header(): JSX.Element {
     setMenuType(type);
   };
 
-  const handleOpenMenuHover = (
-    event: React.MouseEvent<HTMLElement>,
-    type: MenuType
-  ) => {
-    handleOpenMenu(event, type);
-  };
-
   const handleCloseMenu = () => {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
     setAnchorEl(null);
     setMenuType(null);
-  };
-
-  const handleCloseMenuDelayed = (delay = 200) => {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current);
-    }
-    closeTimer.current = window.setTimeout(() => {
-      setAnchorEl(null);
-      setMenuType(null);
-      closeTimer.current = null;
-    }, delay);
-  };
-
-  const handleClearTimer = () => {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
+    setIsMenuPinned(false);
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
   };
 
   const getNavButtonSx = (isOpen: boolean) => ({
@@ -503,7 +546,20 @@ export default function Header(): JSX.Element {
               sx={{ width: "100%" }}
             >
               {/* Logo (2 cột) */}
-              <Grid size={2}>
+              <Grid
+                size={2}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  "& :first-of-type": {
+                    transition: "transform 0.3s ease-in-out",
+                    cursor: "pointer",
+                    "&:hover": {
+                      transform: "scale(1.1)",
+                    },
+                  },
+                }}
+              >
                 <Logo variant="dark" height={56} widthRatio={0.8} />
               </Grid>
               {/* Thanh tìm kiếm */}
@@ -616,7 +672,7 @@ export default function Header(): JSX.Element {
                     flexDirection: "column",
                     gap: 0.5,
                     padding: "4px 8px",
-                    borderRadius: 1,
+                    borderRadius: 0,
                   }}
                 >
                   {currentUser ? (
@@ -702,27 +758,187 @@ export default function Header(): JSX.Element {
               height: "100%",
             }}
           >
-            {/* Sản phẩm */}
-            <Grow in={buttonsVisible[0]} timeout={500}>
-              <Button
-                component={Link}
-                to="/products"
-                color="inherit"
-                // Thêm icon 3 gạch ở đầu, icon mũi tên vẫn ở cuối
-                startIcon={<MenuIcon />}
-                endIcon={<ArrowDropDown />}
-                onMouseEnter={(e) => handleOpenMenuHover(e, "products")}
-                onMouseLeave={() => handleCloseMenuDelayed()}
+            {/* --- Nút Sản phẩm --- */}
+            <Box
+              onMouseEnter={(e) => handleOpenMenuHover(e, "products")}
+              onMouseLeave={() => handleCloseMenuDelayed()}
+              sx={{
+                ...getNavButtonSx(isProductPinned || Boolean(productAnchorEl)),
+                display: "flex",
+                alignItems: "center",
+                minWidth: "200px",
+                padding: 0,
+                cursor: "pointer",
+              }}
+            >
+              <Tooltip
+                title={
+                  isProductPinned
+                    ? "Bỏ ghim menu"
+                    : "Ghim danh mục sản phẩm (Các mục khác sẽ tạm ngưng mở rộng)"
+                }
+                arrow
+                placement="top"
+              >
+                <Box
+                  onClick={handleToggleProductMenu}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    pl: "20px",
+                    pr: "10px",
+                    height: "100%",
+                    transition: "all 0.3s ease-in-out", // Transition cho cả màu và chuyển động
+
+                    // LOGIC XOAY: Kiểm tra nếu đang mở dropdown hoặc đang ghim
+                    "& .rotate-icon": {
+                      transition: "transform 0.4s ease-in-out",
+                      transform:
+                        isProductPinned || Boolean(productAnchorEl)
+                          ? "rotate(180deg)"
+                          : "rotate(-180deg)",
+                    },
+
+                    "&:hover": {
+                      backgroundColor: "rgba(0, 0, 0, 0.04)",
+                      color: theme.palette.primary.main,
+                    },
+                  }}
+                >
+                  {/* Thêm một Box trung gian hoặc class để target icon dễ hơn */}
+                  <Box className="rotate-icon" sx={{ display: "flex" }}>
+                    {isProductPinned ? <DisabledByDefault /> : <MenuIcon />}
+                  </Box>
+                </Box>
+              </Tooltip>
+
+              <Box
+                onClick={() => navigator("/products")}
                 sx={{
-                  ...getNavButtonSx(menuType === "products"),
-                  minWidth: "200px",
-                  paddingLeft: "30px",
-                  paddingRight: "30px",
+                  flexGrow: 1,
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  px: "10px",
                 }}
               >
-                Sản phẩm
-              </Button>
-            </Grow>
+                Sản phẩm <ArrowDropDown sx={{ ml: "auto" }} />
+              </Box>
+            </Box>
+
+            {/* --- Popper RIÊNG cho Sản phẩm --- */}
+            <Popper
+              open={Boolean(productAnchorEl)}
+              anchorEl={productAnchorEl}
+              placement="bottom-start"
+              transition
+              sx={{ zIndex: 1500 }}
+              popperOptions={{
+                strategy: "fixed",
+              }}
+              modifiers={[
+                {
+                  name: "computeStyles",
+                  options: {
+                    gpuAcceleration: false, // Tắt để tránh giật hình khi cuộn
+                  },
+                },
+              ]}
+            >
+              {({ TransitionProps }) => (
+                <Grow {...TransitionProps}>
+                  <Paper
+                    onMouseEnter={handleClearTimer}
+                    onMouseLeave={() => handleCloseMenuDelayed()}
+                    sx={{
+                      width: 230,
+                      minWidth: 230,
+                      maxWidth: 230,
+                      boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                      borderRadius: 0,
+                      mt: 0,
+                      overflow: "hidden",
+                      border: "none",
+                      "& .MuiMenuItem-root": {
+                        color: "rgba(0,0,0,0.87)",
+                        width: "100%",
+                        justifyContent: "flex-start",
+                        borderRadius: 0,
+                        position: "relative",
+                        overflow: "hidden",
+                        paddingLeft: 2,
+                        paddingRight: 2,
+                        transition:
+                          "background-size 300ms cubic-bezier(0.2,0.8,0.2,1), color 300ms cubic-bezier(0.2,0.8,0.2,1)",
+                        zIndex: 1,
+
+                        // background gradient dùng làm "overlay" (bắt đầu từ dưới với height 0)
+                        backgroundImage: `linear-gradient(${theme.palette.primary.main}, ${theme.palette.primary.main})`,
+                        backgroundRepeat: "no-repeat",
+                        backgroundSize: "100% 0%", // 0% chiều cao = chưa hiển thị
+                        backgroundPosition: "bottom", // bắt đầu từ dưới
+
+                        // đảm bảo các phần tử con sẽ kế thừa màu; không đặt z-index phức tạp
+                        "& .MuiListItemText-root, & .MuiTypography-root, & a, & span, & .MuiListItemIcon-root, & .MuiSvgIcon-root":
+                          {
+                            color: "inherit",
+                            WebkitTextFillColor: "inherit",
+                            transition:
+                              "color 300ms cubic-bezier(0.2,0.8,0.2,1) !important",
+                            transitionDelay: "0ms",
+                            opacity: 1,
+                            visibility: "visible",
+                            mixBlendMode: "normal",
+                          },
+
+                        // khi hover: phóng to background (từ dưới lên) và ép chữ/icon thành trắng
+                        "&:hover": {
+                          backgroundSize: "100% 100% !important", // overlay trồi lên đầy
+                          // Ép màu cho chính MenuItem và MỌI phần tử con cùng lúc
+                          "&, & *": {
+                            color: "rgba(255,255,255,1) !important",
+                            WebkitTextFillColor:
+                              "rgba(255,255,255,1) !important",
+                          },
+                          // icon / svg
+                          "& .MuiSvgIcon-root, & .MuiListItemIcon-root": {
+                            color: "rgba(255,255,255,1) !important",
+                            fill: "rgba(255,255,255,1) !important",
+                          },
+                        },
+
+                        // giữ link không gạch chân
+                        "& .MuiLink-root": {
+                          color: "inherit",
+                          textDecoration: "none",
+                        },
+                      },
+                    }}
+                  >
+                    <ClickAwayListener
+                      onClickAway={() => {
+                        setIsProductPinned(false);
+                        setProductAnchorEl(null);
+                      }}
+                    >
+                      <MenuList dense>
+                        {bookTypeTree.map((item) => (
+                          <NestedMenuItem
+                            key={item._id}
+                            item={item}
+                            onClickClose={() => {
+                              setIsProductPinned(false);
+                              setProductAnchorEl(null);
+                            }}
+                            onClearTimer={handleClearTimer}
+                          />
+                        ))}
+                      </MenuList>
+                    </ClickAwayListener>
+                  </Paper>
+                </Grow>
+              )}
+            </Popper>
 
             {/* Điểm sách */}
             <Grow in={buttonsVisible[1]} timeout={500}>
@@ -834,9 +1050,9 @@ export default function Header(): JSX.Element {
                 }}
                 onMouseLeave={() => handleCloseMenuDelayed()}
                 sx={{
-                  width: 230,
-                  minWidth: 230,
-                  maxWidth: 230,
+                  width: 210,
+                  minWidth: 210,
+                  maxWidth: 210,
                   boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
                   borderRadius: 0,
                   mt: 0,

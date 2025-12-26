@@ -31,7 +31,7 @@ export const AppConfig = {
     accountVouchers: "account-vouchers",
     logs: "/logs",
     addresses: "/addresses",
-    payment: "/payments",
+    payments: "/payments",
     shippingMethods: "/shipping-methods",
   },
 

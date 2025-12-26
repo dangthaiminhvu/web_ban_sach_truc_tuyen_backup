@@ -94,7 +94,7 @@ import AdminCarts from "./pages/admin/AdminCarts/AdminCarts.tsx"; // Danh sách 
 import AdminShippingMethods from "./pages/admin/AdminShippingMethods/AdminShippingMethods.tsx"; //
 
 // Quản lý thanh toán & khuyến mãi
-import AdminPayments from "./pages/admin/Payments/Payments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
+import AdminPayments from "./pages/admin/AdminPayments/AdminPayments.tsx"; // Giao dịch, nạp/rút tiền, hóa đơn
 import AdminVouchers from "./pages/admin/AdminVouchers/AdminVouchers.tsx"; // Quản lý voucher
 
 // Cài đặt hệ thống
