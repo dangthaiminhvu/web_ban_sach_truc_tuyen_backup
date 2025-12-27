@@ -6,54 +6,57 @@ const router = express.Router();
 
 // 1. API: SePay gọi vào đây để báo tiền về (Webhook)
 router.post("/sepay-webhook", async (req, res) => {
+  // 1. Phản hồi SePay ngay lập tức để tránh Timeout/No Response
+  res.status(200).json({ success: true });
+
   try {
-    // 1. Ánh xạ đúng tên trường từ payload thực tế của SePay
     const { content, transferAmount, id } = req.body;
+    if (!content) return;
 
-    console.log(`Nhận Webhook từ SePay - Mã GD: ${id} - Nội dung: ${content}`);
+    console.log("--- NHẬN WEBHOOK MỚI ---");
+    console.log("Nội dung:", content);
 
-    // 2. Regex lấy chính xác 24 ký tự Hex sau chữ DH (Để khớp với MongoDB ObjectId)
+    // 2. Regex cải tiến: Tìm chuỗi 24 ký tự đứng ngay sau chữ DH
+    // Chúng ta dùng \w{24} để lấy đúng 24 ký tự alphanumeric của MongoDB ID
     const match = content.match(/DH([a-fA-F0-9]{24})/);
 
     if (match && match[1]) {
       const orderId = match[1];
+      console.log("🔍 Đang tìm đơn hàng ID:", orderId);
+
       const order = await Order.findById(orderId);
 
       if (order) {
-        const receivedAmount = parseFloat(transferAmount);
+        const receivedAmount = Number(transferAmount);
 
-        // Luôn lưu lịch sử giao dịch
+        // Lưu giao dịch để đối soát (Transaction)
         await Transaction.create({
           orderId: order._id,
           amount: receivedAmount,
           content: content,
-          transactionReference: id.toString(), // SePay gửi id dạng số, cần chuyển string
+          transactionReference: id ? id.toString() : "N/A",
         });
 
-        // 3. Kiểm tra số tiền và trạng thái (Sử dụng order.totalAmount từ DB)
+        // 3. So khớp số tiền
         if (order.status === "PENDING" && receivedAmount >= order.totalAmount) {
           order.status = "PAID";
           order.paymentMethod = "BANK_TRANSFER";
           await order.save();
-          console.log(`Xác nhận thanh toán thành công cho đơn: ${orderId}`);
+          console.log(`✅ Đã cập nhật PAID cho đơn hàng: ${orderId}`);
         } else {
           console.log(
-            `Đơn hàng ${orderId}: Số tiền không khớp hoặc trạng thái không phải PENDING`
+            `⚠️ Không khớp: Status=${order.status}, Tiền nhận=${receivedAmount}, Cần=${order.totalAmount}`
           );
         }
       } else {
-        console.log(`Không tìm thấy đơn hàng với ID: ${orderId}`);
+        console.log("❌ Không tìm thấy đơn hàng này trong Database");
       }
     } else {
-      console.log(`Nội dung chuyển khoản không chứa mã đơn hợp lệ: ${content}`);
+      console.log("❌ Không tìm thấy mã đơn 24 ký tự trong nội dung:", content);
     }
-
-    // Luôn trả về 200 sớm để SePay không gửi lại
-    return res.status(200).json({ success: true });
   } catch (error) {
-    console.error("🔥 Lỗi Webhook:", error);
-    // Vẫn trả về 200 để tránh SePay retry liên tục khi có lỗi logic
-    return res.status(200).json({ success: true });
+    // Catch lỗi để server không bị crash
+    console.error("🔥 Lỗi xử lý Webhook nội bộ:", error.message);
   }
 });
 
