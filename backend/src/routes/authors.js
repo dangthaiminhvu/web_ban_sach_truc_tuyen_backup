@@ -40,7 +40,6 @@ router.get("/", async (req, res) => {
           // Cách 2: Tìm trong lastName (như cũ)
           { lastName: { $regex: searchRegex, $options: "i" } },
           // Cách 3: Tìm trong FullName (firstName + " " + lastName)
-          // Đây là cái giúp bạn tìm được "Jerry Acuff và"
           {
             $expr: {
               $regexMatch: {

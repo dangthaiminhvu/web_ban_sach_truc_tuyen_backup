@@ -321,7 +321,7 @@ router.post("/", verifyToken, async (req, res) => {
       {
         $inc: { quantity: -1, usedCount: 1 }, // Trừ 1 vào kho tổng khi có người lưu
       },
-      { new: true } // Nên dùng session nếu bạn đã cấu hình transaction
+      { new: true } // Nên dùng session nếu ta đã cấu hình transaction
     );
 
     if (!updatedVoucher) {

@@ -532,8 +532,7 @@ router.patch(
       await account.save();
 
       // [Tùy chọn] Tái tạo giỏ hàng rỗng nếu cần thiết
-      // Vì lúc xóa bạn đã xóa Cart, nên khi restore user sẽ không có cart.
-      // Logic này tùy bạn: có thể tạo lại luôn hoặc để lần đăng nhập sau tự tạo.
+      // Vì lúc xóa ta đã xóa Cart, nên khi restore user sẽ không có cart.
       const existingCart = await Cart.findOne({ accountId: account._id });
       if (!existingCart) {
         await new Cart({ accountId: account._id }).save();

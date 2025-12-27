@@ -41,7 +41,7 @@ const Register: React.FC = () => {
       setSuccess("Đăng ký thành công! Vui lòng đăng nhập.");
       setTimeout(() => navigate("/login"), 1500);
     } catch (err: any) {
-      console.error("❌ Register error:", err);
+      console.error("Register error:", err);
       setError(
         err.response?.data?.error ||
           "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin."

@@ -76,7 +76,7 @@ const BestSellerSection: React.FC<BestSellerSectionProps> = ({
         // CẬP NHẬT Ở ĐÂY: Mở Mini Cart Drawer từ bên trái
         setCartOpen(true);
       } else {
-        alert("❌ Lỗi: " + result.message);
+        alert("Lỗi: " + result.message);
       }
     } catch (err) {
       console.error(err);

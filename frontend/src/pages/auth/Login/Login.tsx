@@ -32,7 +32,7 @@ const Login: React.FC = () => {
       console.log("Login success:", res);
       navigate("/"); // về trang chủ sau khi đăng nhập
     } catch (err: any) {
-      console.error("❌ Login error:", err);
+      console.error("Login error:", err);
       setError(
         err.response?.data?.error || "Đăng nhập thất bại. Vui lòng thử lại."
       );

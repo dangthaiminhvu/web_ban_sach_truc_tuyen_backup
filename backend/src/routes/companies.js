@@ -8,7 +8,7 @@ const router = express.Router();
 /**
  * @route   GET /api/companies
  * @desc    Lấy danh sách công ty + lọc động + phân trang
- * @access  Protected (tùy bạn thêm verifyToken + permission nếu cần)
+ * @access  Public
  */
 router.get("/", async (req, res) => {
   try {
@@ -322,7 +322,6 @@ router.put("/:id", verifyToken, async (req, res) => {
  */
 router.patch("/restore/:id", verifyToken, async (req, res) => {
   try {
-    // Logic check quyền thủ công giống code cũ của bạn (hoặc dùng checkPermission nếu muốn)
     if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "companies"

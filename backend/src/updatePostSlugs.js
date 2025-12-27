@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import Post from "./models/Post.js";
 
-// --- Hàm generateSlug đúng chuẩn bạn đang xài ---
 function generateSlug(text) {
   return text
     .toLowerCase()
@@ -29,15 +28,12 @@ async function generateUniqueSlug(baseSlug, postId = null) {
   }
 }
 
-// ================================
-//     CHẠY CẬP NHẬT TOÀN BỘ
-// ================================
 async function run() {
   try {
     console.log("🔌 Connecting to MongoDB...");
     await mongoose.connect(
       "mongodb+srv://dev_user:9QIk3X4OapuTTM9Y@dinhvangmu.leonhoh.mongodb.net/WebMuiMuc?retryWrites=true&w=majority"
-    ); // đổi sang DB của bạn
+    );
 
     const posts = await Post.find({});
     console.log(`🔍 Found ${posts.length} posts`);
@@ -59,7 +55,7 @@ async function run() {
     console.log("🎉 Done updating all post slugs!");
     process.exit(0);
   } catch (err) {
-    console.error("❌ Error:", err);
+    console.error("Error:", err);
     process.exit(1);
   }
 }

@@ -174,7 +174,7 @@ const BranchAddModal: React.FC<BranchAddModalProps> = ({
       onSuccess?.();
       onClose();
     } catch (err: any) {
-      console.error("❌ Lỗi khi lưu chi nhánh:", err);
+      console.error("Lỗi khi lưu chi nhánh:", err);
 
       notification.showModal(
         "error",

@@ -45,7 +45,7 @@ const BookCard: React.FC<{ book: Book; onClick?: () => void }> = ({
 
         setCartOpen(true);
       } else {
-        alert("❌ Lỗi: " + result.message);
+        alert("Lỗi: " + result.message);
       }
     } catch (error: any) {
       console.error("Lỗi handleAddToCart:", error);

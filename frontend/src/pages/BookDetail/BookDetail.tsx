@@ -121,9 +121,7 @@ export default function BookDetail() {
 
           if (relatedRes?.success && Array.isArray(relatedRes.data)) {
             setRelatedBooks(
-              relatedRes.data.filter(
-                (b: Book) => b._id !== mappedBook._id
-              )
+              relatedRes.data.filter((b: Book) => b._id !== mappedBook._id)
             );
           } else {
             setRelatedBooks([]);
@@ -139,10 +137,7 @@ export default function BookDetail() {
 
         if (bestSellingRes?.success && Array.isArray(bestSellingRes.data)) {
           const sorted = [...bestSellingRes.data]
-            .sort(
-              (a: Book, b: Book) =>
-                (b.soldCount ?? 0) - (a.soldCount ?? 0)
-            )
+            .sort((a: Book, b: Book) => (b.soldCount ?? 0) - (a.soldCount ?? 0))
             .slice(0, 12);
 
           setBestSellingBooks(sorted);
@@ -150,7 +145,7 @@ export default function BookDetail() {
           setBestSellingBooks([]);
         }
       } catch (error) {
-        console.error("❌ Lỗi tải chi tiết sách:", error);
+        console.error("Lỗi tải chi tiết sách:", error);
       } finally {
         setLoading(false);
       }

@@ -27,7 +27,7 @@ export function useAuth() {
       );
       setUser(res.data);
     } catch (err) {
-      console.error("❌ Lỗi khi lấy thông tin user:", err);
+      console.error("Lỗi khi lấy thông tin user:", err);
       localStorage.removeItem("token");
       setUser(null);
     } finally {

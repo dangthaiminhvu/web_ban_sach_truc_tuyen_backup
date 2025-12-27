@@ -398,7 +398,6 @@ const CartAddModal: React.FC<CartAddModalProps> = ({
                   <Autocomplete
                     options={books}
                     getOptionLabel={(option) => option.title}
-                    // Logic hiển thị của bạn (Giữ nguyên)
                     value={books.find((b) => b._id === item.bookId) || null}
                     onChange={(_, newValue) => {
                       handleItemChange(index, "bookId", newValue?._id || "");

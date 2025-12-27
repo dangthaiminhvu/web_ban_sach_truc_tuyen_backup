@@ -299,7 +299,6 @@ router.put("/:id", verifyToken, async (req, res) => {
  */
 router.patch("/restore/:id", verifyToken, async (req, res) => {
   try {
-    // Logic check quyền thủ công (giữ nguyên style của bạn)
     if (req.user.role.name !== "ADMIN") {
       const canUpdate = req.user.role.permissions.find(
         (p) => p.resource === "publishers"

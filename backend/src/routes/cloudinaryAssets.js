@@ -57,7 +57,7 @@ router.post("/", verifyToken, uploadCloud.single("file"), async (req, res) => {
     console.log("2. File nhận:", req.file);
 
     if (!req.file) {
-      console.log("❌ 3. Không có file nhận được!");
+      console.log("3. Không có file nhận được!");
       return res.status(400).json({
         error: "Không có file nào được gửi. Vui lòng gửi với key 'file'.",
       });

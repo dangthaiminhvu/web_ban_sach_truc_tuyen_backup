@@ -154,7 +154,6 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
     const fetchUsers = async () => {
       setLoadingUsers(true);
       try {
-        // Backend tự filter role dựa trên logic của bạn, ở đây chỉ cần truyền search
         const res = await accountService.getAll(
           0,
           20,
@@ -437,7 +436,6 @@ const OrderAddModal: React.FC<OrderAddModalProps> = ({
   );
 
   // Lấy thông tin rule của voucher (nếu có)
-  // Lưu ý: Tùy backend trả về field là 'voucher' hay 'voucherId' mà bạn chỉnh lại cho khớp
   const voucherRule =
     (selectedAccountVoucher as any)?.voucher ||
     (selectedAccountVoucher as any)?.voucherId;

@@ -27,7 +27,7 @@ const verifyToken = async (req, res, next) => {
     req.user = account;
     next();
   } catch (err) {
-    console.error("❌ verifyToken error:", err);
+    console.error("verifyToken error:", err);
     return res
       .status(403)
       .json({ error: "Token không hợp lệ hoặc đã hết hạn" });

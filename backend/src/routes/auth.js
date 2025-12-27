@@ -59,7 +59,6 @@ router.post("/register", async (req, res) => {
     await newAccount.save();
 
     // 5. --- TẠO GIỎ HÀNG NGAY LẬP TỨC ---
-    // Đây là bước quan trọng bạn cần thêm
     await Cart.create({ accountId: newAccount._id });
 
     // 6. Trả về kết quả (Populate role để hiển thị)
@@ -82,7 +81,7 @@ router.post("/register", async (req, res) => {
       { role: roleName }
     );
   } catch (err) {
-    console.error("❌ Lỗi đăng ký:", err);
+    console.error("Lỗi đăng ký:", err);
     res.status(500).json({ error: "Lỗi server khi đăng ký" });
     await logService.error(`Lỗi đăng ký`, null, { error: err.stack });
   }
@@ -135,7 +134,7 @@ router.post("/login", async (req, res) => {
 
     await logService.info(`User ${account.username} đã đăng nhập`, account._id);
   } catch (err) {
-    console.error("❌ Lỗi đăng nhập:", err);
+    console.error("Lỗi đăng nhập:", err);
     res.status(500).json({ error: "Lỗi server khi đăng nhập" });
   }
 });
@@ -152,7 +151,7 @@ router.get("/me", verifyToken, (req, res) => {
 
     res.json(req.user);
   } catch (err) {
-    console.error("❌ Lỗi me:", err);
+    console.error("Lỗi me:", err);
     res.status(500).json({ error: "Lỗi server" });
   }
 });

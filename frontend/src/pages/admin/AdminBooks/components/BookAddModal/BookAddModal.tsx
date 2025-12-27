@@ -367,7 +367,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           }
         }
       } catch (err: any) {
-        console.error("❌ Lỗi tải dữ liệu:", err);
+        console.error("Lỗi tải dữ liệu:", err);
 
         notification.showModal(
           "error",
@@ -549,7 +549,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
           : { ...prev, coverImageUrl: uploadedUrls[0] }
       );
     } catch (err: any) {
-      console.error("❌ Lỗi upload file:", err);
+      console.error("Lỗi upload file:", err);
       notification.showModal(
         "error",
         "Lỗi!",
@@ -596,7 +596,7 @@ const BookAddModal: React.FC<BookAddModalProps> = ({
       onSuccess?.();
       onClose();
     } catch (err: any) {
-      console.error("❌ Lỗi khi lưu sách:", err);
+      console.error("Lỗi khi lưu sách:", err);
       notification.showModal(
         "error",
         "Lỗi!",

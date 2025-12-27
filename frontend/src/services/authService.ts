@@ -42,7 +42,7 @@ export const authService = {
       localStorage.setItem("user", JSON.stringify(user));
       return user;
     } catch (err) {
-      console.error("❌ Lỗi khi fetch user:", err);
+      console.error("Lỗi khi fetch user:", err);
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       return null;

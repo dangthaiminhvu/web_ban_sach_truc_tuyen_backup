@@ -279,7 +279,7 @@ const UserEditor: React.FC = () => {
     setError(null);
 
     try {
-      // 1. Chuẩn bị payload User (Giữ nguyên logic cũ của bạn)
+      // 1. Chuẩn bị payload User
       const payload: any = {
         username: form.username,
         firstName: form.firstName || undefined,
@@ -398,9 +398,8 @@ const UserEditor: React.FC = () => {
       }
 
       // --- 5. ĐIỀU HƯỚNG ---
-      // Nếu bạn muốn ở lại trang để check voucher thì comment dòng này lại.
       // Nếu vẫn muốn về trang danh sách thì giữ nguyên.
-      // navigate("/admin/users");
+      navigate("/admin/users");
     } catch (err: any) {
       const errorMessage =
         err.response?.data?.message || err.message || "Lỗi server";
@@ -1045,11 +1044,6 @@ const UserEditor: React.FC = () => {
                   editData={editAddressData}
                   onSuccess={handleAddressSaveSuccess}
                   targetAccountId={id}
-                  // *Quan trọng*: Nếu Modal cũ của bạn chưa hỗ trợ truyền accountId từ ngoài vào (để Admin tạo hộ),
-                  // bạn cần sửa AddressModal một chút hoặc truyền accountId vào props nếu Modal hỗ trợ.
-                  // Nếu AddressModal tự lấy current user ID thì Admin sẽ tạo nhầm cho Admin.
-                  // => GIẢI PHÁP: Truyền prop `targetAccountId={id}` vào Modal.
-                  // (Bạn cần update AddressModal để nhận prop này và truyền xuống service create)
                 />
               </>
             )}

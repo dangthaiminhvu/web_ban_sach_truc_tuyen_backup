@@ -9,7 +9,7 @@ const router = express.Router();
 /**
  * @route   GET /api/vouchers
  * @desc    Lấy danh sách voucher + filter cực mạnh + phân trang
- * @access  Private (tùy bạn thêm verifyToken + permission)
+ * @access  Public
  */
 router.get("/", async (req, res) => {
   try {
