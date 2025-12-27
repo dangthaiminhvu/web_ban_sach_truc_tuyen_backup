@@ -211,6 +211,8 @@ const BannerAddModal: React.FC<Props> = ({
               value={formData.linkUrl || ""}
               onChange={(e) => handleChange("linkUrl", e.target.value)}
               fullWidth
+              error={!!errors.linkUrl}
+              helperText={errors.linkUrl}
             />
             <Autocomplete
               options={positions} // danh sách vị trí

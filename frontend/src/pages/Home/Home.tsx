@@ -245,6 +245,7 @@ const Home = () => {
                       <PromoImage
                         src={b?.imageUrl || Logo1}
                         alt={b?.title || `Promo Top ${idx + 1}`}
+                        to={b.linkUrl}
                       />
                     </Grid>
                   ))}
