@@ -245,7 +245,7 @@ const Home = () => {
                       <PromoImage
                         src={b?.imageUrl || Logo1}
                         alt={b?.title || `Promo Top ${idx + 1}`}
-                        to={b.linkUrl}
+                        to={b?.linkUrl}
                       />
                     </Grid>
                   ))}
@@ -273,7 +273,7 @@ const Home = () => {
                       <PromoImage
                         src={b?.imageUrl || Logo1}
                         alt={b?.title || `Promo Bottom ${idx + 1}`}
-                        to={b.linkUrl}
+                        to={b?.linkUrl}
                       />
                     </Grid>
                   ))}

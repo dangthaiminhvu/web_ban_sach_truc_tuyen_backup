@@ -57,17 +57,4 @@ export const paymentService = {
       throw err;
     }
   },
-
-  /**
-   * Lấy danh sách phương thức thanh toán
-   */
-  getPaymentMethods: async () => {
-    try {
-      const res = await AppConfig.api.get(`${PAYMENT_URL}/methods`);
-      return res.data;
-    } catch (err: any) {
-      console.error("Lỗi lấy danh sách phương thức thanh toán:", err);
-      return [];
-    }
-  },
 };
