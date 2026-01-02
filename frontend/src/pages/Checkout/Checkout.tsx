@@ -193,6 +193,9 @@ export default function Checkout() {
         if (voucherRule && subtotal >= (voucherRule.minOrderAmount || 0)) {
           if (voucherRule.discountType === "PERCENTAGE") {
             discount = (subtotal * voucherRule.discountValue) / 100;
+
+            discount = Math.round(discount);
+
             if (voucherRule.maxDiscount && discount > voucherRule.maxDiscount) {
               discount = voucherRule.maxDiscount;
             }

@@ -606,6 +606,7 @@ router.post(
         if (voucherRule.discountType === "PERCENTAGE") {
           discountAmount =
             (calculatedSubTotal * voucherRule.discountValue) / 100;
+          discountAmount = Math.round(discountAmount);
           if (
             voucherRule.maxDiscount &&
             discountAmount > voucherRule.maxDiscount
@@ -653,9 +654,8 @@ router.post(
       }
 
       // 2.5. TÍNH TỔNG TIỀN CUỐI CÙNG
-      const finalTotalAmount = Math.max(
-        0,
-        calculatedSubTotal - discountAmount + shippingFee
+      const finalTotalAmount = Math.round(
+        Math.max(0, calculatedSubTotal - discountAmount + shippingFee)
       );
 
       // 3. TẠO ORDER

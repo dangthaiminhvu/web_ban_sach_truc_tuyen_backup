@@ -10,8 +10,8 @@ const OrderSchema = new mongoose.Schema(
 
     orderDate: { type: Date, default: Date.now },
 
-    subTotal: { type: Number, required: true }, // Tổng tiền hàng (chưa trừ voucher)
-    discountAmount: { type: Number, default: 0 }, // Số tiền được giảm
+    subTotal: { type: Number, required: true, set: (v) => Math.round(v) }, // Tổng tiền hàng (chưa trừ voucher)
+    discountAmount: { type: Number, default: 0, set: (v) => Math.round(v) }, // Số tiền được giảm
     voucherId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Voucher",
@@ -21,7 +21,7 @@ const OrderSchema = new mongoose.Schema(
     receiverName: { type: String }, // Tên người nhận hàng
     receiverPhone: { type: String }, // SĐT người nhận hàng
 
-    totalAmount: { type: Number, required: true }, // Tổng tiền THANH TOÁN (sau khi trừ voucher)
+    totalAmount: { type: Number, required: true, set: (v) => Math.round(v) }, // Tổng tiền THANH TOÁN (sau khi trừ voucher)
 
     status: {
       type: String,
@@ -40,7 +40,7 @@ const OrderSchema = new mongoose.Schema(
     },
 
     note: { type: String },
-    shippingFee: { type: Number, default: 0 },
+    shippingFee: { type: Number, default: 0, set: (v) => Math.round(v) },
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
   },
