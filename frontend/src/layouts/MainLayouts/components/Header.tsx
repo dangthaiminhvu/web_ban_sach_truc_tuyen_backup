@@ -943,6 +943,8 @@ export default function Header(): JSX.Element {
             {/* Điểm sách */}
             <Grow in={buttonsVisible[1]} timeout={500}>
               <Button
+                component={Link}
+                to="/book-reviews"
                 color="inherit"
                 endIcon={<ArrowDropDown />}
                 onClick={(e) => handleOpenMenu(e, "reviews")}
@@ -957,6 +959,8 @@ export default function Header(): JSX.Element {
             {/* Về chúng tôi */}
             <Grow in={buttonsVisible[2]} timeout={500}>
               <Button
+                component={Link}
+                to="/about"
                 color="inherit"
                 endIcon={<ArrowDropDown />}
                 onClick={(e) => handleOpenMenu(e, "about")}
@@ -971,6 +975,8 @@ export default function Header(): JSX.Element {
             {/* Hoạt động */}
             <Grow in={buttonsVisible[3]} timeout={500}>
               <Button
+                component={Link}
+                to="/activities/internal"
                 color="inherit"
                 endIcon={<ArrowDropDown />}
                 onClick={(e) => handleOpenMenu(e, "activities")}
@@ -985,6 +991,8 @@ export default function Header(): JSX.Element {
             {/* Tin tức */}
             <Grow in={buttonsVisible[4]} timeout={500}>
               <Button
+                component={Link}
+                to="/promotions"
                 color="inherit"
                 endIcon={<ArrowDropDown />}
                 onClick={(e) => handleOpenMenu(e, "news")}

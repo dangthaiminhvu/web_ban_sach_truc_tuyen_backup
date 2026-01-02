@@ -63,14 +63,14 @@ const Contact = () => {
         </Box>
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
-            ✅ Phòng truyền thông -{" "}
+            Phòng truyền thông -{" "}
             <span style={{ fontWeight: 400 }}>Hotline: 0966.160.925</span>
           </Typography>
           <Typography paragraph>📧 Email: truyenthong@muimuc.com.vn</Typography>
         </Box>
         <Box sx={{ mb: 3 }}>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
-            ✅ Phụ trách Kinh doanh:{" "}
+            Phụ trách Kinh doanh:{" "}
             <span style={{ fontWeight: 400 }}>Phạm Văn Huy</span>
           </Typography>
           <Typography paragraph sx={{ mb: 0.5 }}>
@@ -95,7 +95,7 @@ const Contact = () => {
         </Box>
         <Box>
           <Typography paragraph sx={{ fontWeight: 700, mb: 0.5 }}>
-            ✅ Phụ trách Kinh doanh:{" "}
+            Phụ trách Kinh doanh:{" "}
             <span style={{ fontWeight: 400 }}>Nguyễn Quang Tùng</span>
           </Typography>
           <Typography paragraph>☎️ Mobile: 0988.349.179</Typography>

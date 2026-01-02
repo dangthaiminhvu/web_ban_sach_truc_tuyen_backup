@@ -180,10 +180,12 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
           border: "none",
           boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
         }}
-        formatter={(value: number, name: string) => [
-          name === "totalRevenue" ? formatCurrencyFull(value) : value, // Tooltip hiện full
-          name === "totalRevenue" ? "Doanh thu" : "Đơn hàng",
-        ]}
+        formatter={(value: number, name: string) => {
+          if (name === "Doanh thu") {
+            return [formatCurrencyFull(value), "Doanh thu"];
+          }
+          return [value, "Số đơn"];
+        }}
         labelFormatter={(label) => {
           try {
             if (viewType === "year") return `Năm ${label}`;
@@ -282,7 +284,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                 <Bar
                   yAxisId="left"
                   dataKey="totalRevenue"
-                  name="doanh thu"
+                  name="Doanh thu"
                   fill={theme.palette.primary.main}
                   barSize={20}
                   radius={[4, 4, 0, 0]}
@@ -291,7 +293,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                   yAxisId="right"
                   type="monotone"
                   dataKey="orderCount"
-                  name="số đơn"
+                  name="Số đơn"
                   stroke="#ed6c02"
                   strokeWidth={3}
                   dot={{ r: 4 }}
@@ -321,7 +323,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                   yAxisId="left"
                   type="monotone"
                   dataKey="totalRevenue"
-                  name="doanh thu"
+                  name="Doanh thu"
                   stroke={theme.palette.primary.main}
                   fill="url(#colorRevenue)"
                 />
@@ -329,7 +331,7 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                   yAxisId="right"
                   type="monotone"
                   dataKey="orderCount"
-                  name="số đơn"
+                  name="Số đơn"
                   stroke="#ed6c02"
                   fill="none"
                   strokeWidth={2}
@@ -344,14 +346,14 @@ export default function RevenueChart({ initialData }: RevenueChartProps) {
                 <Bar
                   yAxisId="left"
                   dataKey="totalRevenue"
-                  name="doanh thu"
+                  name="Doanh thu"
                   fill={theme.palette.primary.main}
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
                   yAxisId="right"
                   dataKey="orderCount"
-                  name="số đơn"
+                  name="Số đơn"
                   fill="#ed6c02"
                   radius={[4, 4, 0, 0]}
                 />

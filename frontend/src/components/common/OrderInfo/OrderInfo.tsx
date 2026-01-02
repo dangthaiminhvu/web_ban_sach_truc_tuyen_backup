@@ -142,7 +142,7 @@ export default function OrderInfo({
       </Box>
 
       <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-        Đơn hàng #{order._id ? order._id.slice(-6).toUpperCase() : "N/A"}
+        Đơn hàng #{order._id ? order._id.slice(-8).toUpperCase() : "N/A"}
       </Typography>
 
       <Divider sx={{ mb: 2 }} />

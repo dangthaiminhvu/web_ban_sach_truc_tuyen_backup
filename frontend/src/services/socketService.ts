@@ -38,7 +38,7 @@ class SocketService {
     this.socket.removeAllListeners("disconnect");
 
     this.socket.on("connect", () => {
-      console.log("✅ Connected to server");
+      console.log("Connected to server");
       this.socket?.emit("join_room", userId);
     });
 

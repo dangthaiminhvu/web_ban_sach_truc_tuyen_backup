@@ -38,7 +38,9 @@ export default function AccountOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [reorderingOrderId, setReorderingOrderId] = useState<string | null>(null);
+  const [reorderingOrderId, setReorderingOrderId] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     if (!authLoading && !isLoggedIn) navigate("/login");
@@ -48,11 +50,11 @@ export default function AccountOrders() {
   useEffect(() => {
     const fetchOrders = async () => {
       if (!isLoggedIn) return;
-      
+
       try {
         setLoading(true);
         setError(null);
-        const response = await orderService.get(0, 100); // Lấy tối đa 100 đơn hàng
+        const response = await orderService.get(0, 100);
         if (response.success) {
           setOrders(response.data);
         } else {
@@ -72,54 +74,38 @@ export default function AccountOrders() {
   // Hàm xử lý mua lại
   const handleReorder = async (order: Order) => {
     if (!order.orderDetails || order.orderDetails.length === 0) {
-      notification.showModal("warning", "Cảnh báo", "Đơn hàng này không có sản phẩm nào");
+      notification.showModal(
+        "warning",
+        "Cảnh báo",
+        "Đơn hàng này không có sản phẩm nào"
+      );
       return;
     }
 
     try {
       setReorderingOrderId(order._id);
 
-      // 1. Lấy hoặc tạo giỏ hàng của user
-      let cartResponse = await cartService.getMe();
-      let cartId: string;
-
-      if (!cartResponse.success || !cartResponse.data || !cartResponse.data._id) {
-        // Tạo giỏ hàng mới nếu chưa có
-        const createCartResponse = await cartService.create({});
-        if (!createCartResponse.success || !createCartResponse.data || !createCartResponse.data._id) {
-          throw new Error("Không thể tạo giỏ hàng");
-        }
-        cartId = createCartResponse.data._id;
-      } else {
-        cartId = cartResponse.data._id;
-      }
-
-      // 2. Thêm từng sản phẩm vào giỏ hàng
       let successCount = 0;
       let failCount = 0;
 
       for (const detail of order.orderDetails) {
-        // Xử lý bookId - có thể là string hoặc object
-        let bookId: string;
-        if (typeof detail.bookId === "string") {
-          bookId = detail.bookId;
-        } else if (detail.bookId && typeof detail.bookId === "object" && "_id" in detail.bookId) {
-          bookId = (detail.bookId as any)._id;
-        } else {
-          failCount++;
-          continue;
-        }
+        // 1. Trích xuất bookId (Xử lý cả dạng string và object như bạn đã làm)
+        const bookId =
+          typeof detail.bookId === "object"
+            ? (detail.bookId as any)._id
+            : detail.bookId;
 
-        // Xử lý price
-        const price = detail.price || (typeof detail.book === "object" && detail.book ? detail.book.price : 0);
+        const price =
+          detail.price ||
+          (typeof detail.book === "object" ? detail.book?.price : 0);
 
         if (!bookId || !price) {
           failCount++;
           continue;
         }
 
+        // 2. Gọi thẳng API thêm vào giỏ. Backend tự biết giỏ hàng của ai qua Token.
         const addItemResponse = await cartService.addItem({
-          cartId,
           bookId: bookId.toString(),
           quantity: detail.quantity,
           price: price,
@@ -247,9 +233,16 @@ export default function AccountOrders() {
                     }}
                   >
                     {/* Order header */}
-                    <Box sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}>
+                    <Box
+                      sx={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        mb: 2,
+                      }}
+                    >
                       <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                        ĐƠN HÀNG #{order._id.slice(-8).toUpperCase()}
+                        ĐƠN HÀNG #
+                        {order._id ? order._id.slice(-8).toUpperCase() : "N/A"}
                       </Typography>
                       <Button variant="text" size="small" disabled>
                         {getStatusText(order.status)}
@@ -258,16 +251,32 @@ export default function AccountOrders() {
 
                     {/* Order items */}
                     {order.orderDetails && order.orderDetails.length > 0 && (
-                      <Box sx={{ display: "flex", flexDirection: "column", gap: 3, pl: 3 }}>
+                      <Box
+                        sx={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 3,
+                          pl: 3,
+                        }}
+                      >
                         {order.orderDetails.map((detail) => {
                           const book = detail.book || (detail as any).bookId;
-                          const bookTitle = typeof book === "object" ? book?.title : "Sách không xác định";
-                          const bookImage = typeof book === "object" ? book?.coverImageUrl : "";
-                          const bookPrice = detail.price || (typeof book === "object" ? book?.price : 0);
+                          const bookTitle =
+                            typeof book === "object"
+                              ? book?.title
+                              : "Sách không xác định";
+                          const bookImage =
+                            typeof book === "object" ? book?.coverImageUrl : "";
+                          const bookPrice =
+                            detail.price ||
+                            (typeof book === "object" ? book?.price : 0);
 
                           return (
                             <Box
-                              key={detail._id || detail.bookId}
+                              key={
+                                (detail._id ||
+                                  detail.bookId) as unknown as string
+                              }
                               sx={{
                                 display: "flex",
                                 gap: 8,
@@ -276,10 +285,13 @@ export default function AccountOrders() {
                             >
                               <Box
                                 component="img"
-                                src={bookImage || "/src/assets/test_product.png"}
+                                src={
+                                  bookImage || "/src/assets/test_product.png"
+                                }
                                 alt={bookTitle}
                                 onError={(e) => {
-                                  (e.target as HTMLImageElement).src = "/src/assets/test_product.png";
+                                  (e.target as HTMLImageElement).src =
+                                    "/src/assets/test_product.png";
                                 }}
                                 sx={{
                                   width: 60,
@@ -289,7 +301,13 @@ export default function AccountOrders() {
                                 }}
                               />
                               <Box sx={{ flex: 1 }}>
-                                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                  }}
+                                >
                                   <Box sx={{ flex: 1, maxWidth: "45vh" }}>
                                     <Typography
                                       variant="body2"
@@ -304,7 +322,7 @@ export default function AccountOrders() {
                                         lineHeight: 1.5,
                                       }}
                                     >
-                                      {bookTitle} 
+                                      {bookTitle}
                                     </Typography>
                                   </Box>
                                   <Typography
@@ -317,9 +335,12 @@ export default function AccountOrders() {
                                     {bookPrice.toLocaleString("vi-VN")} VNĐ
                                   </Typography>
                                 </Box>
-                                    <Typography variant="caption" color="text.secondary">
-                                      Số lượng: {detail.quantity}
-                                    </Typography>
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                >
+                                  Số lượng: {detail.quantity}
+                                </Typography>
                               </Box>
                             </Box>
                           );
@@ -364,7 +385,11 @@ export default function AccountOrders() {
                             "Mua lại"
                           )}
                         </Button>
-                        <Button variant="outlined" size="small" sx={{ textTransform: "none", borderRadius: "6px" }}>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          sx={{ textTransform: "none", borderRadius: "6px" }}
+                        >
                           Liên hệ hỗ trợ
                         </Button>
                       </Box>
@@ -379,4 +404,3 @@ export default function AccountOrders() {
     </Container>
   );
 }
-

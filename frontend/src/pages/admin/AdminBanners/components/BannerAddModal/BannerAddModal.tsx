@@ -96,12 +96,6 @@ const BannerAddModal: React.FC<Props> = ({
       errs.imageUrl = "Vui lòng tải lên ảnh banner";
     }
 
-    // LinkUrl (nếu nhập phải hợp lệ)
-    if (formData.linkUrl && !/^https?:\/\/.+\..+/.test(formData.linkUrl)) {
-      errs.linkUrl =
-        "Liên kết không hợp lệ, phải là URL bắt đầu bằng http:// hoặc https://";
-    }
-
     return errs;
   };
 

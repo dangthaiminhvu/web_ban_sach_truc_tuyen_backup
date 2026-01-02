@@ -15,8 +15,17 @@ import {
   Autocomplete,
   Divider,
   Grid,
+  InputAdornment,
 } from "@mui/material";
-import { Photo, Delete, ArrowBack, Save, Search } from "@mui/icons-material";
+import {
+  Photo,
+  Delete,
+  ArrowBack,
+  Save,
+  Search,
+  VisibilityOff,
+  Visibility,
+} from "@mui/icons-material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -56,6 +65,8 @@ const UserEditor: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams(); // Lấy ID từ URL nếu là trang Sửa
   const isEditMode = !!id && id !== "new";
+  const [showPassword, setShowPassword] = useState(false);
+  const handleClickShowPassword = () => setShowPassword((show) => !show);
 
   const [form, setForm] = useState<any>(defaultForm);
   const [loading, setLoading] = useState(false);
@@ -296,8 +307,9 @@ const UserEditor: React.FC = () => {
           : undefined,
       };
 
-      if (!isEditMode && form.password) payload.password = form.password;
-      if (isEditMode && form.password) payload.password = form.password;
+      if (form.password && form.password.trim() !== "") {
+        payload.password = form.password.trim();
+      }
 
       // Upload avatar nếu có (Giữ nguyên)
       if (avatarFile) {
@@ -724,48 +736,39 @@ const UserEditor: React.FC = () => {
               Thông tin tài khoản
             </Typography>
             <Stack spacing={2}>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    label="Username"
-                    value={form.username}
-                    required
-                    onChange={(e) =>
-                      setForm({ ...form, username: e.target.value })
-                    }
-                    fullWidth
-                    disabled={disabledBecauseAdmin}
-                    error={!!errors.username}
-                    helperText={errors.username}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  {!isEditMode ? (
-                    <TextField
-                      label="Mật khẩu"
-                      type="password"
-                      required
-                      value={form.password}
-                      onChange={(e) =>
-                        setForm({ ...form, password: e.target.value })
-                      }
-                      fullWidth
-                      error={!!errors.password}
-                      helperText={errors.password}
-                    />
-                  ) : (
-                    <TextField
-                      label="Mật khẩu mới (Để trống nếu không đổi)"
-                      type="password"
-                      value={form.password}
-                      onChange={(e) =>
-                        setForm({ ...form, password: e.target.value })
-                      }
-                      fullWidth
-                      disabled={disabledBecauseAdmin}
-                    />
-                  )}
-                </Grid>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <TextField
+                  label={
+                    isEditMode
+                      ? "Mật khẩu mới (Để trống nếu không đổi)"
+                      : "Mật khẩu"
+                  }
+                  type={showPassword ? "text" : "password"}
+                  required={!isEditMode}
+                  value={form.password}
+                  onChange={(e) =>
+                    setForm({ ...form, password: e.target.value })
+                  }
+                  fullWidth
+                  disabled={disabledBecauseAdmin}
+                  error={!!errors.password}
+                  helperText={errors.password}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            onClick={handleClickShowPassword}
+                            onMouseDown={(e) => e.preventDefault()} // Ngăn mất focus ô nhập
+                            edge="end"
+                          >
+                            {showPassword ? <VisibilityOff /> : <Visibility />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
               </Grid>
 
               <Grid container spacing={2}>

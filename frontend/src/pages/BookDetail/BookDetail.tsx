@@ -25,6 +25,8 @@ export default function BookDetail() {
   useEffect(() => {
     if (!id) return;
 
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
     const fetchData = async () => {
       try {
         setLoading(true);

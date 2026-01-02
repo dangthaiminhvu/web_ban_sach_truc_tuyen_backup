@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 
 const AccountSchema = new mongoose.Schema(
   {
@@ -29,6 +30,19 @@ AccountSchema.pre(/^find/, function (next) {
     this.where({ status: { $ne: "DELETED" } });
   }
   next();
+});
+
+AccountSchema.pre("save", async function (next) {
+  // Chỉ hash lại mật khẩu nếu nó bị sửa hoặc là tạo mới
+  if (!this.isModified("password")) return next();
+
+  try {
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default mongoose.model("Account", AccountSchema);

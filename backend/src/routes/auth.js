@@ -3,12 +3,11 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import Account from "../models/Account.js";
 import Role from "../models/Role.js";
-import Cart from "../models/Cart.js"; // <--- QUAN TRỌNG: Import Cart để fix lỗi
+import Cart from "../models/Cart.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 
 const router = express.Router();
-// Đảm bảo SECRET giống hệt bên verifyToken.js
 const SECRET = process.env.JWT_SECRET || "mysecretkey";
 
 // [POST] /api/auth/register
@@ -33,10 +32,7 @@ router.post("/register", async (req, res) => {
         .json({ error: "Tên đăng nhập hoặc email đã tồn tại" });
     }
 
-    // 2. Mã hóa mật khẩu
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // 3. Xử lý role (Mặc định USER)
+    // 2. Xử lý role (Mặc định USER)
     const roleName = inputRole || "USER";
     const roleDoc = await Role.findOne({ name: roleName });
     if (!roleDoc) {
@@ -45,23 +41,24 @@ router.post("/register", async (req, res) => {
         .json({ error: `Role "${roleName}" không tồn tại` });
     }
 
-    // 4. Tạo account
+    // 3. Tạo account
+    // KHÔNG cần bcrypt.hash ở đây nữa, Model sẽ tự làm khi .save()
     const newAccount = new Account({
       username,
-      password: hashedPassword,
+      password, // Truyền pass thuần vào, Hook pre-save sẽ tự băm
       email,
       firstName,
       lastName,
       role: roleDoc._id,
-      status: "ACTIVE", // Mặc định ACTIVE
+      status: "ACTIVE",
     });
 
     await newAccount.save();
 
-    // 5. --- TẠO GIỎ HÀNG NGAY LẬP TỨC ---
+    // 4. Tạo giỏ hàng
     await Cart.create({ accountId: newAccount._id });
 
-    // 6. Trả về kết quả (Populate role để hiển thị)
+    // 5. Trả về kết quả (Không trả password)
     const accountWithRole = await Account.findById(newAccount._id)
       .select("-password")
       .populate({
@@ -92,7 +89,6 @@ router.post("/login", async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    // Tìm user + role
     const account = await Account.findOne({ username }).populate({
       path: "role",
       select: "name permissions",
@@ -101,8 +97,6 @@ router.post("/login", async (req, res) => {
     if (!account)
       return res.status(404).json({ error: "Tài khoản không tồn tại" });
 
-    // --- LOGIC XÓA MỀM (SOFT DELETE) ---
-    // Kiểm tra status
     if (account.status !== "ACTIVE") {
       return res.status(403).json({
         error:
@@ -112,17 +106,14 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // Kiểm tra pass
+    // So sánh pass người dùng nhập với pass đã băm trong DB
     const isMatch = await bcrypt.compare(password, account.password);
     if (!isMatch) return res.status(401).json({ error: "Sai mật khẩu" });
 
-    // --- TẠO TOKEN KHỚP VỚI MIDDLEWARE ---
-    // Middleware verifyToken dùng decoded.userId -> Payload phải là { userId: ... }
     const token = jwt.sign({ userId: account._id }, SECRET, {
       expiresIn: "7d",
     });
 
-    // Ẩn mật khẩu khi trả về
     const accountObj = account.toObject();
     delete accountObj.password;
 
@@ -142,13 +133,9 @@ router.post("/login", async (req, res) => {
 // [GET] /api/auth/me
 router.get("/me", verifyToken, (req, res) => {
   try {
-    // Vì middleware verifyToken đã query DB và gán vào req.user rồi nên ở đây chỉ cần trả về req.user.
-
-    // Check thêm status lần nữa cho chắc (phòng trường hợp user vừa bị khóa nhưng token còn hạn)
     if (req.user.status !== "ACTIVE") {
       return res.status(403).json({ error: "Tài khoản không hoạt động" });
     }
-
     res.json(req.user);
   } catch (err) {
     console.error("Lỗi me:", err);

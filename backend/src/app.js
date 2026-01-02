@@ -39,7 +39,7 @@ io.on("connection", (socket) => {
       socket.join(role); // Ví dụ: join room tên là "ADMIN" hoặc "SHIPPER"
       console.log(`🛡️ Socket ${socket.id} joined role room: ${role}`);
     } else {
-      console.log(`⚠️ Role ${role} not allowed to join system rooms`);
+      console.log(`Role ${role} not allowed to join system rooms`);
     }
   });
 

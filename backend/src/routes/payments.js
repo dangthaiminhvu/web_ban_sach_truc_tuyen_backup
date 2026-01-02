@@ -42,17 +42,17 @@ router.post("/sepay-webhook", async (req, res) => {
           order.status = "PAID";
           order.paymentMethod = "BANK_TRANSFER";
           await order.save();
-          console.log(`✅ Đã cập nhật PAID cho đơn hàng: ${orderId}`);
+          console.log(`Đã cập nhật PAID cho đơn hàng: ${orderId}`);
         } else {
           console.log(
-            `⚠️ Không khớp: Status=${order.status}, Tiền nhận=${receivedAmount}, Cần=${order.totalAmount}`
+            `Không khớp: Status=${order.status}, Tiền nhận=${receivedAmount}, Cần=${order.totalAmount}`
           );
         }
       } else {
-        console.log("❌ Không tìm thấy đơn hàng này trong Database");
+        console.log("Không tìm thấy đơn hàng này trong Database");
       }
     } else {
-      console.log("❌ Không tìm thấy mã đơn 24 ký tự trong nội dung:", content);
+      console.log("Không tìm thấy mã đơn 24 ký tự trong nội dung:", content);
     }
   } catch (error) {
     // Catch lỗi để server không bị crash

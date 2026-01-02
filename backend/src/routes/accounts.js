@@ -388,7 +388,18 @@ router.post(
           .json({ success: false, message: "Thiếu thông tin bắt buộc" });
       }
 
-      // Kiểm tra nếu không có roleId truyền lên
+      // 1. Kiểm tra username hoặc email đã tồn tại chưa (Nên thêm bước này)
+      const existingUser = await Account.findOne({
+        $or: [{ username }, { email }],
+      });
+      if (existingUser) {
+        return res.status(400).json({
+          success: false,
+          message: "Username hoặc Email đã được sử dụng",
+        });
+      }
+
+      // 2. Xử lý role mặc định
       if (!roleId) {
         const userRole = await mongoose.model("Role").findOne({ name: "USER" });
         if (userRole) {
@@ -396,37 +407,41 @@ router.post(
         } else {
           return res.status(500).json({
             success: false,
-            message: "Hệ systems chưa cấu hình Role mặc định (USER)",
+            message: "Hệ thống chưa cấu hình Role mặc định (USER)",
           });
         }
       }
 
-      // Cập nhật lại role vào data trước khi đưa vào Model
-      const accountData = { ...req.body, role: roleId };
-
-      // Tạo account mới
-      const newAccount = new Account(accountData);
+      // 3. Tạo account mới
+      // Nhờ có pre-save hook trong Model, password truyền vào đây (plain text)
+      // sẽ tự động được băm trước khi lưu vào DB.
+      const newAccount = new Account({ ...req.body, role: roleId });
       await newAccount.save();
 
-      // --- TẠO CART NGAY SAU KHI TẠO ACCOUNT ---
+      // 4. Tạo giỏ hàng
       const existingCart = await Cart.findOne({ accountId: newAccount._id });
       if (!existingCart) {
-        const newCart = new Cart({ accountId: newAccount._id });
-        await newCart.save();
+        await new Cart({ accountId: newAccount._id }).save();
       }
+
+      // 5. Chuẩn bị dữ liệu trả về (Loại bỏ password)
+      const accountResponse = newAccount.toObject();
+      delete accountResponse.password;
 
       res.status(201).json({
         success: true,
         message: "Tạo tài khoản thành công",
-        data: newAccount,
+        data: accountResponse,
       });
 
+      // Log hành động
       await logService.info(
-        `User ${req.user.username} tạo account ${newAccount.username} (và cart)`,
+        `User ${req.user.username} tạo account ${newAccount.username}`,
         req.user._id,
         { accountId: newAccount._id }
       );
     } catch (err) {
+      console.error("Lỗi POST Account:", err);
       res.status(400).json({
         success: false,
         message: "Không thể tạo tài khoản",
@@ -448,13 +463,14 @@ router.post(
  */
 router.put("/:id", verifyToken, async (req, res) => {
   try {
+    // 1. Tìm tài khoản bằng ID trước
     const account = await Account.findById(req.params.id);
     if (!account)
       return res
         .status(404)
         .json({ success: false, message: "Không tìm thấy tài khoản" });
 
-    // Nếu không phải self, kiểm tra quyền update
+    // 2. Kiểm tra quyền update (Giữ nguyên logic của bạn)
     if (req.user._id.toString() !== account._id.toString()) {
       const hasPermission = req.user.role.permissions.find(
         (p) => p.resource === "accounts"
@@ -466,27 +482,44 @@ router.put("/:id", verifyToken, async (req, res) => {
       }
     }
 
-    const updatedAccount = await Account.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    ).select("-password");
+    // 3. Tách password ra khỏi req.body để xử lý riêng
+    const { password, ...otherData } = req.body;
 
+    // 4. Cập nhật các trường thông thường
+    Object.assign(account, otherData);
+
+    // 5. Nếu có password mới được gửi lên, gán vào để Model tự băm
+    if (password && password.trim() !== "") {
+      console.log("Phát hiện mật khẩu mới, chuẩn bị băm...");
+      account.password = password;
+      // Ép buộc Mongoose nhận biết trường password đã thay đổi để kích hoạt pre-save hook
+      account.markModified("password");
+    }
+
+    // 6. Dùng .save() thay vì findByIdAndUpdate để kích hoạt Hook mã hóa trong Model
+    await account.save();
+
+    // 7. Tạo log hành động (Dùng account vì lúc này đã lưu xong)
     await logService.info(
-      `User ${req.user.username} cập nhật account ${updatedAccount.username}`,
+      `User ${req.user.username} cập nhật account ${account.username}`,
       req.user._id,
       {
-        accountId: updatedAccount._id,
+        accountId: account._id,
         changes: req.body,
       }
     );
 
+    // 8. Trả về dữ liệu sạch (ẩn password)
+    const responseData = account.toObject();
+    delete responseData.password;
+
     res.status(200).json({
       success: true,
       message: "Cập nhật thành công",
-      data: updatedAccount,
+      data: responseData,
     });
   } catch (err) {
+    console.error("Lỗi khi cập nhật tài khoản:", err);
     res.status(400).json({
       success: false,
       message: "Cập nhật thất bại",
@@ -495,9 +528,7 @@ router.put("/:id", verifyToken, async (req, res) => {
     await logService.error(
       `Lỗi khi User ${req.user?.username} cập nhật account ${req.params.id}`,
       req.user?._id,
-      {
-        error: err.stack,
-      }
+      { error: err.stack }
     );
   }
 });
