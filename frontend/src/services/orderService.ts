@@ -6,6 +6,8 @@ export const orderService = {
     page = 0,
     pageSize = 10,
     filters?: {
+      isMine?: string;
+
       search?: string;
       status?: string;
       voucherCode?: string;
@@ -33,6 +35,7 @@ export const orderService = {
 
     if (filters) {
       Object.entries(filters).forEach(([key, value]) => {
+        // Kiểm tra chặt chẽ giá trị để tránh gửi rác lên URL
         if (value !== undefined && value !== "" && value !== null) {
           params.append(key, value.toString());
         }

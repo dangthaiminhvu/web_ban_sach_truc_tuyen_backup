@@ -22,6 +22,8 @@ const router = express.Router();
 router.get("/", verifyToken, async (req, res) => {
   try {
     const {
+      isMine,
+
       search,
       status,
       paymentMethod,
@@ -47,17 +49,28 @@ router.get("/", verifyToken, async (req, res) => {
     const page = parseInt(req.query.page) || 0;
     const pageSize = parseInt(req.query.pageSize) || 10;
 
-    const hasAdminAccess = req.user.role.permissions.some(
+    // 1. Kiểm tra quyền Admin (Staff)
+    const isStaff = req.user.role.permissions.some(
       (p) => p.resource === "admin_panel" && p.read
     );
 
     const preLookupFilters = [];
     preLookupFilters.push({ isDeleted: { $ne: true } });
 
-    if (!hasAdminAccess) {
+    // 2. LOGIC QUYẾT ĐỊNH:
+    // Nếu (người dùng gửi isMine="true") HOẶC (người đó KHÔNG PHẢI staff)
+    // Thì ép lọc theo accountId của chính họ.
+    if (isMine === "true" || !isStaff) {
       preLookupFilters.push({
         accountId: new mongoose.Types.ObjectId(req.user._id),
       });
+      console.log(
+        `--- Đang lấy đơn hàng cá nhân cho: ${req.user.username} ---`
+      );
+    } else {
+      console.log(
+        `--- Admin ${req.user.username} đang xem TOÀN BỘ đơn hàng ---`
+      );
     }
 
     if (search) {

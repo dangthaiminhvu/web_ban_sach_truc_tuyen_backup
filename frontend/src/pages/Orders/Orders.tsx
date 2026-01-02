@@ -33,7 +33,7 @@ export default function Orders() {
     const fetchOrders = async () => {
       try {
         setLoading(true);
-        const response = await orderService.get(0, 10);
+        const response = await orderService.get(0, 10, { isMine: "true" });
         if (response.success) {
           setOrders(response.data);
           setFilteredOrders(response.data);
