@@ -50,6 +50,8 @@ export default function Account() {
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+
     if (!loading && !isLoggedIn) navigate("/login");
     if (user) {
       setProfileForm({
@@ -403,6 +405,7 @@ export default function Account() {
                 <Box
                   onClick={handleAddClick}
                   sx={{
+                    textDecoration: "underline",
                     display: "flex",
                     alignItems: "center",
                     gap: 0.5,
@@ -410,7 +413,6 @@ export default function Account() {
                     color: "text.primary",
                     "&:hover": {
                       color: "primary.main",
-                      "& .add-text": { textDecoration: "underline" },
                     },
                   }}
                 >

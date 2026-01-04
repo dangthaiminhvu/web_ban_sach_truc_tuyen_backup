@@ -43,6 +43,8 @@ export default function AccountOrders() {
   );
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+
     if (!authLoading && !isLoggedIn) navigate("/login");
   }, [authLoading, isLoggedIn, navigate]);
 
