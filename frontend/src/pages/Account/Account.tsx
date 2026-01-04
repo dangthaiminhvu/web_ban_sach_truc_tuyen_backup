@@ -50,8 +50,6 @@ export default function Account() {
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-
     if (!loading && !isLoggedIn) navigate("/login");
     if (user) {
       setProfileForm({

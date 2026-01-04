@@ -1,12 +1,7 @@
-import { useEffect } from "react";
 import { Box, Typography, Divider } from "@mui/material";
 import InfoPageLayout from "../../components/common/InfoPageLayout";
 
 const About = () => {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
   return (
     <InfoPageLayout
       title="GIỚI THIỆU"

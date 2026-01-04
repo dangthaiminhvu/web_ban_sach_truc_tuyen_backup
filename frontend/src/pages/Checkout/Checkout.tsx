@@ -333,13 +333,15 @@ export default function Checkout() {
       if (response.success) {
         setIsOrderSuccess(true);
         setCartItems([]); // Xóa giỏ hàng local
+
+        const newOrderId = response.data?._id;
+
         alert("Đặt hàng thành công!");
 
-        // Điều hướng đến trang danh sách đơn hàng (Orders.tsx)
-        // Mình sẽ dùng query params để báo cho trang Orders biết vừa có đơn mới
-        if (response.data && response.data._id) {
-          navigate(`/orders/${response.data._id}`);
+        if (newOrderId) {
+          navigate(`/order/${newOrderId}`);
         } else {
+          // Nếu không lấy được ID thì về trang danh sách chung
           navigate("/orders");
         }
       } else {

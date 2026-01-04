@@ -64,7 +64,6 @@ export default function ReaderCorner() {
   useEffect(() => {
     fetchReaderPosts(currentPage);
     fetchBanners();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
   /* =======================

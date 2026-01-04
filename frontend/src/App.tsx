@@ -26,7 +26,6 @@ import ForgotPassword from "./pages/auth/ForgotPassword/ForgotPassword.tsx"; // 
 // Account & User
 import Account from "./pages/Account/Account.tsx"; // Tài khoản người dùng
 import AccountOrders from "./pages/Account/AccountOrders.tsx"; // Đơn hàng của tôi
-import AddedBooks from "./pages/AddedBooks/AddedBooks.tsx"; // Sách đã đăng bán
 import Coupons from "./pages/Coupons/Coupons.tsx"; // Mã sàn
 import MyCoupons from "./pages/MyCoupons/MyCoupons.tsx"; // Mã của tôi
 
@@ -132,6 +131,7 @@ import { useSplash } from "./contexts/SplashContext.tsx";
 import SplashScreen from "./pages/SplashScreen/SplashScreen.tsx";
 import { Box } from "@mui/material";
 import AccountChangePassword from "./pages/ChangePassword/ChangePassword.tsx";
+import ScrollToTop from "./components/common/ScrollToTop/ScrollToTop.tsx";
 
 const App = () => {
   // Lấy user từ localStorage
@@ -209,6 +209,7 @@ const App = () => {
           theme="light"
         />
         <Box sx={{ display: shouldShowSplash ? "none" : "block" }}>
+          <ScrollToTop />
           <Routes>
             {/* Auth */}
             <Route path="/login" element={<Login />} />
@@ -239,7 +240,6 @@ const App = () => {
                 path="/account/changes"
                 element={<AccountChangePassword />}
               />
-              <Route path="/added-Books" element={<AddedBooks />} />
               <Route path="/coupons" element={<Coupons />} />
               <Route path="/coupons/platform" element={<Coupons />} />
               <Route path="/coupons/my-coupons" element={<MyCoupons />} />

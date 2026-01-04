@@ -1,13 +1,8 @@
-import { useEffect } from "react";
 import { Box, Typography } from "@mui/material";
 import InfoPageLayout from "../../components/common/InfoPageLayout";
 import logoTrang from "../../assets/logo_xanh_dam.png";
 
 const Contact = () => {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
   return (
     <InfoPageLayout title="Liên hệ" breadcrumbItems={[{ label: "Liên hệ" }]}>
       <Box sx={{ color: "#333", fontSize: "14px", lineHeight: 1.8 }}>

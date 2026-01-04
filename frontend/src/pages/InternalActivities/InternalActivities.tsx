@@ -64,7 +64,6 @@ export default function InternalActivities() {
   useEffect(() => {
     fetchActivityPosts(currentPage);
     fetchBanners();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
   /* =======================

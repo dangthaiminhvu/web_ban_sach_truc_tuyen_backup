@@ -86,11 +86,6 @@ const ProductCategoryPage = () => {
     setLoading(true);
   }, [category, subCategory]);
 
-  // Scroll to top
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [category, subCategory, currentPage]);
-
   // Reset pagination về trang 1 nếu trang hiện tại vượt quá tổng số trang
   useEffect(() => {
     const calculatedTotalPages = Math.ceil(totalCount / booksPerPage);

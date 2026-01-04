@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   Container,
   Box,
@@ -44,8 +44,8 @@ const WhiteVoucherContainer = styled(Paper)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2),
-  maxWidth: "870px",      
-  margin: "20px auto 0", 
+  maxWidth: "870px",
+  margin: "20px auto 0",
 }));
 
 const Coupons = () => {
@@ -59,7 +59,9 @@ const Coupons = () => {
 
   // --- State quan ly voucher da luu va loading cho tung nut ---
   const { isLoggedIn } = useAuth();
-  const [savedVoucherIds, setSavedVoucherIds] = useState<Set<string>>(new Set());
+  const [savedVoucherIds, setSavedVoucherIds] = useState<Set<string>>(
+    new Set()
+  );
   const [collectingIds, setCollectingIds] = useState<Set<string>>(new Set());
 
   const formatCurrency = (amount: number) => {
@@ -75,7 +77,7 @@ const Coupons = () => {
     try {
       const res = await accountVoucherService.get(0, 100);
       if (res.success) {
-        const ids = new Set(res.data.map(av => av.voucherId));
+        const ids = new Set(res.data.map((av) => av.voucherId));
         setSavedVoucherIds(ids);
       }
     } catch (err) {
@@ -95,7 +97,7 @@ const Coupons = () => {
         if (res.success) {
           setVouchers(res.data);
           setTotalPages(Math.ceil(res.totalCount / itemsPerPage));
-          
+
           // Sau khi co danh sach voucher, neu da login thi load kho voucher ca nhan de doi trang thai nut
           if (isLoggedIn) {
             await fetchSavedVouchers();
@@ -116,7 +118,6 @@ const Coupons = () => {
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // --- Ham xu ly luu voucher ---
@@ -128,21 +129,22 @@ const Coupons = () => {
 
     if (collectingIds.has(voucherId)) return;
 
-    setCollectingIds(prev => new Set(prev).add(voucherId));
-    
+    setCollectingIds((prev) => new Set(prev).add(voucherId));
+
     try {
       const res = await accountVoucherService.save(voucherId);
       if (res.success) {
         toast.success(res.message || "Đã lưu voucher vào kho của bạn!");
-        setSavedVoucherIds(prev => new Set(prev).add(voucherId));
+        setSavedVoucherIds((prev) => new Set(prev).add(voucherId));
       } else {
         toast.error(res.message || "Lưu voucher thất bại.");
       }
     } catch (err: any) {
-      const msg = err.response?.data?.message || "Lỗi hệ thống khi lưu voucher.";
+      const msg =
+        err.response?.data?.message || "Lỗi hệ thống khi lưu voucher.";
       toast.error(msg);
     } finally {
-      setCollectingIds(prev => {
+      setCollectingIds((prev) => {
         const next = new Set(prev);
         next.delete(voucherId);
         return next;
@@ -153,7 +155,11 @@ const Coupons = () => {
   return (
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
       <TitleContainer>
-        <Typography variant="h6" component="h2" sx={{ fontWeight: "bold", fontSize: "inherit" }}>
+        <Typography
+          variant="h6"
+          component="h2"
+          sx={{ fontWeight: "bold", fontSize: "inherit" }}
+        >
           VOUCHERS THƯƠNG HIỆU MÙI MỰC
         </Typography>
       </TitleContainer>
@@ -164,7 +170,9 @@ const Coupons = () => {
             <CircularProgress sx={{ color: "#026E36" }} />
           </Box>
         ) : error ? (
-          <Typography color="error" align="center">{error}</Typography>
+          <Typography color="error" align="center">
+            {error}
+          </Typography>
         ) : vouchers.length === 0 ? (
           <Typography align="center">Hiện chưa có voucher nào.</Typography>
         ) : (
@@ -181,19 +189,27 @@ const Coupons = () => {
               // Logic xử lý văn bản giảm tối đa
               let maxDiscountText = "";
               if (voucher.maxDiscount && voucher.maxDiscount > 0) {
-                maxDiscountText = `Tối đa ${formatCurrency(voucher.maxDiscount)}`;
+                maxDiscountText = `Tối đa ${formatCurrency(
+                  voucher.maxDiscount
+                )}`;
               } else if (voucher.discountType === "FIXED_AMOUNT") {
-                maxDiscountText = `Tối đa ${formatCurrency(voucher.discountValue)}`;
+                maxDiscountText = `Tối đa ${formatCurrency(
+                  voucher.discountValue
+                )}`;
               } else {
                 maxDiscountText = "Không giới hạn";
               }
 
-              const minOrderText = `Đơn tối thiểu ${formatCurrency(voucher.minOrderAmount || 0)}`;
+              const minOrderText = `Đơn tối thiểu ${formatCurrency(
+                voucher.minOrderAmount || 0
+              )}`;
 
               return (
-                <Grid key={voucher._id} 
-                size={{ xs: 12, lg: 6 }} 
-                sx={{ display: "flex", justifyContent: "center" }}>
+                <Grid
+                  key={voucher._id}
+                  size={{ xs: 12, lg: 6 }}
+                  sx={{ display: "flex", justifyContent: "center" }}
+                >
                   <VoucherCard
                     leftMainText="Toàn sàn"
                     discountText={discountText}

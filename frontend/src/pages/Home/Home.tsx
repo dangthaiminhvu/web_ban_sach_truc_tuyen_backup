@@ -52,10 +52,6 @@ const Home = () => {
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
-  useEffect(() => {
     const loadData = async () => {
       // 1. Reset về false để hiện Splash Screen mỗi khi vào lại Home (tùy chọn)
       setHomeLoaded(false);

@@ -1,17 +1,9 @@
-import { useEffect } from "react";
 import { Box, Typography, Divider } from "@mui/material";
 import InfoPageLayout from "../../components/common/InfoPageLayout";
 
 const Goals = () => {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
   return (
-    <InfoPageLayout
-      title="MỤC TIÊU"
-      breadcrumbItems={[{ label: "Mục tiêu" }]}
-    >
+    <InfoPageLayout title="MỤC TIÊU" breadcrumbItems={[{ label: "Mục tiêu" }]}>
       <Box sx={{ textAlign: "justify" }}>
         <Typography paragraph>
           Trong thời gian tới, Mùi Mực sẽ tiếp tục tập trung phát triển mạnh các
@@ -38,10 +30,10 @@ const Goals = () => {
         </Typography>
 
         <Typography paragraph>
-          Thông qua những nỗ lực bền bỉ ấy, Mùi Mực hướng tới việc gặt hái sự tin
-          tưởng và ủng hộ lâu dài của độc giả trên khắp cả nước, từng bước khẳng
-          định vị thế là đơn vị xuất bản và phát hành sách uy tín, có trách nhiệm
-          với cộng đồng và xã hội.
+          Thông qua những nỗ lực bền bỉ ấy, Mùi Mực hướng tới việc gặt hái sự
+          tin tưởng và ủng hộ lâu dài của độc giả trên khắp cả nước, từng bước
+          khẳng định vị thế là đơn vị xuất bản và phát hành sách uy tín, có
+          trách nhiệm với cộng đồng và xã hội.
         </Typography>
       </Box>
     </InfoPageLayout>

@@ -306,8 +306,6 @@ router.put(
   checkPermission("carts", "update"),
   async (req, res) => {
     try {
-      console.log("DEBUG role:", req.user.role);
-
       const cart = await Cart.findById(req.params.id);
       if (!cart)
         return res
@@ -368,7 +366,7 @@ router.put(
 
 /**
  * @route   DELETE /api/carts/:id
- * @desc    Xóa giỏ
+ * @desc    Làm rỗng giỏ hàng (Xóa tất cả items và reset tiền)
  * @access  Owner hoặc dựa trên permission "delete"
  */
 router.delete(
@@ -376,50 +374,60 @@ router.delete(
   verifyToken,
   checkPermission("carts", "delete"),
   async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
     try {
-      const cart = await Cart.findById(req.params.id);
-      if (!cart)
-        return res.status(404).json({ success: false, message: "Not found" });
-      const items = await CartItem.find({ cartId: cart._id }).populate(
-        "bookId"
-      );
-      res
-        .status(200)
-        .json({ success: true, data: { ...cart.toObject(), items } });
-    } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
-    }
-  }
-);
+      const cart = await Cart.findById(req.params.id).session(session);
 
-router.put(
-  "/:id",
-  verifyToken,
-  checkPermission("carts", "update"),
-  async (req, res) => {
-    try {
-      const updatedCart = await Cart.findByIdAndUpdate(
-        req.params.id,
-        req.body,
-        { new: true }
-      );
-      res.status(200).json({ success: true, data: updatedCart });
-    } catch (err) {
-      res.status(400).json({ success: false, message: err.message });
-    }
-  }
-);
+      if (!cart) {
+        await session.abortTransaction();
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy giỏ hàng" });
+      }
 
-router.delete(
-  "/:id",
-  verifyToken,
-  checkPermission("carts", "delete"),
-  async (req, res) => {
-    try {
-      await Cart.findByIdAndDelete(req.params.id);
-      res.status(200).json({ success: true, message: "Xóa giỏ thành công" });
+      // Kiểm tra quyền (Chỉ owner hoặc ADMIN mới được xóa/làm rỗng)
+      const hasAdminAccess = req.user.role.name === "ADMIN";
+      if (
+        !hasAdminAccess &&
+        cart.accountId.toString() !== req.user._id.toString()
+      ) {
+        await session.abortTransaction();
+        return res
+          .status(403)
+          .json({ success: false, message: "Không đủ quyền truy cập" });
+      }
+
+      // 1. Xóa tất cả các CartItem thuộc về giỏ hàng này
+      await CartItem.deleteMany({ cartId: cart._id }).session(session);
+
+      // 2. Cập nhật lại giỏ hàng về trạng thái trống
+      cart.totalAmount = 0;
+      await cart.save({ session });
+
+      await session.commitTransaction();
+      session.endSession();
+
+      res.status(200).json({
+        success: true,
+        message: "Đã làm rỗng giỏ hàng thành công",
+        data: cart,
+      });
+
+      await logService.info(
+        `User ${req.user.username} làm rỗng giỏ hàng ${cart._id}`,
+        req.user._id
+      );
     } catch (err) {
-      res.status(500).json({ success: false, message: err.message });
+      await session.abortTransaction();
+      session.endSession();
+
+      console.error(err);
+      res.status(500).json({
+        success: false,
+        message: "Lỗi khi làm rỗng giỏ hàng",
+        error: err.message,
+      });
     }
   }
 );

@@ -22,6 +22,7 @@ import { useNotification } from "../../../components/common/NotificationModal/No
 import useDebounce from "../../../hooks/useDebounce"; // Import hook useDebounce
 import CartAddModal from "./components/CartAddModal/CartAddModal";
 import CartItemViewModal from "./components/CartItemViewModal/CartItemViewModal";
+import { useCart } from "../../../contexts/CartContext";
 
 const AdminCarts: React.FC = () => {
   const storedUser = localStorage.getItem("user");
@@ -58,6 +59,7 @@ const AdminCarts: React.FC = () => {
   const [selectedCart, setSelectedCart] = useState<Cart | null>(null);
 
   const notification = useNotification();
+  const { refreshCart } = useCart();
 
   // Reset page khi filter thay đổi
   useEffect(() => {
@@ -149,6 +151,8 @@ const AdminCarts: React.FC = () => {
         "Thành công!",
         `Đã xóa thành công ${deletedCount} giỏ hàng.`
       );
+
+      refreshCart();
     } catch (err: any) {
       console.error("Lỗi xóa giỏ hàng:", err);
 

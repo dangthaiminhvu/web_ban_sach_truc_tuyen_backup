@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   Container,
   Box,
@@ -12,7 +12,7 @@ import {
 // Import cac component va service can thiet ---
 import VoucherCard from "../../components/common/VoucherCard/VoucherCard";
 import Pagination from "../../components/common/Pagination/Pagination";
-import Breadcrumbs from "../../components/common/Breadcrumbs"; 
+import Breadcrumbs from "../../components/common/Breadcrumbs";
 import { accountVoucherService } from "../../services/accountVoucherService";
 import { useAuth } from "../../hooks/useAuth";
 import type { AccountVoucher } from "../../types/AccountVoucher";
@@ -42,8 +42,8 @@ const WhiteVoucherContainer = styled(Paper)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2),
-  maxWidth: "870px",      
-  margin: "20px auto 0", 
+  maxWidth: "870px",
+  margin: "20px auto 0",
 }));
 
 const MyCoupons = () => {
@@ -58,11 +58,6 @@ const MyCoupons = () => {
 
   const { isLoggedIn } = useAuth();
 
-  // Hiệu ứng cuộn lên đầu trang khi load component
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [currentPage]);
-
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("vi-VN", {
       style: "currency",
@@ -74,11 +69,14 @@ const MyCoupons = () => {
   useEffect(() => {
     const fetchMyVouchers = async () => {
       if (!isLoggedIn) return;
-      
+
       setLoading(true);
       try {
         // Goi API lay voucher cua account (isUsedUp mac dinh la false tai backend)
-        const res = await accountVoucherService.get(currentPage - 1, itemsPerPage);
+        const res = await accountVoucherService.get(
+          currentPage - 1,
+          itemsPerPage
+        );
 
         if (res.success) {
           setAccountVouchers(res.data);
@@ -106,7 +104,11 @@ const MyCoupons = () => {
       <Breadcrumbs items={[{ label: "Vouchers của tôi" }]} />
 
       <TitleContainer>
-        <Typography variant="h6" component="h2" sx={{ fontWeight: "bold", fontSize: "inherit" }}>
+        <Typography
+          variant="h6"
+          component="h2"
+          sx={{ fontWeight: "bold", fontSize: "inherit" }}
+        >
           VOUCHERS CỦA TÔI
         </Typography>
       </TitleContainer>
@@ -117,9 +119,13 @@ const MyCoupons = () => {
             <CircularProgress sx={{ color: "#026E36" }} />
           </Box>
         ) : error ? (
-          <Typography color="error" align="center">{error}</Typography>
+          <Typography color="error" align="center">
+            {error}
+          </Typography>
         ) : accountVouchers.length === 0 ? (
-          <Typography align="center" sx={{ py: 4 }}>Bạn chưa lưu voucher nào hoặc đã dùng hết lượt.</Typography>
+          <Typography align="center" sx={{ py: 4 }}>
+            Bạn chưa lưu voucher nào hoặc đã dùng hết lượt.
+          </Typography>
         ) : (
           <Grid container spacing={3} justifyContent="center">
             {accountVouchers.map((item) => {
@@ -137,19 +143,27 @@ const MyCoupons = () => {
               // Logic xử lý văn bản giảm tối đa
               let maxDiscountText = "";
               if (voucher.maxDiscount && voucher.maxDiscount > 0) {
-                maxDiscountText = `Tối đa ${formatCurrency(voucher.maxDiscount)}`;
+                maxDiscountText = `Tối đa ${formatCurrency(
+                  voucher.maxDiscount
+                )}`;
               } else if (voucher.discountType === "FIXED_AMOUNT") {
-                maxDiscountText = `Tối đa ${formatCurrency(voucher.discountValue)}`;
+                maxDiscountText = `Tối đa ${formatCurrency(
+                  voucher.discountValue
+                )}`;
               } else {
                 maxDiscountText = "Không giới hạn";
               }
 
-              const minOrderText = `Đơn tối thiểu ${formatCurrency(voucher.minOrderAmount || 0)}`;
+              const minOrderText = `Đơn tối thiểu ${formatCurrency(
+                voucher.minOrderAmount || 0
+              )}`;
 
               return (
-                <Grid key={item._id}
-                size={{ xs: 12, lg: 6 }} 
-                sx={{ display: "flex", justifyContent: "center" }}>
+                <Grid
+                  key={item._id}
+                  size={{ xs: 12, lg: 6 }}
+                  sx={{ display: "flex", justifyContent: "center" }}
+                >
                   <VoucherCard
                     leftMainText="Toàn sàn"
                     discountText={discountText}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom"; 
+import { useLocation } from "react-router-dom";
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";
 
@@ -76,7 +76,6 @@ export default function Events() {
   useEffect(() => {
     fetchEvents(currentPage);
     fetchBanners();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
   /* =======================

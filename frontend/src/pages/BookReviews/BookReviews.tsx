@@ -1,6 +1,6 @@
 // src/pages/BookReviews/BookReviews.tsx
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom"; 
+import { useLocation } from "react-router-dom";
 import BlogCategoryPage from "../../components/common/Blog/BlogCategoryPage";
 import logo from "../../assets/logo_trang.png";
 import type { Post } from "../../types/Post";
@@ -25,7 +25,7 @@ export default function BookReviews() {
   const fetchBookReviews = async (page: number) => {
     try {
       const res = await postService.get(page - 1, PAGE_SIZE, {
-        type: "BOOK REVIEWS", 
+        type: "BOOK REVIEWS",
         status: "PUBLISHED",
       });
 
@@ -72,7 +72,6 @@ export default function BookReviews() {
   useEffect(() => {
     fetchBookReviews(currentPage);
     fetchBanners();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
   /* =======================

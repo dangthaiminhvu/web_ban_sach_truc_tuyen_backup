@@ -28,8 +28,6 @@ export default function Orders() {
 
   // Lấy danh sách đơn hàng
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-
     const fetchOrders = async () => {
       try {
         setLoading(true);

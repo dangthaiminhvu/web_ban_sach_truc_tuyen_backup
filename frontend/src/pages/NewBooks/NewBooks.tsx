@@ -64,7 +64,6 @@ export default function NewBooks() {
   useEffect(() => {
     fetchNewBooks(currentPage);
     fetchBanners();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
 
   /* =======================

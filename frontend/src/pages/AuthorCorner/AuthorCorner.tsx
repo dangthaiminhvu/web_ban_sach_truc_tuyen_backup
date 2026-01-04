@@ -17,7 +17,6 @@ export default function AuthorCorner() {
   const [topBanner, setTopBanner] = useState<Banner | null>(null);
   const [middleBanners, setMiddleBanners] = useState<Banner[]>([]);
 
-
   const fetchAuthorPosts = async (page: number) => {
     try {
       const res = await postService.get(page - 1, PAGE_SIZE, {
@@ -33,7 +32,6 @@ export default function AuthorCorner() {
       console.error("Error fetching author posts:", error);
     }
   };
-
 
   const fetchBanners = async () => {
     try {
@@ -54,13 +52,10 @@ export default function AuthorCorner() {
     }
   };
 
-
   useEffect(() => {
     fetchAuthorPosts(currentPage);
     fetchBanners();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentPage]);
-
 
   return (
     <BlogCategoryPage
@@ -71,7 +66,7 @@ export default function AuthorCorner() {
       brandName="Mùi Mực"
       followers="5K người đang theo dõi"
       facebookUrl="#"
-      menuType="bookGroup" 
+      menuType="bookGroup"
       topBanner={
         topBanner?.imageUrl
           ? { src: topBanner.imageUrl, alt: topBanner.title }

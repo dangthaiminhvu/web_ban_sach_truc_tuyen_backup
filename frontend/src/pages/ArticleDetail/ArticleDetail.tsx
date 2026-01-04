@@ -11,9 +11,13 @@ export default function ArticleDetail() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const previousPage = location.state?.fromPage || 1; 
-  const [backPath, setBackPath] = useState<string>(location.state?.fromPath || "/recruitment");
-  const [backLabel, setBackLabel] = useState<string>(location.state?.fromLabel || "Tuyển dụng");
+  const previousPage = location.state?.fromPage || 1;
+  const [backPath, setBackPath] = useState<string>(
+    location.state?.fromPath || "/recruitment"
+  );
+  const [backLabel, setBackLabel] = useState<string>(
+    location.state?.fromLabel || "Tuyển dụng"
+  );
 
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -41,15 +45,14 @@ export default function ArticleDetail() {
   };
 
   useEffect(() => {
-    if ((slug === "undefined" || !slug) && location.pathname.startsWith("/article")) {
+    if (
+      (slug === "undefined" || !slug) &&
+      location.pathname.startsWith("/article")
+    ) {
       navigate(backPath, { replace: true });
       return;
     }
   }, [slug, navigate, backPath, location.pathname]);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [slug]);
 
   useEffect(() => {
     const fetchPostDetail = async () => {
@@ -120,12 +123,25 @@ export default function ArticleDetail() {
       ]}
     >
       {post.thumbnailUrl && (
-        <Box sx={{ display: "flex", justifyContent: "center", width: "100%", mb: 4 }}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            width: "100%",
+            mb: 4,
+          }}
+        >
           <Box
             component="img"
             src={post.thumbnailUrl}
             alt={post.title}
-            sx={{ maxWidth: "100%", height: "auto", maxHeight: "500px", objectFit: "contain", borderRadius: "4px" }}
+            sx={{
+              maxWidth: "100%",
+              height: "auto",
+              maxHeight: "500px",
+              objectFit: "contain",
+              borderRadius: "4px",
+            }}
           />
         </Box>
       )}
@@ -139,13 +155,27 @@ export default function ArticleDetail() {
           textAlign: "justify",
           "& p": { mb: 2 },
           "& h2, & h3": { fontWeight: "bold", mt: 3, mb: 1 },
-          "& img": { display: "block", maxWidth: "100%", height: "auto !important", mx: "auto", my: 2 },
+          "& img": {
+            display: "block",
+            maxWidth: "100%",
+            height: "auto !important",
+            mx: "auto",
+            my: 2,
+          },
           "& ul, & ol": { pl: 4, mb: 2 },
         }}
         dangerouslySetInnerHTML={{ __html: post.content || "" }}
       />
 
-      <Box sx={{ mt: 5, pt: 3, borderTop: "1px solid #eee", display: "flex", justifyContent: "flex-end" }}>
+      <Box
+        sx={{
+          mt: 5,
+          pt: 3,
+          borderTop: "1px solid #eee",
+          display: "flex",
+          justifyContent: "flex-end",
+        }}
+      >
         <Button
           variant="contained"
           onClick={handleBackToList}
