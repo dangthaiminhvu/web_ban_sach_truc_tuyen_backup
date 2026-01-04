@@ -1,11 +1,5 @@
 import { Link as RouterLink, useLocation } from "react-router-dom";
-import {
-  Box,
-  Typography,
-  Button,
-  Avatar,
-  Paper,
-} from "@mui/material";
+import { Box, Typography, Button, Avatar, Paper } from "@mui/material";
 import { useAuth } from "../../../hooks/useAuth";
 
 interface AccountSidebarProps {
@@ -15,7 +9,7 @@ interface AccountSidebarProps {
 export default function AccountSidebar({ activePath }: AccountSidebarProps) {
   const { user } = useAuth();
   const location = useLocation();
-  
+
   // Xác định path hiện tại
   const currentPath = activePath || location.pathname;
   const isActive = (path: string) => currentPath === path;
@@ -23,6 +17,7 @@ export default function AccountSidebar({ activePath }: AccountSidebarProps) {
   const menuItems = [
     { label: "Thông tin chung", path: "/account" },
     { label: "Đơn hàng của tôi", path: "/account/orders" },
+    { label: "Thay đổi mật khẩu", path: "/account/changes" },
   ];
 
   return (
@@ -39,10 +34,21 @@ export default function AccountSidebar({ activePath }: AccountSidebarProps) {
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
           <Avatar src={user?.avatarUrl} sx={{ width: 70, height: 70 }}></Avatar>
-          <Box sx={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 1 }}>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              gap: 1,
+            }}
+          >
             <Typography sx={{ color: "white" }}>Tài khoản của</Typography>
-            <Typography fontWeight="bold" fontSize="1rem" sx={{ color: "white" }}>
-              {user?.firstName} 
+            <Typography
+              fontWeight="bold"
+              fontSize="1rem"
+              sx={{ color: "white" }}
+            >
+              {user?.firstName}
             </Typography>
           </Box>
         </Box>
@@ -61,7 +67,7 @@ export default function AccountSidebar({ activePath }: AccountSidebarProps) {
       >
         {menuItems.map((item) => (
           <Button
-            key={item.path} 
+            key={item.path}
             component={RouterLink}
             to={item.path}
             sx={{
@@ -86,4 +92,3 @@ export default function AccountSidebar({ activePath }: AccountSidebarProps) {
     </>
   );
 }
-

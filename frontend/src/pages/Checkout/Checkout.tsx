@@ -36,7 +36,6 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  // Form state
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
@@ -46,13 +45,13 @@ export default function Checkout() {
   const [selectedShippingId, setSelectedShippingId] = useState("");
   const [shippingFee, setShippingFee] = useState(0);
 
-  // Sửa: Chỉ dùng CASH hoặc BANK_TRANSFER để khớp với Backend
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER">(
     "CASH"
   );
 
   const [orderNotes, setOrderNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isOrderSuccess, setIsOrderSuccess] = useState(false);
 
   // Voucher state
   const [userVouchers, setUserVouchers] = useState<AccountVoucher[]>([]);
@@ -112,10 +111,17 @@ export default function Checkout() {
 
   // 2. Redirect nếu giỏ hàng rỗng
   useEffect(() => {
-    if (hasFetched && !loading && cartItems.length === 0 && user) {
+    // Thêm điều kiện !isOrderSuccess
+    if (
+      hasFetched &&
+      !loading &&
+      cartItems.length === 0 &&
+      user &&
+      !isOrderSuccess
+    ) {
       navigate("/cart");
     }
-  }, [hasFetched, loading, cartItems.length, user, navigate]);
+  }, [hasFetched, loading, cartItems.length, user, navigate, isOrderSuccess]);
 
   // 3. Lấy địa chỉ mặc định
   useEffect(() => {
@@ -325,13 +331,17 @@ export default function Checkout() {
       const response = await orderService.create(orderData);
 
       if (response.success) {
+        setIsOrderSuccess(true);
         setCartItems([]); // Xóa giỏ hàng local
         alert("Đặt hàng thành công!");
 
         // Điều hướng đến trang danh sách đơn hàng (Orders.tsx)
         // Mình sẽ dùng query params để báo cho trang Orders biết vừa có đơn mới
-        navigate("/orders");
-        // Hoặc nếu backend trả về ID: navigate(`/orders?newOrderId=${response.data._id}`);
+        if (response.data && response.data._id) {
+          navigate(`/orders/${response.data._id}`);
+        } else {
+          navigate("/orders");
+        }
       } else {
         alert(
           "Đặt hàng thất bại: " + (response.message || "Lỗi không xác định")

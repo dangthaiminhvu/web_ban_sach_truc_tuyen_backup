@@ -3,6 +3,7 @@ import Review from "../models/Review.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
+import checkVerified from "../middlewares/checkVerified.js";
 
 const router = express.Router();
 /**
@@ -349,6 +350,7 @@ router.get("/:id", async (req, res) => {
 router.post(
   "/",
   verifyToken,
+  checkVerified,
   checkPermission("reviews", "create"),
   async (req, res) => {
     try {

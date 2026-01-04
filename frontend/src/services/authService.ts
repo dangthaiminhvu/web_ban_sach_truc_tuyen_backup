@@ -18,6 +18,21 @@ export interface LoginData {
   password: string;
 }
 
+export interface ResetPasswordData {
+  email: string;
+  code: string;
+  newPassword?: string;
+}
+
+export interface RequestChangePasswordData {
+  currentPassword: string;
+}
+
+export interface ConfirmChangePasswordData {
+  code: string;
+  newPassword: string;
+}
+
 export const authService = {
   register: async (data: RegisterData) => {
     const res = await axios.post(`${AppConfig.base}${AUTH_URL}/register`, data);
@@ -27,11 +42,8 @@ export const authService = {
   login: async (data: LoginData) => {
     const res = await axios.post(`${AppConfig.base}${AUTH_URL}/login`, data);
     const { token, user } = res.data;
-
-    // Lưu token + user vào localStorage
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(user));
-
     return { token, user };
   },
 
@@ -52,5 +64,58 @@ export const authService = {
   logout: () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+  },
+
+  forgotPassword: async (email: string) => {
+    const res = await axios.post(
+      `${AppConfig.base}${AUTH_URL}/forgot-password`,
+      { email }
+    );
+    return res.data;
+  },
+
+  resetPassword: async (data: ResetPasswordData) => {
+    const res = await axios.post(
+      `${AppConfig.base}${AUTH_URL}/reset-password`,
+      data
+    );
+    return res.data;
+  },
+
+  requestChangePassword: async (data: RequestChangePasswordData) => {
+    const res = await AppConfig.api.post(
+      `${AUTH_URL}/request-change-password`,
+      data
+    );
+    return res.data;
+  },
+
+  confirmChangePassword: async (data: ConfirmChangePasswordData) => {
+    const res = await AppConfig.api.post(
+      `${AUTH_URL}/confirm-change-password`,
+      data
+    );
+    return res.data;
+  },
+
+  // THÊM 1: Gửi mã xác minh tài khoản (isVerified)
+  sendVerifyOtp: async () => {
+    const res = await AppConfig.api.post(`${AUTH_URL}/send-verify-otp`);
+    return res.data;
+  },
+
+  // THÊM 2: Xác nhận mã để kích hoạt isVerified: true
+  verifyAccount: async (code: string) => {
+    const res = await AppConfig.api.post(`${AUTH_URL}/verify-account`, {
+      code,
+    });
+    return res.data;
+  },
+
+  findAccount: async (email: string) => {
+    const res = await axios.post(`${AppConfig.base}${AUTH_URL}/find-account`, {
+      email,
+    });
+    return res.data;
   },
 };

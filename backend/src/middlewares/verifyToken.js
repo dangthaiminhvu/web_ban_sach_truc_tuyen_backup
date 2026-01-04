@@ -1,7 +1,8 @@
-// middlewares/verifyToken.js
 import jwt from "jsonwebtoken";
+import dotenv from "dotenv";
 import Account from "../models/Account.js";
 
+dotenv.config();
 const SECRET = process.env.JWT_SECRET || "mysecretkey";
 
 const verifyToken = async (req, res, next) => {

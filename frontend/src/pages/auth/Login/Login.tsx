@@ -174,6 +174,32 @@ const Login: React.FC = () => {
               sx={{ mb: 6 }}
             />
 
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "flex-end",
+                mt: -5,
+                mb: 6,
+              }}
+            >
+              <Link
+                to="/forgot-password"
+                style={{
+                  color: "#666",
+                  fontSize: "0.85rem",
+                  textDecoration: "none",
+                  fontWeight: 500,
+                  transition: "color 0.2s",
+                }}
+                onMouseOver={(e) =>
+                  (e.currentTarget.style.color = theme.palette.primary.main)
+                }
+                onMouseOut={(e) => (e.currentTarget.style.color = "#666")}
+              >
+                Quên mật khẩu?
+              </Link>
+            </Box>
+
             <Button
               type="submit"
               variant="contained"

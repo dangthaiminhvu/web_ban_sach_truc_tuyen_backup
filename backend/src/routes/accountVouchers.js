@@ -5,6 +5,7 @@ import Voucher from "../models/Voucher.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
+import checkVerified from "../middlewares/checkVerified.js";
 
 const router = express.Router();
 
@@ -260,7 +261,7 @@ router.post(
  * @desc    Người dùng LƯU (Save) một voucher về kho của mình
  * @access  Private
  */
-router.post("/", verifyToken, async (req, res) => {
+router.post("/", verifyToken, checkVerified, async (req, res) => {
   try {
     const { voucherId } = req.body;
     const accountId = req.user._id; // Lấy ID từ token người đăng nhập

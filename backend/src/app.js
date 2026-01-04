@@ -1,12 +1,14 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 import express from "express";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
+
 import cors from "cors";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import "././cron/cronJob.js";
 
-dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 const httpServer = createServer(app);

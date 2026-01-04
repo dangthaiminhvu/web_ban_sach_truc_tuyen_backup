@@ -11,6 +11,7 @@ import Cart from "../models/Cart.js";
 import logService from "../services/logService.js";
 import verifyToken from "../middlewares/verifyToken.js";
 import checkPermission from "../middlewares/checkPermission.js";
+import checkVerified from "../middlewares/checkVerified.js";
 
 const router = express.Router();
 
@@ -507,6 +508,7 @@ router.get(
 router.post(
   "/",
   verifyToken,
+  checkVerified,
   checkPermission("orders", "create"),
   async (req, res) => {
     const session = await mongoose.startSession();
@@ -1002,6 +1004,7 @@ router.put(
 router.put(
   "/:id/status",
   verifyToken,
+  checkVerified,
   checkPermission("orders", "update"),
   async (req, res) => {
     const session = await mongoose.startSession();

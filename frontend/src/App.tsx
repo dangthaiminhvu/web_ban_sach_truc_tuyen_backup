@@ -131,6 +131,7 @@ import ShippingMethodTrash from "./pages/admin/AdminShippingMethods/components/S
 import { useSplash } from "./contexts/SplashContext.tsx";
 import SplashScreen from "./pages/SplashScreen/SplashScreen.tsx";
 import { Box } from "@mui/material";
+import AccountChangePassword from "./pages/ChangePassword/ChangePassword.tsx";
 
 const App = () => {
   // Lấy user từ localStorage
@@ -234,6 +235,10 @@ const App = () => {
               {/* Account & User */}
               <Route path="/account" element={<Account />} />
               <Route path="/account/orders" element={<AccountOrders />} />
+              <Route
+                path="/account/changes"
+                element={<AccountChangePassword />}
+              />
               <Route path="/added-Books" element={<AddedBooks />} />
               <Route path="/coupons" element={<Coupons />} />
               <Route path="/coupons/platform" element={<Coupons />} />
