@@ -9,17 +9,16 @@ console.log(
 );
 
 const transporter = nodemailer.createTransport({
-  service: "gmail",
   host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
+  port: 587,
+  secure: false,
   auth: {
-    user: process.env.MAIL_USER, // Email của bạn
-    pass: process.env.MAIL_PASS, // Mật khẩu ứng dụng 16 ký tự
+    user: process.env.MAIL_USER,
+    pass: process.env.MAIL_PASS,
   },
-  tls: {
-    rejectUnauthorized: false,
-  },
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 10000,
 });
 
 export const sendResetCodeEmail = async (email, code) => {
